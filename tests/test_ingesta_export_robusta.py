@@ -78,6 +78,56 @@ def test_rf1_stl_abierto_sube_200_con_valido_false():
     assert resp.json()["valido"] is False
 
 
+# ------------------------------------------------------------------ RF-2
+
+
+@pytest.mark.parametrize("componentes", [False, True])
+def test_rf2_malla_step_corrupto_da_400_y_no_cachea(componentes):
+    creado = _crear(_SCRIPT_TRES_PIEZAS)
+    doc_id = creado["id"]
+    ruta = documents._files[doc_id]
+    original = ruta.read_bytes()
+    revision = documents._revisiones.get(doc_id, "")
+    assert revision, "el documento debe tener revision para que la cache aplique"
+    cache = documents._ruta_cache_malla(doc_id, revision, componentes)
+    assert not cache.exists()
+    try:
+        ruta.write_bytes(_STEP_CORRUPTO)
+        for _ in range(2):  # the second call must not be served from a poisoned cache
+            resp = client.get(f"/documentos/{doc_id}/malla", params={"componentes": str(componentes).lower()})
+            assert resp.status_code == 400, f"status {resp.status_code}, cabeceras {dict(resp.headers)}"
+            assert resp.json()["detail"] == _SIN_GEOMETRIA
+        assert not cache.exists()
+    finally:
+        ruta.write_bytes(original)
+
+
+# ------------------------------------------------------------------ RF-3
+
+
+@pytest.mark.parametrize(
+    ("formato", "por_solido"),
+    [("stl", False), ("3mf", False), ("stl", True), ("3mf", True)],
+)
+def test_rf3_exportar_step_corrupto_da_400_y_no_escribe(formato, por_solido):
+    creado = _crear(_SCRIPT_TRES_PIEZAS)
+    doc_id = creado["id"]
+    ruta = documents._files[doc_id]
+    original = ruta.read_bytes()
+    antes = _listado_exportados()
+    try:
+        ruta.write_bytes(_STEP_CORRUPTO)
+        resp = client.get(
+            f"/documentos/{doc_id}/exportar",
+            params={"formato": formato, "por_solido": "true" if por_solido else "false"},
+        )
+        assert resp.status_code == 400, f"status {resp.status_code}: {resp.text[:200]}"
+        assert resp.json()["detail"] == _SIN_GEOMETRIA
+        assert _listado_exportados() == antes
+    finally:
+        ruta.write_bytes(original)
+
+
 # ------------------------------------------------------------------ RF-4
 
 

@@ -1598,6 +1598,7 @@ def _calcular_malla(doc_id: str, components: bool) -> bytes:
         ext = ruta.suffix.lower()
         if ext in _STEP_EXTS:
             shape = b123d_kernel.import_from_step(ruta)
+            _exigir_geometria(shape)
             if components:
                 entries = solids.cargar(doc_id)
                 content = piece_mesh.from_step(
@@ -1662,11 +1663,21 @@ MAX_TRIANGULOS_DESCARGA = 1_000_000
 logger = logging.getLogger(__name__)
 
 
+_DETALLE_SIN_GEOMETRIA = "el documento no tiene geometria (archivo vacio o danado)"
+
+
 def _geometria_vacia(forma: Any) -> bool:
     """True for a shape/mesh without a single face (e.g. a corrupt STEP,
     which imports as an empty compound instead of raising)."""
     caras = forma.faces if isinstance(forma, trimesh.Trimesh) else forma.faces()
     return len(caras) == 0
+
+
+def _exigir_geometria(forma: Any) -> None:
+    """400 for an empty shape. Call right after `import_from_step`, before any
+    mesh-cache or disk write, so a corrupt STEP is never cached or exported."""
+    if _geometria_vacia(forma):
+        raise HTTPException(status_code=400, detail=_DETALLE_SIN_GEOMETRIA)
 
 
 def _slug_descarga(nombre: str) -> str:
@@ -1701,9 +1712,7 @@ def _descarga_plano(doc_id: str, formato: str) -> Response:
             else:
                 raise HTTPException(status_code=400, detail="formato de documento no soportado")
             if _geometria_vacia(shape):
-                raise HTTPException(
-                    status_code=400, detail="el documento no tiene geometria (archivo vacio o danado)"
-                )
+                raise HTTPException(status_code=400, detail=_DETALLE_SIN_GEOMETRIA)
             piezas = _nombres_piezas_plano(entradas)
             parametros_plano = _parametros_para_plano(doc_id)
             revision = _revisiones.get(doc_id)
@@ -1799,9 +1808,7 @@ def descargar_documento(request: Request, doc_id: str, archivo: str) -> Response
             detail=f"malla demasiado grande para descargar (maximo {MAX_TRIANGULOS_DESCARGA} triangulos)",
         )
         # A corrupt STEP can import as an empty shape instead of raising.
-        sin_geometria = HTTPException(
-            status_code=400, detail="el documento no tiene geometria (archivo vacio o danado)"
-        )
+        sin_geometria = HTTPException(status_code=400, detail=_DETALLE_SIN_GEOMETRIA)
         # Error policy (Phase 10.1 fix round 2). Expected on-disk drift ->
         # clean 4xx and NO traceback in the log: a missing/corrupt STEP or STL
         # (OSError, kernel import errors), a `solidos.json` that disagrees
@@ -1928,7 +1935,7 @@ def _cargar_fuente_plano_bloqueado(doc_id: str) -> tuple[Any, list[str], dict[st
     else:
         raise HTTPException(status_code=400, detail="formato de documento no soportado")
     if _geometria_vacia(fuente):
-        raise HTTPException(status_code=400, detail="el documento no tiene geometria (archivo vacio o danado)")
+        raise HTTPException(status_code=400, detail=_DETALLE_SIN_GEOMETRIA)
     parametros_plano = _parametros_para_plano(doc_id)
     revision = _revisiones.get(doc_id)
     return fuente, _nombres_piezas_plano(entradas), parametros_plano, revision, registro["nombre"]
@@ -2030,6 +2037,7 @@ def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict
         nombre_objeto = Path(registro["nombre"]).stem or "pieza"
         if ext_origen in _STEP_EXTS:
             shape = b123d_kernel.import_from_step(ruta)
+            _exigir_geometria(shape)
             entradas_3mf = solids.cargar(doc_id)
         else:
             shape = mesh.load_stl(ruta)
@@ -2081,6 +2089,7 @@ def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict
                 detail="este documento no tiene desglose de solidos (solidos.json ausente)",
             )
         shape = b123d_kernel.import_from_step(ruta)
+        _exigir_geometria(shape)
         directorio = EXPORTADOS_DIR / doc_id
         abiertas: list[str] = []
         mapa, nombres_inciertos = export_solidos.exportar_por_solido(
@@ -2104,6 +2113,7 @@ def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict
     if formato == "stl":
         if ext_origen in _STEP_EXTS:
             shape = b123d_kernel.import_from_step(ruta)
+            _exigir_geometria(shape)
             tri_mesh = mesh.tessellate_para_exportar(shape)
             destino.write_bytes(mesh.to_stl_bytes(tri_mesh))
         else:
