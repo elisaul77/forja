@@ -91,6 +91,15 @@ def _model_settings(
     return "\n".join(lineas)
 
 
+def _entrada_zip(nombre: str) -> zipfile.ZipInfo:
+    """Member metadata that `writestr(str)` sets (deflate, mode 0600), but with the
+    fixed ZIP epoch instead of the wall clock: the same package bytes at any time."""
+    info = zipfile.ZipInfo(nombre, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o600 << 16
+    return info
+
+
 def bytes_3mf(
     objetos: list[tuple[str, trimesh.Trimesh]],
     materiales: dict[str, dict[str, Any]] | None = None,
@@ -166,11 +175,14 @@ def bytes_3mf(
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("[Content_Types].xml", _CONTENT_TYPES_3MF_CON_CONFIG if materiales else _CONTENT_TYPES_3MF)
-        zf.writestr("_rels/.rels", _RELS_3MF)
-        zf.writestr("3D/3dmodel.model", "".join(partes))
+        zf.writestr(
+            _entrada_zip("[Content_Types].xml"),
+            _CONTENT_TYPES_3MF_CON_CONFIG if materiales else _CONTENT_TYPES_3MF,
+        )
+        zf.writestr(_entrada_zip("_rels/.rels"), _RELS_3MF)
+        zf.writestr(_entrada_zip("3D/3dmodel.model"), "".join(partes))
         if materiales:
-            zf.writestr(RUTA_MODEL_SETTINGS, _model_settings(objetos, materiales))
+            zf.writestr(_entrada_zip(RUTA_MODEL_SETTINGS), _model_settings(objetos, materiales))
     return buffer.getvalue()
 
 
