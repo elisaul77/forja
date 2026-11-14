@@ -19,7 +19,7 @@ pre{background:var(--card);padding:10px;border-radius:6px;overflow:auto}
 label{display:block;margin:6px 0}
 </style></head><body><main>
 <h1>Ingesta y exportación robusta</h1>
-<div class="mut">Tier M · fix · plan single · estado: <b>plan listo, esperando aprobación</b> · 2026-11-13 · fuente: <code>plans/ingesta-export-robusta-state.md</code></div>
+<div class="mut">Tier M · fix · plan single · estado: <b>fase 1 aprobada por el review, esperando tu decisión (avisos + merge)</b> · 2026-11-13 · fuente: <code>plans/ingesta-export-robusta-state.md</code></div>
 <nav><a href="#plan">Plan</a><a href="#fases">Fases</a><a href="#decisiones">Decisiones</a><a href="#review">Review</a><a href="#aprobar">Aprobar</a></nav>
 
 <section id="plan"><h2>Plan</h2>
@@ -33,7 +33,7 @@ label{display:block;margin:6px 0}
 
 <section id="fases"><h2>Fases</h2>
 <table><tr><th>#</th><th>Entrega</th><th>RF</th><th>Estado</th></tr>
-<tr><td>1</td><td>Tests rojos para defectos 2 y 3 → arreglos → verde; test de regresión del defecto 1; suite completa al final (~400 s, en segundo plano)</td><td>RF-1…RF-7</td><td><span class="tag warn">pendiente</span></td></tr></table>
+<tr><td>1</td><td>Tests rojos para defectos 2 y 3 → arreglos → verde; test de regresión del defecto 1; suite completa al final (~400 s, en segundo plano)</td><td>RF-1…RF-7</td><td><span class="tag ok">aprobada</span></td></tr></table>
 <p class="mut">Archivos: <code>app/documents.py</code>, <code>app/export.py</code>, tests (<code>test_descarga_orca</code>, <code>test_materiales</code>, <code>test_api</code> o un archivo nuevo). Sin tocar <code>requirements.txt</code> ni <code>Dockerfile</code>.</p></section>
 
 <section id="decisiones"><h2>Decisiones y alternativas</h2>
@@ -44,8 +44,13 @@ label{display:block;margin:6px 0}
 </div></section>
 
 <section id="review"><h2>Review</h2>
-<p class="mut">Aún sin review: no hay código implementado. Esta sección se rellena tras la fase 1.</p>
-<p><b>No verificado hasta ahora:</b> que un STEP corrupto devuelva 200 vacío en <code>exportar</code>/<code>/malla</code> (deducido del código, no ejecutado; el primer test rojo lo confirma o lo refuta); que ningún test hashee bytes de 3MF; que el contenedor vivo sirva el código actual de exportar.</p></section>
+<p><span class="tag ok">APROBADO</span> sin cambios requeridos. Suite completa 1132 pasan; el reviewer repitió RF-2/3/5/6 contra <code>main</code> en un worktree aparte (rojo) y contra la rama (verde), y mató 3 mutaciones propias.</p>
+<table><tr><th>Severidad</th><th>Hallazgo</th><th>Dónde</th></tr>
+<tr><td><span class="tag warn">MINOR</span></td><td>Los 3 archivos de <code>plans/</code> se añadieron al commit a la fuerza (la carpeta está en .gitignore); <code>forja-state.md</code> no, solo en disco.</td><td>commit fc722f5</td></tr>
+<tr><td><span class="tag warn">MINOR</span></td><td>Otros sitios con <code>import_from_step</code> (caras, análisis…) pueden dar respuesta vacía con un STEP corrupto; fuera de alcance, va al backlog.</td><td>app/documents.py</td></tr>
+<tr><td><span class="tag ok">corrección</span></td><td>El backlog decía «exportar stl da 200 vacío»: en realidad daba <b>500</b>; <code>/malla</code> sí daba 200 vacío.</td><td>—</td></tr></table>
+<p><b>Avisos ya juzgados «aceptables» (esperan tu visto bueno):</b> carpeta <code>exportados/</code> vacía creada antes de la guarda; solo cuenta «cero caras» como vacío; sólido de una cara (esfera/cono) no probado en ejecución; el contenedor vivo hay que reiniciarlo para servir el código nuevo.</p>
+<p><b>No verificado:</b> contenedor vivo tras el reinicio; determinismo entre procesos distintos; esos otros endpoints con STEP corrupto.</p></section>
 
 <section id="aprobar"><h2>Aprobar</h2>
 <div id="opts">
