@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ingesta y exportación robusta — vista del plan</title>
+<style>
+:root{--bg:#fff;--fg:#1c1f26;--mut:#5b6472;--card:#f3f5f8;--line:#d9dee6;--ok:#1a7f4b;--warn:#b26a00;--bad:#c0392b;--acc:#2f5bea}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--fg:#e8ebf0;--mut:#9aa4b2;--card:#1d2127;--line:#2c323b;--ok:#4cc38a;--warn:#e0a03a;--bad:#ff7b6b;--acc:#7aa2ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:24px 16px}
+h1{margin:0 0 4px}h2{margin-top:32px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.tag{display:inline-block;border-radius:99px;padding:0 9px;font-size:13px;border:1px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+nav{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:14px;flex-wrap:wrap}
+nav a{color:var(--acc);text-decoration:none}
+button{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
+pre{background:var(--card);padding:10px;border-radius:6px;overflow:auto}
+label{display:block;margin:6px 0}
+</style></head><body><main>
+<h1>Ingesta y exportación robusta</h1>
+<div class="mut">Tier M · fix · plan single · estado: <b>fase 1 aprobada por el review, esperando tu decisión (avisos + merge)</b> · 2026-11-13 · fuente: <code>plans/ingesta-export-robusta-state.md</code></div>
+<nav><a href="#plan">Plan</a><a href="#fases">Fases</a><a href="#decisiones">Decisiones</a><a href="#review">Review</a><a href="#aprobar">Aprobar</a></nav>
+
+<section id="plan"><h2>Plan</h2>
+<div class="card"><b>Giro:</b> de los 3 defectos del backlog, <b>el 1 ya estaba arreglado</b> en <code>main</code> (commit <code>3bc1f5c</code>, 4-oct, quitó la dependencia de networkx). El planner subió 5 STL abiertas al contenedor vivo: todas dieron 200 con <code>valido:false</code>. El alcance baja a dos arreglos más un test de regresión.</div>
+<ul>
+<li><b>Defecto 2</b>: un STEP corrupto devuelve 200 vacío en <code>/malla</code> y <code>exportar</code> (stl y 3mf). Se añade un helper junto a <code>_geometria_vacia</code> y se llama en 4 puntos de <code>app/documents.py</code>; responde 400 con el mismo mensaje que <code>/descarga</code>, antes de escribir caché o disco.</li>
+<li><b>Defecto 3</b>: en <code>bytes_3mf</code> (<code>app/export.py</code>) cada miembro del zip se escribe con <code>ZipInfo</code> y fecha fija 1980-01-01, así los mismos datos dan los mismos bytes.</li>
+<li><b>Defecto 1</b>: sin cambio de código ni dependencias; solo test de caracterización (ya pasa).</li>
+</ul>
+<p class="mut">Fuera de alcance: detector de pérdida de geometría, Orca, UI, STL con triángulos de área cero.</p></section>
+
+<section id="fases"><h2>Fases</h2>
+<table><tr><th>#</th><th>Entrega</th><th>RF</th><th>Estado</th></tr>
+<tr><td>1</td><td>Tests rojos para defectos 2 y 3 → arreglos → verde; test de regresión del defecto 1; suite completa al final (~400 s, en segundo plano)</td><td>RF-1…RF-7</td><td><span class="tag ok">aprobada</span></td></tr></table>
+<p class="mut">Archivos: <code>app/documents.py</code>, <code>app/export.py</code>, tests (<code>test_descarga_orca</code>, <code>test_materiales</code>, <code>test_api</code> o un archivo nuevo). Sin tocar <code>requirements.txt</code> ni <code>Dockerfile</code>.</p></section>
+
+<section id="decisiones"><h2>Decisiones y alternativas</h2>
+<div class="grid">
+<div class="card"><b>A · No añadir networkx</b> <span class="tag ok">elegida</span><p>Ningún código lo usa ya. Añadirlo engordaría la imagen para nada.</p><p class="mut">Sacrifica: nada.</p></div>
+<div class="card"><b>B · Un helper compartido para el 400</b> <span class="tag ok">elegida</span><p>Reutiliza el mensaje y el patrón de <code>/descarga</code>.</p><p class="mut">Sacrifica: toca 4 puntos de un router grande; ediciones mínimas.</p></div>
+<div class="card"><b>C · Dejar el re-zip de <code>design_operations</code></b> <span class="tag ok">elegida</span><p>Ya fija 1980-01-01 por su cuenta; no se toca.</p><p class="mut">Sacrifica: dos sitios con la misma idea.</p></div>
+</div></section>
+
+<section id="review"><h2>Review</h2>
+<p><span class="tag ok">APROBADO</span> sin cambios requeridos. Suite completa 1132 pasan; el reviewer repitió RF-2/3/5/6 contra <code>main</code> en un worktree aparte (rojo) y contra la rama (verde), y mató 3 mutaciones propias.</p>
+<table><tr><th>Severidad</th><th>Hallazgo</th><th>Dónde</th></tr>
+<tr><td><span class="tag warn">MINOR</span></td><td>Los 3 archivos de <code>plans/</code> se añadieron al commit a la fuerza (la carpeta está en .gitignore); <code>forja-state.md</code> no, solo en disco.</td><td>commit fc722f5</td></tr>
+<tr><td><span class="tag warn">MINOR</span></td><td>Otros sitios con <code>import_from_step</code> (caras, análisis…) pueden dar respuesta vacía con un STEP corrupto; fuera de alcance, va al backlog.</td><td>app/documents.py</td></tr>
+<tr><td><span class="tag ok">corrección</span></td><td>El backlog decía «exportar stl da 200 vacío»: en realidad daba <b>500</b>; <code>/malla</code> sí daba 200 vacío.</td><td>—</td></tr></table>
+<p><b>Avisos ya juzgados «aceptables» (esperan tu visto bueno):</b> carpeta <code>exportados/</code> vacía creada antes de la guarda; solo cuenta «cero caras» como vacío; sólido de una cara (esfera/cono) no probado en ejecución; el contenedor vivo hay que reiniciarlo para servir el código nuevo.</p>
+<p><b>No verificado:</b> contenedor vivo tras el reinicio; determinismo entre procesos distintos; esos otros endpoints con STEP corrupto.</p></section>
+
+<section id="aprobar"><h2>Aprobar</h2>
+<div id="opts">
+<label><input type="checkbox" data-q="Aprobar el plan (fase 1, rama fix/ingesta-export-robusta desde main)" checked> Aprobar el plan y crear la rama</label>
+<label><input type="checkbox" data-q="Defecto 1: solo test de regresión, sin cambio de código" checked> Defecto 1: solo test de regresión</label>
+<label><input type="checkbox" data-q="Corregir la línea obsoleta de networkx en plans/forja-state.md" checked> Corregir la línea obsoleta del backlog en <code>forja-state.md</code></label>
+</div>
+<button id="cp">Copiar decisión como prompt</button> <span id="ok" class="mut"></span></section>
+
+<script>
+document.getElementById('cp').onclick=function(){
+  var l=[].map.call(document.querySelectorAll('#opts input'),function(i){return '- '+i.dataset.q+': '+(i.checked?'SÍ':'NO')});
+  var t='Decisión sobre ingesta-export-robusta:\n'+l.join('\n')+'\nProcede según esto.';
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){document.getElementById('ok').textContent='Copiado'},function(){prompt('Copia:',t)});
+};
+</script></main></body></html>

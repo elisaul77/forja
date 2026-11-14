@@ -7,6 +7,11 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Fixed (ingesta y exportación robustas)
+
+- Un STEP corrupto (sin caras tras importar) ya no devuelve 200 con salida vacía en `GET /documentos/{id}/malla` (plana y `componentes=true`) ni en `exportar` (stl, 3mf y `por_solido`); `exportar` stl respondía 500 y 3mf un mensaje de desacuerdo de sólidos. Ahora responden 400 `el documento no tiene geometria (archivo vacio o danado)`, sin cachear la malla ni escribir en `exportados/`.
+- El 3MF ya es reproducible byte a byte: cada miembro del zip lleva la fecha fija 1980-01-01 en lugar de la hora de creación. Nombres, orden y contenido no cambian.
+
 ## [0.1.1] - 2026-10-25
 
 ### Fixed (arranque: reutiliza el análisis guardado)
