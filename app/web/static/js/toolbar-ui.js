@@ -3,11 +3,11 @@
 // atajos (?). Todo sale de ACCIONES (toolbar-actions.js) y la lógica de
 // toolbar.js. Los textos se escriben solo con textContent.
 import { abrirDialogoEspacio } from "./ar-qr.js";
-import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=12";
+import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=14";
 import {
   estadoAccion, tooltipLineas, filtrarPaleta, claveDesdeEvento, debeIgnorarAtajo, buscarPorAtajo,
-  repartirGrupos,
-} from "./toolbar.js?v=5";
+  repartirGrupos, visibleEnCinta, pestanasConBotones, pistaDePestana,
+} from "./toolbar.js?v=6";
 import { buildDescargaUrl, buildOrcaLink, slugDescarga, AVISO_ORCA } from "./orca.js?v=4";
 import { obtenerEstadoDeshacer, deshacerDocumento, rehacerDocumento } from "./api.js?v=17";
 import { abrirRasgo } from "./features.js?v=1";
@@ -366,7 +366,8 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     }
     const texto = documento.createElement("span");
     texto.className = "fj-cinta__texto";
-    texto.textContent = accion.etiqueta;
+    texto.textContent = ia ? accion.etiquetaCorta ?? accion.etiqueta : accion.etiqueta;
+    if (texto.textContent !== accion.etiqueta) boton.setAttribute("aria-label", accion.etiqueta);
     boton.append(crearIcono(accion.icono), texto);
     boton.setAttribute("aria-describedby", "fj-tooltip");
     boton.addEventListener("click", () => ejecutarAccion(accion));
@@ -387,7 +388,12 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
   claudeEl.className = "fj-cinta__claude";
   claudeEl.setAttribute("role", "group");
   claudeEl.setAttribute("aria-label", "Claude");
-  fila.append(pestanasEl, claudeEl);
+  // Motivo común cuando casi toda la pestaña está apagada («Selecciona una pieza primero»).
+  const pistaEl = documento.createElement("div");
+  pistaEl.className = "fj-cinta__pista";
+  pistaEl.setAttribute("role", "status");
+  pistaEl.hidden = true;
+  fila.append(pestanasEl, pistaEl, claudeEl);
   const gruposEl = documento.createElement("div");
   gruposEl.className = "fj-cinta__grupos";
   gruposEl.setAttribute("role", "toolbar");
@@ -495,7 +501,9 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     const enCinta = documento.activeElement?.closest?.("#fj-cinta");
     const idFoco = enCinta ? documento.activeElement.dataset?.accion ?? documento.activeElement.dataset?.mas ?? null : null;
     const estado = estadoActual();
-    const pestanas = PESTANAS.filter((p) => !p.cluster);
+    // Solo pestañas con algo que pulsar: las que son todo «próximamente» no ocupan sitio.
+    const pestanas = pestanasConBotones(PESTANAS, ACCIONES);
+    if (!pestanas.some((p) => p.id === pestanaActiva)) pestanaActiva = pestanas[0]?.id ?? "vista";
     pestanasEl.replaceChildren();
     for (const p of pestanas) {
       const activa = p.id === pestanaActiva;
@@ -520,7 +528,11 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     }
 
     const grupos = new Map();
-    for (const accion of ACCIONES.filter((a) => a.pestana === pestanaActiva)) {
+    const deLaPestana = ACCIONES.filter((a) => a.pestana === pestanaActiva && visibleEnCinta(a));
+    const pista = pistaDePestana(deLaPestana, estado);
+    pistaEl.hidden = !pista;
+    pistaEl.textContent = pista ? `${pista} para usar estas herramientas` : "";
+    for (const accion of deLaPestana) {
       if (!grupos.has(accion.grupo)) grupos.set(accion.grupo, []);
       grupos.get(accion.grupo).push(accion);
     }
@@ -544,7 +556,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     repartirCinta();
 
     claudeEl.replaceChildren();
-    for (const accion of ACCIONES.filter((a) => a.pestana === "claude")) {
+    for (const accion of ACCIONES.filter((a) => a.pestana === "claude" && visibleEnCinta(a))) {
       claudeEl.append(crearBoton(accion, estado, { ia: true }));
     }
     if (idFoco === "mas") masBoton.focus();

@@ -132,3 +132,35 @@ export function repartirGrupos(anchos, disponible, anchoMas) {
   }
   return { visibles, ocultos: anchos.slice(visibles).map((_, indice) => visibles + indice) };
 }
+
+/**
+ * ¿La acción ocupa un botón de la cinta? Las «próximamente» y las que ya tienen
+ * sitio fijo en la cabecera (`soloPaleta`) no: siguen en la paleta (Ctrl+K), con
+ * su motivo, y conservan sus atajos.
+ */
+export function visibleEnCinta(accion) {
+  return accion.estado !== 'proximamente' && accion.soloPaleta !== true;
+}
+
+/** Pestañas de la cinta que tienen al menos un botón que mostrar (sin el bloque Claude). */
+export function pestanasConBotones(pestanas, acciones) {
+  const conBotones = new Set(acciones.filter(visibleEnCinta).map((a) => a.pestana));
+  return pestanas.filter((p) => !p.cluster && conBotones.has(p.id));
+}
+
+/**
+ * Pista de la pestaña: si la mayoría de sus botones están apagados por el mismo
+ * motivo («Selecciona una pieza primero»), ese motivo; si no, null. Evita que una
+ * pestaña entera en gris parezca rota.
+ */
+export function pistaDePestana(acciones, estado = {}) {
+  if (acciones.length === 0) return null;
+  const cuenta = new Map();
+  for (const accion of acciones) {
+    const { habilitada, motivo } = estadoAccion(accion, estado);
+    if (!habilitada && motivo) cuenta.set(motivo, (cuenta.get(motivo) ?? 0) + 1);
+  }
+  let mejor = null;
+  for (const [motivo, veces] of cuenta) if (!mejor || veces > mejor.veces) mejor = { motivo, veces };
+  return mejor && mejor.veces * 2 > acciones.length ? mejor.motivo : null;
+}

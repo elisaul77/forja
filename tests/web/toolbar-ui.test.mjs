@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACCIONES } from '../../app/web/static/js/toolbar-actions.js';
 import { montarBarraHerramientas } from '../../app/web/static/js/toolbar-ui.js';
+import { visibleEnCinta } from '../../app/web/static/js/toolbar.js';
 
 globalThis.window = { location: { origin: 'http://forja.test' }, innerWidth: 1280 };
 
@@ -317,7 +318,7 @@ function medirCinta(anchoGrupo, medida) {
   Object.defineProperty(proto, 'clientWidth', { configurable: true, get() { return this.classes.has('fj-cinta__grupos') ? medida.fila : 0; } });
   return () => { delete proto.offsetWidth; delete proto.clientWidth; };
 }
-const gruposDe = (pestana) => [...new Set(ACCIONES.filter((a) => a.pestana === pestana).map((a) => a.grupo))];
+const gruposDe = (pestana) => [...new Set(ACCIONES.filter((a) => a.pestana === pestana && visibleEnCinta(a)).map((a) => a.grupo))];
 
 test('cinta de una fila: los grupos que no caben van al menú «más», accesible por teclado', () => {
   const medida = { fila: 700 };
@@ -340,7 +341,7 @@ test('cinta de una fila: los grupos que no caben van al menú «más», accesibl
     assert.equal(mas.getAttribute('aria-expanded'), 'true');
     assert.equal(menu.hidden, false);
     const items = doc.querySelectorAll('[role="menuitem"]');
-    const esperadas = ACCIONES.filter((a) => a.pestana === 'vista' && grupos.indexOf(a.grupo) >= visibles);
+    const esperadas = ACCIONES.filter((a) => a.pestana === 'vista' && visibleEnCinta(a) && grupos.indexOf(a.grupo) >= visibles);
     assert.equal(items.length, esperadas.length);
     items[0].dispatch('keydown', { key: 'Escape' });
     assert.equal(mas.getAttribute('aria-expanded'), 'false');
@@ -458,4 +459,13 @@ test('un 409 muestra el mensaje del servidor en español y relee el cursor sin r
   assert.equal(feedback.classes.has('is-error'), true);
   assert.equal(tabs.recargas.length, 0, 'un 409 no recarga la pestaña');
   assert.equal(api.llamadas.filter(([accion]) => accion === 'cursor').length, 2, 'se relee el cursor');
+});
+
+test('la cinta no gasta botones en lo que aún no existe ni en lo que ya está en la cabecera', () => {
+  const { doc } = montarEscena();
+  for (const accion of ACCIONES.filter((a) => !visibleEnCinta(a))) {
+    assert.equal(doc.querySelector(`#fj-cinta [data-accion="${accion.id}"]`), null, `${accion.id} no debería tener botón`);
+  }
+  const pestanas = doc.querySelectorAll('.fj-cinta__pestana').map((p) => p.dataset.pestana);
+  assert.deepEqual(pestanas, ['vista', 'solido', 'ensamble', 'inspeccionar', 'imprimir']);
 });

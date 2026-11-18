@@ -249,7 +249,15 @@ export class TabManager {
     btnPieces.className = "fj-btn";
     btnPieces.textContent = "Piezas";
     btnPieces.addEventListener("click", () => this.abrirPanel("piezas"));
-    toolbar.append(btnPieces, btnNota, btnPizarra, btnPanel, btnParametros, btnEnsamble);
+    // Riel en tres bloques con rótulo; las salidas menos usadas van plegadas en «Más salidas».
+    const rotuloRiel = (texto) => {
+      const rotulo = document.createElement("span");
+      rotulo.className = "fj-riel__rotulo";
+      rotulo.textContent = texto;
+      return rotulo;
+    };
+    toolbar.append(rotuloRiel("Diseño"), btnPieces, btnPanel, btnParametros, btnEnsamble,
+      rotuloRiel("Marcar"), btnNota, btnPizarra);
     const anclasOrca = construirAnclas(document, window.location.origin, ficha, (texto) => {
       const feedback = document.getElementById("fj-feedback");
       if (!feedback) return;
@@ -257,14 +265,22 @@ export class TabManager {
       feedback.classList.remove("is-error");
       feedback.textContent = texto;
     }, () => viewer.selectedPiece);
-    toolbar.append(...anclasOrca);
+    const masSalidas = document.createElement("details");
+    masSalidas.className = "fj-riel__mas";
+    const resumenSalidas = document.createElement("summary");
+    resumenSalidas.className = "fj-btn";
+    resumenSalidas.textContent = "Más salidas";
+    masSalidas.append(resumenSalidas);
+    // anclasOrca = [Abrir en Orca, 3MF, STL, planos…]; vacío si no se pudieron construir.
+    toolbar.append(rotuloRiel("Imprimir"), ...anclasOrca.slice(0, 2));
+    masSalidas.append(...anclasOrca.slice(2));
     const btnEspacio = document.createElement("button");
     btnEspacio.type = "button";
     btnEspacio.className = "fj-btn";
     btnEspacio.textContent = "En mi espacio";
     btnEspacio.title = "Código QR para ver la pieza a escala 1:1 en realidad aumentada desde el teléfono";
     btnEspacio.addEventListener("click", () => abrirDialogoEspacio(document, ficha));
-    toolbar.append(btnEspacio);
+    masSalidas.append(btnEspacio);
     const btnCupon = crearBotonCupon(document, {
       id: ficha.id,
       origin: window.location.origin,
@@ -286,7 +302,7 @@ export class TabManager {
         }
       },
     });
-    toolbar.append(btnCupon);
+    toolbar.append(btnCupon, masSalidas);
     viewer.onSeleccion = () => { anclasOrca.refrescar?.(); this.onEstadoCambio?.(); };
     contenedor.appendChild(toolbar);
     const animation = new AnimationView(contenedor, viewer, toolbar, () => {

@@ -7,6 +7,18 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Changed
+- **Repaso de UX del visor.** La cinta ya no gasta botones en lo que aún no
+  existe: las acciones «próximamente» y las que ya están en la cabecera (abrir,
+  documentos, galería, perfil) salen de la cinta y siguen en la paleta (Ctrl+K);
+  las pestañas Croquis y Planos, que eran todo placeholders, desaparecen. Los
+  rótulos van en dos líneas en vez de cortarse con «…», el bloque Claude se lee
+  entero («Indicaciones», «Foto», «Pasos», «Pedir cambio») y una pestaña apagada
+  dice por qué («Selecciona una pieza primero…»). El riel izquierdo se agrupa en
+  Diseño / Marcar / Imprimir, pliega las salidas menos usadas en «Más salidas» y
+  ya no se mete bajo la franja de estado en ventanas bajas. En la galería, la
+  casilla «Mostrar borradores» y los botones de cada tarjeta dejan de cortarse.
+
 ### Added
 - **«En mi espacio» (realidad aumentada, primera entrega).** Página propia para
   el teléfono (`/static/ar.html`): lista los documentos, muestra la pieza en

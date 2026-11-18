@@ -245,3 +245,26 @@ test('rehacer tiene su glifo en el sprite de la barra', () => {
   assert.equal(porId('hist-rehacer').icono, 'redo');
   assert.match(sprite, /<symbol id="i-redo"/);
 });
+
+test('visibleEnCinta: fuera las «próximamente» y las de la cabecera; siguen en la paleta', async () => {
+  const { visibleEnCinta, pestanasConBotones, filtrarPaleta } = await import('../../app/web/static/js/toolbar.js');
+  assert.equal(visibleEnCinta({ estado: 'listo' }), true);
+  assert.equal(visibleEnCinta({ estado: 'proximamente', fase: 'F22' }), false);
+  assert.equal(visibleEnCinta({ estado: 'listo', soloPaleta: true }), false);
+  const ids = pestanasConBotones(PESTANAS, ACCIONES).map((p) => p.id);
+  assert.ok(!ids.includes('croquis') && !ids.includes('planos') && !ids.includes('claude'));
+  assert.ok(ids.includes('vista') && ids.includes('imprimir'));
+  const enPaleta = filtrarPaleta(ACCIONES, '').map((a) => a.id);
+  assert.ok(enPaleta.includes('vista-abrir') && enPaleta.includes('croq-plano'));
+});
+
+test('pistaDePestana: motivo común solo si apaga más de la mitad de la pestaña', async () => {
+  const { pistaDePestana } = await import('../../app/web/static/js/toolbar.js');
+  const pieza = { estado: 'listo', requiere: ['documento', 'seleccion'] };
+  const libre = { estado: 'listo', requiere: ['documento'] };
+  const conDoc = { documento: { formato: 'step' }, seleccion: null };
+  assert.equal(pistaDePestana([pieza, pieza, libre], conDoc), 'Selecciona una pieza primero');
+  assert.equal(pistaDePestana([pieza, libre, libre], conDoc), null);
+  assert.equal(pistaDePestana([pieza, pieza], { ...conDoc, seleccion: 'brazo' }), null);
+  assert.equal(pistaDePestana([], conDoc), null);
+});

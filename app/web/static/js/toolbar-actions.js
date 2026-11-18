@@ -23,8 +23,9 @@
 //   c.pedirCambio()   abre Indicaciones con la pieza seleccionada como referencia
 //
 // `activo(c)`: estado de un botón de conmutación (aria-pressed), solo con documento abierto.
-// Estados: "listo" (ejecuta) | "proximamente" (visible y deshabilitada, con
-// `fase`). `requiere`: "documento" | "seleccion" | "b-rep" | "malla".
+// Estados: "listo" (ejecuta) | "proximamente" (con `fase`; no ocupa botón en la
+// cinta, solo aparece en la paleta con su motivo). `soloPaleta`: acción con sitio
+// fijo en la cabecera, sin botón en la cinta. `etiquetaCorta`: rótulo del bloque Claude. `requiere`: "documento" | "seleccion" | "b-rep" | "malla".
 
 export const PESTANAS = [
   { id: 'vista', etiqueta: 'Vista' },
@@ -55,15 +56,15 @@ const cursorHistoria = (campo, sinPaso) => (estado) => {
 
 export const ACCIONES = [
   // ---------------- Vista ----------------
-  listo({ id: 'vista-abrir', etiqueta: 'Abrir archivo', pestana: 'vista', grupo: 'Archivo', icono: 'folder',
+  listo({ id: 'vista-abrir', soloPaleta: true, etiqueta: 'Abrir archivo', pestana: 'vista', grupo: 'Archivo', icono: 'folder',
     tooltip: 'Sube un modelo STEP o STL desde tu equipo.', ejecutar: (c) => c.clic('fj-btn-abrir-archivo') }),
-  listo({ id: 'vista-documentos', etiqueta: 'Documentos', pestana: 'vista', grupo: 'Archivo', icono: 'stack',
+  listo({ id: 'vista-documentos', soloPaleta: true, etiqueta: 'Documentos', pestana: 'vista', grupo: 'Archivo', icono: 'stack',
     tooltip: 'Abre la lista de documentos guardados en este servidor.', ejecutar: (c) => c.clic('fj-btn-documentos') }),
-  listo({ id: 'vista-galeria', etiqueta: 'Galería', pestana: 'vista', grupo: 'Archivo', icono: 'grid',
+  listo({ id: 'vista-galeria', soloPaleta: true, etiqueta: 'Galería', pestana: 'vista', grupo: 'Archivo', icono: 'grid',
     tooltip: 'Muestra la galería de modelos guardados.', ejecutar: (c) => c.clic('fj-btn-galeria') }),
-  listo({ id: 'vista-perfil', etiqueta: 'Perfil de impresora', pestana: 'vista', grupo: 'Archivo', icono: 'printer',
+  listo({ id: 'vista-perfil', soloPaleta: true, etiqueta: 'Perfil de impresora', pestana: 'vista', grupo: 'Archivo', icono: 'printer',
     tooltip: 'Abre las tolerancias y medidas de tu impresora.', ejecutar: (c) => c.clic('fj-btn-perfil') }),
-  listo({ id: 'vista-hito', etiqueta: 'Guardar versión (hito)', pestana: 'vista', grupo: 'Archivo', icono: 'flag',
+  listo({ id: 'vista-hito', etiqueta: 'Guardar versión', pestana: 'vista', grupo: 'Versión', icono: 'flag',
     requiere: DOC, tooltip: 'Abre el historial para marcar un hito en la versión actual.',
     ejecutar: (c) => c.panel('historial') }),
 
@@ -84,7 +85,7 @@ export const ACCIONES = [
     atajo: '6', requiere: DOC, tooltip: 'Mira el modelo desde abajo.', ejecutar: (c) => c.visor().setVistaEstandar('inferior') }),
   listo({ id: 'vista-isometrica', etiqueta: 'Isométrica', pestana: 'vista', grupo: 'Vistas estándar', icono: 'cube',
     atajo: '0', requiere: DOC, tooltip: 'Vista isométrica por defecto.', ejecutar: (c) => c.visor().setVistaEstandar('isometrica') }),
-  listo({ id: 'vista-mirar-cara', etiqueta: 'Mirar de frente a una cara', pestana: 'vista', grupo: 'Cámara', icono: 'face',
+  listo({ id: 'vista-mirar-cara', etiqueta: 'Mirar cara de frente', pestana: 'vista', grupo: 'Cámara', icono: 'face',
     requiere: DOC, tooltip: 'Después, haz clic en una cara para mirarla de frente.',
     ejecutar: (c) => c.elegirCara((golpe) => { if (golpe?.normal) c.visor().mirarDeFrente(golpe.normal); }) }),
   listo({ id: 'vista-restaurar', etiqueta: 'Restaurar vista', pestana: 'vista', grupo: 'Cámara', icono: 'reset-cam',
@@ -246,7 +247,7 @@ export const ACCIONES = [
     ejecutar: (c) => { const e = c.entrada(); if (!e) return; e.animation.play(); } }),
   listo({ id: 'ens-comprobar', etiqueta: 'Comprobar posición', pestana: 'ensamble', grupo: 'Movimiento', icono: 'check',
     tooltip: 'Abre el panel Ensamble para comprobar choques y contactos.', ejecutar: (c) => c.panel('ensamble') }),
-  listo({ id: 'ens-biblioteca', etiqueta: 'Insertar pieza de biblioteca', pestana: 'ensamble', grupo: 'Piezas', icono: 'library',
+  listo({ id: 'ens-biblioteca', etiqueta: 'Insertar pieza', pestana: 'ensamble', grupo: 'Piezas', icono: 'library',
     tooltip: 'Abre la galería para insertar una pieza guardada.', ejecutar: (c) => c.clic('fj-btn-galeria') }),
   pronto('F18', { id: 'ens-barrido', etiqueta: 'Barrido continuo', pestana: 'ensamble', grupo: 'Movimiento', icono: 'play',
     tooltip: 'Recorre una articulación y busca choques a lo largo del recorrido.' }),
@@ -350,12 +351,12 @@ export const ACCIONES = [
   // ---------------- Claude (cluster fijo) ----------------
   listo({ id: 'claude-bandeja', etiqueta: 'Indicaciones', pestana: 'claude', grupo: 'Claude', icono: 'claude',
     requiere: DOC, tooltip: 'Abre la lista de indicaciones pendientes y resueltas.', ejecutar: (c) => c.panel('design') }),
-  listo({ id: 'claude-referencia', etiqueta: 'Foto de referencia', pestana: 'claude', grupo: 'Claude', icono: 'camera',
+  listo({ id: 'claude-referencia', etiquetaCorta: 'Foto', etiqueta: 'Foto de referencia', pestana: 'claude', grupo: 'Claude', icono: 'camera',
     requiere: DOC, tooltip: 'Abre Indicaciones para adjuntar o ver fotos de referencia.', ejecutar: (c) => c.panel('design') }),
-  listo({ id: 'claude-pasos', etiqueta: 'Pasos de Claude', pestana: 'claude', grupo: 'Claude', icono: 'undo',
+  listo({ id: 'claude-pasos', etiquetaCorta: 'Pasos', etiqueta: 'Pasos de Claude', pestana: 'claude', grupo: 'Claude', icono: 'undo',
     requiere: DOC, tooltip: 'Abre el historial para revisar los pasos aplicados. El filtro por autor llega después.',
     ejecutar: (c) => c.panel('historial') }),
-  listo({ id: 'claude-cambio-seleccion', etiqueta: 'Pedir cambio con lo seleccionado', pestana: 'claude', grupo: 'Claude', icono: 'claude',
+  listo({ id: 'claude-cambio-seleccion', etiquetaCorta: 'Pedir cambio', etiqueta: 'Pedir cambio con lo seleccionado', pestana: 'claude', grupo: 'Claude', icono: 'claude',
     requiere: PIEZA, tooltip: 'Describe un cambio para la pieza seleccionada; queda ligado a esa pieza en Indicaciones.',
     ejecutar: (c) => c.pedirCambio() }),
   pronto('24k', { id: 'claude-preguntar', etiqueta: 'Preguntar a Claude sobre esta pieza', pestana: 'claude', grupo: 'Claude', icono: 'claude',
