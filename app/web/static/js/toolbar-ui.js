@@ -3,7 +3,7 @@
 // atajos (?). Todo sale de ACCIONES (toolbar-actions.js) y la lógica de
 // toolbar.js. Los textos se escriben solo con textContent.
 import { abrirDialogoEspacio } from "./ar-qr.js";
-import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=11";
+import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=12";
 import {
   estadoAccion, tooltipLineas, filtrarPaleta, claveDesdeEvento, debeIgnorarAtajo, buscarPorAtajo,
   repartirGrupos,

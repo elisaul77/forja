@@ -4,7 +4,7 @@ import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocum
 import { createLibrary, latestStep } from "./library.js?v=17";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=1";
 import { TabManager } from "./tabs.js?v=61";
-import { montarBarraHerramientas } from "./toolbar-ui.js?v=14";
+import { montarBarraHerramientas } from "./toolbar-ui.js?v=15";
 import { startLive } from "./live.js?v=16";
 import { iniciarPanelPerfil } from "./perfil.js?v=3";
 

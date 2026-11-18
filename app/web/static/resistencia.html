@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resistencia para FDM · Forja</title>
+<link rel="stylesheet" href="/static/css/paginas.css?v=3">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/static/vendor/three/build/three.module.js",
+    "three/addons/": "/static/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="taller resistencia">
+<nav class="barra">
+  <a class="marca" href="/">◈ Forja</a>
+  <span class="barra__titulo" id="titulo">Resistencia para FDM</span>
+  <span id="estado" class="barra__estado" role="status" aria-live="polite">Cargando…</span>
+</nav>
+<div class="banco">
+  <div id="escenario" class="escenario">
+    <canvas id="lienzo"></canvas>
+    <p id="guia" class="guia"></p>
+  </div>
+  <aside class="ficha">
+    <label class="campo">Pieza<select id="pieza"></select></label>
+    <div class="pasos-clic">
+      <button id="marcar-a" type="button" class="boton" aria-pressed="false"><span class="punto punto--a"></span>1 · Dónde está sujeta</button>
+      <button id="marcar-p" type="button" class="boton" aria-pressed="false"><span class="punto punto--p"></span>2 · Dónde va la fuerza</button>
+    </div>
+    <div class="fila">
+      <label class="campo">Fuerza<span class="con-unidad"><input id="kg" type="number" min="0.1" max="500" step="0.1" value="5"><i>kg</i></span></label>
+      <label class="campo">Hacia<select id="direccion">
+        <option value="-z">Abajo (−Z)</option><option value="+z">Arriba (+Z)</option>
+        <option value="+x">+X</option><option value="-x">−X</option>
+        <option value="+y">+Y</option><option value="-y">−Y</option>
+        <option value="cara">Contra la cara tocada</option>
+      </select></label>
+      <label class="campo">Material<select id="material">
+        <option>PLA</option><option>PETG</option><option>ABS</option><option>ASA</option><option value="PA">Nailon (PA)</option>
+      </select></label>
+    </div>
+    <section id="resultado" class="resultado" hidden>
+      <p id="veredicto" class="veredicto"></p>
+      <h3>Orientación de impresión</h3>
+      <ol id="orientaciones" class="orientaciones"></ol>
+      <h3>Sección más débil</h3>
+      <dl id="critica" class="datos"></dl>
+      <h3>Tensión a lo largo de la pieza</h3>
+      <canvas id="grafica" width="560" height="110" role="img" aria-label="Tensión de tracción desde la sujeción hasta la fuerza"></canvas>
+    </section>
+    <p class="nota">Estimación de viga, no un análisis completo: trata la pieza como maciza entre los dos puntos, sin torsión, cortante ni concentración de tensiones en esquinas. Las resistencias son valores típicos por material. Úsalo para comparar orientaciones y encontrar el punto flaco, no para certificar una carga.</p>
+  </aside>
+</div>
+<script type="module" src="/static/js/resistencia.js?v=1"></script>
+</body>
+</html>

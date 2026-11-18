@@ -44,6 +44,15 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
   (eje integrado). Las tres toman la holgura del perfil calibrado
   (`ajuste("eje_deslizante")`) más un `ajuste_fino`, y los tests comprueban que
   las dos piezas no se penetran y quedan separadas por esa holgura.
+- **Resistencia pensada para FDM** (`/static/resistencia.html?doc=<id>`, botón
+  en Inspeccionar). Dos clics: dónde está sujeta la pieza y dónde va la fuerza.
+  Corta la malla en secciones perpendiculares a esa línea (área e inercias por
+  el teorema de Green), calcula la tracción máxima por flexión esviada + axil,
+  marca en rojo la sección más débil y compara las tres orientaciones de
+  impresión separando lo que tira de las capas de lo que va con el hilo.
+  Estimación de viga, no FEM: sin torsión, cortante ni concentración de
+  tensiones; resistencias típicas por material. Probado contra las fórmulas
+  exactas de una barra en voladizo y a tracción.
 
 
 ### Fixed (ingesta y exportación robustas)
