@@ -4,8 +4,9 @@ import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocum
 import { createLibrary, latestStep } from "./library.js?v=17";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=1";
 import { TabManager } from "./tabs.js?v=62";
-import { montarBarraHerramientas } from "./toolbar-ui.js?v=18";
-import { startLive } from "./live.js?v=16";
+import { montarBarraHerramientas } from "./toolbar-ui.js?v=19";
+import { startLive } from "./live.js?v=17";
+import { iniciarAgente } from "./agente.js?v=1";
 import { iniciarPanelPerfil } from "./perfil.js?v=3";
 
 const tabs = new TabManager({
@@ -131,8 +132,10 @@ iniciarPanelPerfil({
   abrirDocumento: id => withLoading("Abriendo la probeta…", () => abrirDocumentoPorId(id)),
 });
 
+const agente = iniciarAgente({ tabs, abrirDocumento: (id) => abrirDocumentoPorId(id) });
 startLive({
   tabs,
+  onSenalAgente: () => { void agente.aplicarSenal(); },
   onLibraryChanged: (name, id) => {
     if (name === "documento_eliminado") {
       deletedDocuments.add(id);

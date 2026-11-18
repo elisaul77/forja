@@ -184,9 +184,11 @@ def ejecutar_script(
     documento_id: str | None = None,
     actualizar_si_existe: bool = True,
     permanente: bool = False,
+    motivo: str | None = None,
+    ensayo: bool = False,
 ) -> dict[str, Any]:
     reutilizado = False
-    if documento_id is None and nombre and actualizar_si_existe and not permanente:
+    if documento_id is None and nombre and actualizar_si_existe and not permanente and not ensayo:
         # Editing keeps one document (history + live view), not spawn copies:
         # reuse the newest document with the same name, drafts included. The
         # listing is newest-first, so with 2+ matches the first one wins.
@@ -214,6 +216,10 @@ def ejecutar_script(
         payload["variables"] = variables
     if documento_id is not None:
         payload["documento_id"] = documento_id
+    if motivo:
+        payload["motivo"] = motivo
+    if ensayo:
+        payload["ensayo"] = True
     http_timeout = timeout + _SCRIPT_TIMEOUT_MARGIN
     with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=http_timeout) as c:
         resp = c.post("/documentos/script", json=payload, headers=_headers_con_token())
@@ -383,6 +389,7 @@ def percibir(
 def parametros(
     doc_id: str, valores: dict[str, Any] | None = None, materiales: dict[str, Any] | None = None,
     confirmar_script: bool = False, cotas: dict[str, Any] | None = None, revision: str | None = None,
+    motivo: str | None = None,
 ) -> dict[str, Any]:
     """`None` -> read the schema + current values (token-free GET); a dict
     -> apply them (token-protected POST, re-runs the stored script).
@@ -407,14 +414,14 @@ def parametros(
     if cotas is not None:
         respuesta = _aplicar_cotas(doc_id, cotas, revision, confirmar_script)
     else:
-        respuesta = _parametros(doc_id, valores, confirmar_script)
+        respuesta = _parametros(doc_id, valores, confirmar_script, motivo)
     if resultado_materiales is not None and not respuesta.get("error"):
         respuesta["materiales"] = resultado_materiales
     return respuesta
 
 
 def _parametros(doc_id: str, valores: dict[str, Any] | None = None,
-                confirmar_script: bool = False) -> dict[str, Any]:
+                confirmar_script: bool = False, motivo: str | None = None) -> dict[str, Any]:
     with httpx.Client(
         base_url=BASE_URL, headers=_ORIGEN, timeout=_TIMEOUT if valores is None else _TIMEOUT + _SCRIPT_TIMEOUT_MARGIN
     ) as c:
@@ -423,7 +430,8 @@ def _parametros(doc_id: str, valores: dict[str, Any] | None = None,
         else:
             resp = c.post(
                 f"/documentos/{doc_id}/parametros",
-                json={"valores": valores, **({"confirmar_script": True} if confirmar_script else {})},
+                json={"valores": valores, **({"confirmar_script": True} if confirmar_script else {}),
+                      **({"motivo": motivo} if motivo else {})},
                 headers=_headers_con_token(),
             )
     if resp.status_code >= 400:
@@ -1033,3 +1041,265 @@ def design_image(doc_id: str, image_id: str):
         response=c.get(f'/documentos/{urllib.parse.quote(doc_id,safe="")}/design/images/{urllib.parse.quote(image_id,safe="")}')
     response.raise_for_status()
     return response.content
+
+
+# ------------------------------------------------------------ colaboración (agente)
+def _doc(doc_id: str) -> str:
+    return urllib.parse.quote(doc_id, safe="")
+
+
+def _pedir(metodo: str, ruta: str, *, params: dict | None = None, cuerpo: dict | None = None,
+           pesado: bool = False) -> Any:
+    """GET sin token; lo demás con token. Errores como `{error, mensaje}`."""
+    try:
+        with httpx.Client(base_url=BASE_URL, headers=_ORIGEN,
+                          timeout=_heavy_timeout() if pesado else _TIMEOUT) as c:
+            resp = c.request(metodo, ruta, params=params, json=cuerpo,
+                             headers=_headers_con_token() if metodo != "GET" else {})
+    except httpx.HTTPError as exc:
+        return _error_red(ruta, exc)
+    if resp.status_code >= 400:
+        return {"error": True, **_detalle_estructurado(resp)}
+    return resp.json()
+
+
+_ATIENDE_AGENTE = ("waiting_agent",)
+
+
+def _indicaciones_pendientes(contexto: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        {"id": i["id"], "texto": i["text"], "pieza": i.get("piece"), "marcas": len(i.get("marks") or []),
+         "fotos": len(i.get("images") or []),
+         "ultimo_mensaje": (i["messages"][-1]["text"] if i.get("messages") else None)}
+        for i in contexto.get("intents_view", []) if i.get("attention") in _ATIENDE_AGENTE
+    ]
+
+
+def vista_usuario() -> dict[str, Any]:
+    return _pedir("GET", "/agente/presencia")
+
+
+def mostrar_al_usuario(doc_id: str, pieza: str | None, vista: str | None, mensaje: str | None) -> dict[str, Any]:
+    return _pedir("POST", "/agente/senal", cuerpo={"documento_id": doc_id, "pieza": pieza,
+                                                   "vista": vista, "mensaje": mensaje})
+
+
+def esperar_indicacion(doc_id: str | None, espera_s: float, dormir=time.sleep, reloj=time.monotonic) -> dict[str, Any]:
+    """Sondea hasta que haya una indicación esperando al agente o venza el plazo.
+    Sin `doc_id` sigue al documento que el usuario tiene delante."""
+    espera_s = max(0.0, min(float(espera_s), 50.0))
+    limite = reloj() + espera_s
+    while True:
+        objetivo = doc_id
+        if objetivo is None:
+            presencia = vista_usuario()
+            objetivo = presencia.get("documento_id") if isinstance(presencia, dict) else None
+        if objetivo:
+            contexto = design_request("GET", f"/documentos/{_doc(objetivo)}/design")
+            if contexto.get("error"):
+                return contexto
+            pendientes = _indicaciones_pendientes(contexto)
+            if pendientes:
+                return {"documento_id": objetivo, "revision": contexto.get("revision"),
+                        "state_revision": contexto.get("state_revision"), "indicaciones": pendientes}
+        if reloj() >= limite:
+            return {"documento_id": objetivo, "indicaciones": [],
+                    "mensaje": "sin indicaciones nuevas; vuelve a llamar para seguir esperando"
+                    if objetivo else "ningún visor abierto con un documento: pasa `id` o espera a que abran uno"}
+        dormir(2.0)
+
+
+def ponerse_al_dia(doc_id: str | None) -> dict[str, Any]:
+    """Todo lo necesario para empezar a trabajar en un documento, en compacto."""
+    presencia = vista_usuario()
+    if doc_id is None:
+        doc_id = presencia.get("documento_id") if isinstance(presencia, dict) else None
+        if not doc_id:
+            return {"error": True, "mensaje": "no hay un documento a la vista: pasa `id` (listar_documentos)"}
+    contexto = design_request("GET", f"/documentos/{_doc(doc_id)}/design")
+    if contexto.get("error"):
+        return contexto
+    diseno = contexto.get("design", {})
+    resumen = _pedir("GET", f"/documentos/{_doc(doc_id)}")
+    params = _pedir("GET", f"/documentos/{_doc(doc_id)}/parametros")
+    pasos = _pedir("GET", f"/documentos/{_doc(doc_id)}/ramas")
+    activa = pasos.get("activa") if isinstance(pasos, dict) else None
+    ultimos = _pedir("GET", f"/documentos/{_doc(doc_id)}/ramas/{urllib.parse.quote(activa, safe='')}/pasos",
+                     params={"limite": 6}) if activa else {}
+    taller = _pedir("GET", "/taller")
+    notas = contexto.get("annotations")
+    return {
+        "documento_id": doc_id,
+        "nombre": resumen.get("nombre") if isinstance(resumen, dict) else None,
+        "revision": contexto.get("revision"),
+        "state_revision": contexto.get("state_revision"),
+        "medidas": ([round(resumen["bbox"][i + 1] - resumen["bbox"][i], 2) for i in (0, 2, 4)]
+                    if isinstance(resumen, dict) and resumen.get("bbox") else None),
+        "objetivo": diseno.get("objective") or None,
+        "piezas": [{"nombre": p["name"], "rol": (diseno.get("parts", {}).get(p["name"]) or {}).get("role", "design"),
+                    "bloqueada": (diseno.get("parts", {}).get(p["name"]) or {}).get("locked", False)}
+                   for p in contexto.get("pieces", [])][:80],
+        "requisitos": [{"id": r["id"], "tipo": r["kind"], "pieza": r["piece"], "descripcion": r.get("description")}
+                       for r in diseno.get("requirements", [])],
+        "indicaciones_pendientes": _indicaciones_pendientes(contexto),
+        "indicaciones_total": len(contexto.get("intents_view", [])),
+        "notas": notas if not isinstance(notas, list) else len(notas),
+        "parametros": params.get("valores") if isinstance(params, dict) and not params.get("error") else None,
+        "rama": activa,
+        "ultimos_pasos": [{"sha": p.get("sha_corto"), "autor": p.get("autor"), "mensaje": p.get("mensaje")}
+                          for p in ultimos.get("pasos", [])] if isinstance(ultimos, dict) and not ultimos.get("error") else None,
+        "usuario": presencia if isinstance(presencia, dict) and presencia.get("documento_id") == doc_id
+        else {"mirando_este_documento": False},
+        "taller": ({"entradas": taller["entradas"][-12:], "desvios": taller.get("desvios"),
+                    "perfil_activo": taller.get("perfil_activo")}
+                   if isinstance(taller, dict) and not taller.get("error") else None),
+    }
+
+
+def resistencia(doc_id: str, a: list[float], p: list[float], kg: float, direccion: str,
+                material: str, pieza: str | None) -> dict[str, Any]:
+    params: dict[str, Any] = {"a": ",".join(str(float(v)) for v in a), "p": ",".join(str(float(v)) for v in p),
+                              "kg": kg, "direccion": direccion, "material": material}
+    if pieza:
+        params["pieza"] = pieza
+    return _pedir("GET", f"/documentos/{_doc(doc_id)}/resistencia", params=params, pesado=True)
+
+
+def montaje(doc_id: str) -> dict[str, Any]:
+    return _pedir("GET", f"/documentos/{_doc(doc_id)}/montaje", pesado=True)
+
+
+def ejemplo(ejemplo_id: str | None) -> Any:
+    if ejemplo_id is None:
+        return _pedir("GET", "/ejemplos")
+    return _pedir("GET", f"/ejemplos/{urllib.parse.quote(ejemplo_id, safe='')}/codigo")
+
+
+def taller(accion: str, campos: dict[str, Any]) -> Any:
+    if accion == "leer":
+        return _pedir("GET", "/taller")
+    if accion == "anotar":
+        return _pedir("POST", "/taller", cuerpo=campos)
+    if accion == "borrar":
+        if not campos.get("entrada"):
+            return {"error": True, "mensaje": "borrar necesita `entrada` (id)"}
+        return _pedir("DELETE", f"/taller/{urllib.parse.quote(str(campos['entrada']), safe='')}")
+    return {"error": True, "mensaje": "accion debe ser leer, anotar o borrar"}
+
+
+def verificar_requisitos(doc_id: str) -> dict[str, Any]:
+    contexto = design_request("GET", f"/documentos/{_doc(doc_id)}/design")
+    if contexto.get("error"):
+        return contexto
+    if not contexto.get("design", {}).get("requirements"):
+        return {"requisitos": 0, "mensaje": "este documento no tiene requisitos: añádelos con guardar_diseno"}
+    resultado = design_request("POST", f"/documentos/{_doc(doc_id)}/design/query",
+                               {"revision": contexto["revision"], "queries": [{"kind": "evaluate"}], "background": False})
+    if resultado.get("error"):
+        return resultado
+    filas = _filas_de_evaluacion(resultado)
+    return {"revision": contexto["revision"], "requisitos": len(filas),
+            "cumplen": sum(f.get("status") == "pass" for f in filas),
+            "fallan": [f for f in filas if f.get("status") == "fail"],
+            "sin_comprobar": [f for f in filas if f.get("status") == "not_checked"]}
+
+
+def _filas_de_evaluacion(resultado: Any) -> list[dict[str, Any]]:
+    """Busca la lista de filas `{id, status, ...}` dentro de la respuesta de la consulta."""
+    if isinstance(resultado, list):
+        if resultado and all(isinstance(f, dict) and "status" in f and "id" in f for f in resultado):
+            return resultado
+        for item in resultado:
+            filas = _filas_de_evaluacion(item)
+            if filas:
+                return filas
+    elif isinstance(resultado, dict):
+        for valor in resultado.values():
+            filas = _filas_de_evaluacion(valor)
+            if filas:
+                return filas
+    return []
+
+
+_GRAVEDAD_FDM = {"cama": 5, "base": 4, "pared_fina": 3, "diminuto": 3, "voladizo": 2}
+
+
+def revisar_impresion(doc_id: str, boquilla: float, cama: str) -> dict[str, Any]:
+    """Una pasada: imprimibilidad, choques y requisitos, con los problemas más graves primero."""
+    fdm = check_fdm(doc_id, boquilla=boquilla, cama=cama)
+    choques = check_colisiones(doc_id)
+    requisitos = verificar_requisitos(doc_id)
+    problemas: list[dict[str, Any]] = []
+    if isinstance(choques, dict) and not choques.get("error"):
+        for par in (choques.get("choques") or [])[:20]:
+            problemas.append({"gravedad": 5, "tipo": "choque", "detalle": par})
+        for partida in (choques.get("partidas") or [])[:10]:
+            problemas.append({"gravedad": 4, "tipo": "pieza_partida", "detalle": partida})
+    if isinstance(fdm, dict) and not fdm.get("error"):
+        for pieza, fallos in (fdm.get("problemas") or {}).items():
+            for clave, dato in fallos.items():
+                problemas.append({"gravedad": _GRAVEDAD_FDM.get(clave, 1), "tipo": clave, "pieza": pieza, "detalle": dato})
+    for fila in requisitos.get("fallan", []) if isinstance(requisitos, dict) else []:
+        problemas.append({"gravedad": 5, "tipo": "requisito", "detalle": fila})
+    problemas.sort(key=lambda x: -x["gravedad"])
+    errores = {n: r.get("mensaje") or r.get("message") for n, r in
+               (("fdm", fdm), ("colisiones", choques), ("requisitos", requisitos))
+               if isinstance(r, dict) and r.get("error")}
+    return {
+        "veredicto": ("no se pudo revisar del todo" if errores and not problemas else
+                      "listo para laminar" if not problemas else
+                      "hay que corregir antes de imprimir" if problemas[0]["gravedad"] >= 4 else
+                      "imprimible con reservas"),
+        "problemas": len(problemas),
+        "los_mas_graves": problemas[:3],
+        "resto": [{"tipo": x["tipo"], "pieza": x.get("pieza")} for x in problemas[3:23]],
+        "sugerencias": fdm.get("sugerencias") if isinstance(fdm, dict) else None,
+        **({"sin_revisar": errores} if errores else {}),
+    }
+
+
+def variantes(doc_id: str, opciones: list[dict[str, Any]], prefijo: str) -> dict[str, Any]:
+    """Una rama por variante (mismos parámetros salvo los indicados), medida igual, y vuelta a la rama de partida."""
+    if not 2 <= len(opciones) <= 4:
+        return {"error": True, "mensaje": "pasa entre 2 y 4 variantes"}
+    listado = rama(doc_id, "listar")
+    if not isinstance(listado, dict) or listado.get("error"):
+        return listado
+    origen = listado.get("activa")
+    base = _parametros(doc_id)
+    if base.get("error") or not base.get("esquema"):
+        return {"error": True, "mensaje": "el documento no tiene parámetros: las variantes cambian números de PARAMETROS"}
+    existentes = {r["nombre"] for r in listado.get("ramas", [])}
+    filas: list[dict[str, Any]] = []
+    try:
+        for i, opcion in enumerate(opciones, 1):
+            nombre = f"{prefijo}-{opcion.get('nombre') or i}"
+            fila: dict[str, Any] = {"rama": nombre, "valores": opcion.get("valores")}
+            filas.append(fila)
+            if nombre in existentes:
+                fila["error"] = "ya existe una rama con ese nombre"
+                continue
+            for accion in ("crear", "cambiar"):
+                r = rama(doc_id, accion, nombre=nombre, desde=origen if accion == "crear" else None)
+                if isinstance(r, dict) and r.get("error"):
+                    fila["error"] = r.get("mensaje")
+                    break
+            if "error" in fila:
+                continue
+            r = _parametros(doc_id, opcion.get("valores") or {}, motivo=f"variante {nombre}: {opcion.get('porque') or 'explorar'}")
+            if r.get("error"):
+                fila["error"] = r.get("mensaje")
+                continue
+            fdm = check_fdm(doc_id)
+            fila.update({
+                "volumen": round(r.get("volumen", 0), 1),
+                "medidas": [round(r["bbox"][k + 1] - r["bbox"][k], 2) for k in (0, 2, 4)] if r.get("bbox") else None,
+                "problemas_fdm": (sorted({c for f in (fdm.get("problemas") or {}).values() for c in f})
+                                  if isinstance(fdm, dict) and not fdm.get("error") else None),
+            })
+    finally:
+        vuelta = rama(doc_id, "cambiar", nombre=origen) if origen else None
+    return {"rama_de_partida": origen, "variantes": filas,
+            "vuelta": "el documento vuelve a estar en la rama de partida"
+            if not (isinstance(vuelta, dict) and vuelta.get("error")) else f"NO se pudo volver a {origen}: {vuelta.get('mensaje')}",
+            "siguiente": "el usuario las compara en Inspeccionar > Ramas y elige; no fusiones sin que lo pida"}

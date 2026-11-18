@@ -37,6 +37,7 @@ TIPOS = frozenset({
     "construccion_terminada",
     "anotaciones_actualizadas",
     "ensamble_actualizado",
+    "senal_agente",
     "resincronizar",
 })
 

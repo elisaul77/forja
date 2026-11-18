@@ -1,7 +1,7 @@
 """Forja MCP server: one tool registry, two transports (ADR-0004/0005/0008).
 
 `crear_servidor()` is the single source of truth for the server metadata and
-the 21 tool registrations. Both transports build from it:
+the tool registrations (45 since the collaboration tools). Both transports build from it:
 
 - **stdio** (fallback): `python -m mcp_server.server`, launched by Claude
   Code via `docker exec -i forja python -m mcp_server.server` -- a
@@ -29,7 +29,7 @@ from mcp_server import tools
 
 
 def crear_servidor() -> MCPServer:
-    """Build a new `MCPServer` with Forja's metadata and all 21 tools
+    """Build a new `MCPServer` with Forja's metadata and all its tools
     registered. Called once per process for stdio (module-level `mcp`) and
     once per FastAPI lifespan for HTTP (a `StreamableHTTPSessionManager`
     can only `run()` once, so each lifespan needs its own instance)."""
@@ -38,6 +38,17 @@ def crear_servidor() -> MCPServer:
         version="0.1.1",
         instructions=(
             "Forja es un editor CAD 3D nativo para IA (build123d/OpenCascade). "
+            "EMPIEZA con ponerse_al_dia (una llamada: piezas, requisitos, indicaciones "
+            "pendientes, ultimos pasos, que mira el usuario y la memoria de taller). "
+            "Al modificar pasa SIEMPRE `motivo` (una linea con el porque): es lo que el "
+            "usuario lee en el historial. Prueba ideas con ejecutar_script(ensayo=true) "
+            "antes de aplicarlas. vista_usuario dice que tiene delante y seleccionado; "
+            "mostrar_al_usuario le ensena una pieza o una vista en su visor; "
+            "esperar_indicacion te deja a la escucha de lo que marque. Antes de exportar: "
+            "verificar_requisitos y revisar_impresion; `resistencia` estima si aguanta una "
+            "carga; `taller` guarda y lee lo aprendido al imprimir (holguras reales, "
+            "medidas con calibre); `variantes` explora opciones en ramas; `ejemplo` da "
+            "scripts de referencia (uniones clip, cola de milano, bisagra). "
             "Antes de editar, consulta capacidades_diseno y contexto_diseno para "
             "respetar intencion, roles y requisitos. Indicaciones del usuario: "
             "contexto_diseno -> responder_indicacion (interpretacion o pregunta) -> "
@@ -109,6 +120,10 @@ def crear_servidor() -> MCPServer:
     servidor.tool(name="borrar_documento")(tools.borrar_documento)
     servidor.tool(name="papelera")(tools.papelera)
     servidor.tool(name="conservar_documento")(tools.conservar_documento)
+    for name in ("ponerse_al_dia", "vista_usuario", "mostrar_al_usuario", "esperar_indicacion",
+                 "resistencia", "montaje", "ejemplo", "taller", "verificar_requisitos",
+                 "revisar_impresion", "variantes"):
+        servidor.tool(name=name)(getattr(tools, name))
     return servidor
 
 

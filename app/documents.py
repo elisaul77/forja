@@ -42,6 +42,7 @@ import git_store
 import naming
 import notes
 import papelera
+import pistas
 import parametros
 import percepcion
 import planos
@@ -587,6 +588,10 @@ class _ScriptBody(BaseModel):
     timeout: float | None = None
     documento_id: str | None = None
     permanente: bool = False  # sin documento_id: False crea un BORRADOR (fase 2)
+    # Por qué se hace el cambio, en una línea: es el texto del paso en el historial.
+    motivo: str | None = Field(default=None, max_length=200)
+    # Ensayo: ejecuta y mide, pero no crea ni cambia ningún documento ni deja paso.
+    ensayo: bool = False
 
 
 # Alias público para quien construye el cuerpo desde otro módulo (galeria_ejemplos).
@@ -600,10 +605,69 @@ def _detalle_script_error(exc: scripts_runner.ScriptError) -> dict[str, Any] | s
     5A error reporting) — never a full traceback either way."""
     if exc.linea is None:
         return exc.mensaje
+    pista = pistas.pista(exc.mensaje)
     detalle: dict[str, Any] = {"mensaje": exc.mensaje, "linea": exc.linea}
     if exc.codigo_linea is not None:
         detalle["codigo_linea"] = exc.codigo_linea
+    if pista:
+        detalle["pista"] = pista
     return detalle
+
+
+def _motivo_limpio(motivo: str | None) -> str | None:
+    """Una línea sin saltos ni espacios de sobra, o None si viene vacío."""
+    texto = " ".join(str(motivo or "").split())
+    return texto or None
+
+
+def _ensayar_script(codigo: str, timeout: float, variables: dict[str, Any] | None,
+                    documento_id: str | None) -> dict[str, Any]:
+    """Ejecuta el script y devuelve lo que saldría, sin crear ni tocar nada:
+    ni documento, ni borrador, ni paso en el historial. Con `documento_id`
+    añade la diferencia contra ese documento."""
+    if documento_id is not None and documento_id not in _registry:
+        raise HTTPException(status_code=404, detail="documento no encontrado")
+    try:
+        salida_temporal, nombres = scripts_runner.ejecutar_script(codigo, timeout=timeout, variables=variables)
+    except scripts_runner.ScriptTimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except scripts_runner.ScriptError as exc:
+        raise HTTPException(status_code=422, detail=_detalle_script_error(exc)) from exc
+    try:
+        forma = b123d_kernel.import_from_step(salida_temporal)
+        analisis = b123d_kernel.analyze(forma)
+        if analisis.solidos == 0:
+            raise ValueError("script produjo una figura sin solidos")
+        entradas = solids.construir_entradas(forma, nombres) or []
+    except Exception as exc:  # noqa: BLE001 - nothing was written; the error is the answer
+        raise HTTPException(status_code=422, detail=f"script invalido: {exc}") from exc
+    finally:
+        shutil.rmtree(salida_temporal.parent, ignore_errors=True)
+    respuesta: dict[str, Any] = {
+        "ensayo": True,
+        "bbox": [round(v, 3) for v in analisis.bbox],
+        "volumen": round(analisis.volumen, 2),
+        "solidos": analisis.solidos,
+        "valido": analisis.valido,
+        "piezas": [{"nombre": e["nombre"], "volumen": round(e["volumen"], 2),
+                    "medidas": [round(e["bbox"][i + 1] - e["bbox"][i], 2) for i in (0, 2, 4)]}
+                   for e in entradas[:60]],
+        "mensaje": "ensayo: no se creó ni cambió ningún documento",
+    }
+    if documento_id is not None:
+        previo = _registry[documento_id]
+        antes = {e["nombre"]: e["volumen"] for e in (solids.cargar(documento_id) or [])}
+        ahora = {e["nombre"]: e["volumen"] for e in entradas}
+        respuesta["contra_documento"] = {
+            "volumen_antes": round(previo["volumen"], 2),
+            "volumen_delta": round(analisis.volumen - previo["volumen"], 2),
+            "medidas_antes": [round(previo["bbox"][i + 1] - previo["bbox"][i], 2) for i in (0, 2, 4)],
+            "piezas_nuevas": sorted(set(ahora) - set(antes)),
+            "piezas_quitadas": sorted(set(antes) - set(ahora)),
+            "piezas_cambiadas": sorted(n for n in set(antes) & set(ahora)
+                                       if abs(ahora[n] - antes[n]) > max(0.01, 1e-4 * abs(antes[n]))),
+        }
+    return respuesta
 
 
 def _reresolver_notas(doc_id: str, nueva_shape: Any, notas_previas: bytes) -> None:
@@ -797,6 +861,9 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
     except materiales.MaterialesInvalidos as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     ignorados: list[str] = []
+    motivo = _motivo_limpio(body.motivo)
+    if body.ensayo:
+        return _ensayar_script(codigo, timeout, variables, body.documento_id)
 
     def _con_ignorados(respuesta: dict[str, Any]) -> dict[str, Any]:
         return {**respuesta, "materiales_ignorados": ignorados} if ignorados else respuesta
@@ -826,7 +893,8 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
             raise HTTPException(status_code=404, detail="documento no encontrado")
         with parametros.bloqueo(body.documento_id), _construyendo(body.documento_id):
             registro_actualizado = _actualizar_documento_desde_script(
-                body.documento_id, codigo, timeout, variables
+                body.documento_id, codigo, timeout, variables,
+                **({"mensaje_snapshot": motivo} if motivo else {}),
             )
             _recordar_script(body.documento_id)
             confirmar_revision(body.documento_id)
@@ -839,7 +907,7 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
         return _con_ignorados(
             _crear_documento_desde_script(
                 doc_id, codigo, timeout, variables, body.nombre, _recordar_script,
-                borrador=not body.permanente,
+                borrador=not body.permanente, motivo=motivo,
             )
         )
 
@@ -852,6 +920,7 @@ def _crear_documento_desde_script(
     nombre_pedido: str | None,
     recordar_script: Any,
     borrador: bool = False,
+    motivo: str | None = None,
 ) -> dict[str, Any]:
     try:
         salida_temporal, nombres_ordenados = scripts_runner.ejecutar_script(
@@ -888,7 +957,7 @@ def _crear_documento_desde_script(
     recordar_script(doc_id)
     versioning.crear_snapshot(
         doc_id,
-        "documento creado (script)",
+        motivo or "documento creado (script)",
         _con_solidos_snapshot({destino.name: destino.read_bytes()}, doc_id, entradas),
     )
     if borrador:
@@ -996,6 +1065,7 @@ def aviso_script_divergente(doc_id: str, script: Any) -> str | None:
 class _ParametrosBody(BaseModel):
     valores: dict[str, Any]
     confirmar_script: bool = False
+    motivo: str | None = Field(default=None, max_length=200)
 
 
 @router.post("/documentos/{doc_id}/parametros", dependencies=[Depends(auth.requiere_token)])
@@ -1014,12 +1084,14 @@ def aplicar_parametros(doc_id: str, body: _ParametrosBody) -> dict[str, Any]:
     # happens under the per-document lock (fix-review): a concurrent apply
     # or restore can't hand us a stale script/values pair.
     with parametros.bloqueo(doc_id):
-        return _aplicar_parametros_bloqueado(doc_id, body.valores, body.confirmar_script)
+        return _aplicar_parametros_bloqueado(doc_id, body.valores, body.confirmar_script,
+                                             motivo=_motivo_limpio(body.motivo))
 
 
 def _aplicar_parametros_bloqueado(
     doc_id: str, nuevos: dict[str, Any], confirmar_script: bool,
     verificar: Callable[[dict[str, Any], Any, list[str]], None] | None = None,
+    motivo: str | None = None,
 ) -> dict[str, Any]:
     """Body of `aplicar_parametros` (F23a). The caller holds `parametros.bloqueo(doc_id)`;
     the cotas route holds it across its revision check, its listing and this write.
@@ -1066,7 +1138,8 @@ def _aplicar_parametros_bloqueado(
             codigo,
             datos["timeout"] or scripts_runner.DEFAULT_TIMEOUT,
             parametros.variables_efectivas(datos["variables"], valores),
-            mensaje_snapshot=parametros.resumen_valores(valores),
+            mensaje_snapshot=(f"{motivo} · {parametros.resumen_valores(valores)}"[:240] if motivo
+                              else parametros.resumen_valores(valores)),
             verificar=verificar_staged if verificar is not None else None,
         )
         ms = round((time.perf_counter() - inicio) * 1000)

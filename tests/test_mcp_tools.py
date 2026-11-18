@@ -85,6 +85,8 @@ def test_tool_names_match_skill_table():
         "capacidades_diseno", "contexto_diseno", "guardar_diseno", "consultar_diseno",
         "responder_indicacion",  # unified intents (ADR-0019)
         "preparar_candidato", "candidato_diseno", "trabajo_diseno", "exportar_diseno", "referencia_visual",  # G2
+        "ponerse_al_dia", "vista_usuario", "mostrar_al_usuario", "esperar_indicacion", "resistencia",
+        "montaje", "ejemplo", "taller", "verificar_requisitos", "revisar_impresion", "variantes",  # colaboracion
     }
     registradas = {tool.name for tool in mcp_instance._tool_manager.list_tools()}  # noqa: SLF001
     assert registradas == esperadas

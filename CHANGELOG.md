@@ -7,6 +7,30 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Added
+- **El agente como colaborador (11 herramientas nuevas en el MCP, 45 en total).**
+  `ponerse_al_dia` (todo lo necesario para empezar, en una llamada),
+  `vista_usuario` (qué documento, pieza y vista tiene delante el usuario),
+  `mostrar_al_usuario` (selecciona una pieza, gira la cámara y deja un mensaje
+  en su visor), `esperar_indicacion` (a la escucha de lo que marque),
+  `verificar_requisitos`, `revisar_impresion` (FDM + choques + requisitos, lo
+  más grave primero), `resistencia` (el modelo de viga de la página web, en
+  Python), `montaje` (orden de montaje), `variantes` (una rama por variante,
+  medidas igual, y vuelta a la de partida), `taller` (memoria de lo aprendido
+  al imprimir: holguras, reglas y medidas reales con su desvío) y `ejemplo`
+  (scripts de referencia, incluidas las uniones).
+- **Cada cambio con su porqué.** `ejecutar_script` y `parametros` aceptan
+  `motivo`: es el texto del paso en el historial, en vez de «actualizar
+  documento (script)».
+- **Ensayo.** `ejecutar_script(ensayo=true)` mide lo que saldría (y la
+  diferencia contra un documento) sin crear ni cambiar nada ni dejar paso.
+- **Errores que enseñan.** Los fallos de script traen `pista` cuando el mensaje
+  del kernel es reconocible (filete que no cabe, booleana con caras
+  coincidentes, `resultado` sin asignar…).
+- **Bloque Claude completo en el visor.** «Preguntar», «3 variantes» y
+  «Revisar» dejan de ser «próximamente»: dejan el encargo ya redactado en
+  Indicaciones para que el agente lo recoja.
+
 ### Changed
 - **Repaso de UX del visor.** La cinta ya no gasta botones en lo que aún no
   existe: las acciones «próximamente» y las que ya están en la cabecera (abrir,

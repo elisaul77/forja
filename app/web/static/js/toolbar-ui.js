@@ -3,7 +3,8 @@
 // atajos (?). Todo sale de ACCIONES (toolbar-actions.js) y la lógica de
 // toolbar.js. Los textos se escriben solo con textContent.
 import { abrirDialogoEspacio } from "./ar-qr.js";
-import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=15";
+import { dejarEncargo } from "./agente.js?v=1";
+import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=16";
 import {
   estadoAccion, tooltipLineas, filtrarPaleta, claveDesdeEvento, debeIgnorarAtajo, buscarPorAtajo,
   repartirGrupos, visibleEnCinta, pestanasConBotones, pistaDePestana,
@@ -277,6 +278,14 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       tabs.abrirPanel("design");
       pedirCambioPieza(entrada, entrada.viewer.selectedPiece);
       mostrar("Describe el cambio en Indicaciones; quedará ligado a la pieza seleccionada.");
+    },
+    // Encargo ya redactado para el agente: una indicación más, que él recoge
+    // con `esperar_indicacion` (o cuando se le pida revisar Forja).
+    async encargo(texto) {
+      const entrada = requerirEntrada();
+      await dejarEncargo(entrada.ficha.id, texto);
+      tabs.abrirPanel("design");
+      mostrar("Encargo guardado en Indicaciones. Claude lo recoge si está a la escucha, o cuando le pidas revisar Forja.");
     },
     elegirCara: (fn) => armarCara(fn),
     // Cancela por el estado de la pestaña: picking, modo de nota y de pizarra, y selección.

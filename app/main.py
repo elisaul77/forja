@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.routing import Route
 
+import agente
 import assembly_routes
 import bridges
 import cupon
@@ -82,6 +83,7 @@ app.include_router(ramas.router)
 app.include_router(incorporar.router)
 app.include_router(papelera_routes.router)
 app.include_router(galeria_ejemplos.router)
+app.include_router(agente.router)
 
 
 class _OrigenDelCambio:

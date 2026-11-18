@@ -46,6 +46,14 @@ def listar_ejemplos() -> list[dict[str, Any]]:
     ]
 
 
+@router.get("/ejemplos/{ejemplo_id}/codigo")
+def codigo_ejemplo(ejemplo_id: str) -> dict[str, Any]:
+    """El script del ejemplo, para leerlo y adaptarlo (el agente no lo abre: lo copia)."""
+    entrada = _entrada(ejemplo_id)
+    return {"id": entrada["id"], "titulo": entrada["titulo"], "tecnicas": entrada["tecnicas"],
+            "codigo": (DIRECTORIO / f"{entrada['id']}.py").read_text(encoding="utf-8")}
+
+
 @router.post("/ejemplos/{ejemplo_id}/abrir", dependencies=[Depends(auth.requiere_token)])
 def abrir_ejemplo(ejemplo_id: str) -> dict[str, Any]:
     entrada = _entrada(ejemplo_id)

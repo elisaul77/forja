@@ -92,7 +92,7 @@ export function createRefreshScheduler({ fetchMesh, applyMesh, canRun, onPending
 }
 
 export function parseLiveEvent(name, raw) {
-  const names = new Set(["hola", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista", "resincronizar"]);
+  const names = new Set(["hola", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista", "resincronizar", "senal_agente"]);
   if (!names.has(name)) return null;
   try {
     const data = JSON.parse(raw);

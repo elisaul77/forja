@@ -22,6 +22,7 @@
 //   c.rasgo(tipo)      abre el formulario de un rasgo de modificación (fase 24d, ADR-0029)
 //   c.operacion(p)    abre «Preparar una alternativa manual» (Indicaciones) ajustada a p = {tipo, primitiva?, otra?}
 //   c.pedirCambio()   abre Indicaciones con la pieza seleccionada como referencia
+//   c.encargo(texto)  deja una indicación ya escrita para el agente (promesa)
 //
 // `activo(c)`: estado de un botón de conmutación (aria-pressed), solo con documento abierto.
 // Estados: "listo" (ejecuta) | "proximamente" (con `fase`; no ocupa botón en la
@@ -365,10 +366,13 @@ export const ACCIONES = [
   listo({ id: 'claude-cambio-seleccion', etiquetaCorta: 'Pedir cambio', etiqueta: 'Pedir cambio con lo seleccionado', pestana: 'claude', grupo: 'Claude', icono: 'claude',
     requiere: PIEZA, tooltip: 'Describe un cambio para la pieza seleccionada; queda ligado a esa pieza en Indicaciones.',
     ejecutar: (c) => c.pedirCambio() }),
-  pronto('24k', { id: 'claude-preguntar', etiqueta: 'Preguntar a Claude sobre esta pieza', pestana: 'claude', grupo: 'Claude', icono: 'claude',
-    tooltip: 'Pregunta a Claude por la cara o pieza seleccionada.' }),
-  pronto('24k', { id: 'claude-variantes', etiqueta: 'Proponer 3 variantes', pestana: 'claude', grupo: 'Claude', icono: 'claude',
-    tooltip: 'Tres candidatos para comparar y elegir.' }),
-  pronto('24k', { id: 'claude-revisar', etiqueta: 'Revisar como impresor', pestana: 'claude', grupo: 'Claude', icono: 'claude',
-    tooltip: 'Informe de impresión con arreglos propuestos.' }),
+  listo({ id: 'claude-preguntar', etiquetaCorta: 'Preguntar', etiqueta: 'Preguntar a Claude sobre esta pieza', pestana: 'claude', grupo: 'Claude', icono: 'claude',
+    requiere: PIEZA, tooltip: 'Deja una pregunta para Claude ligada a la pieza seleccionada; la responde en Indicaciones.',
+    ejecutar: (c) => c.pedirCambio() }),
+  listo({ id: 'claude-variantes', etiquetaCorta: '3 variantes', etiqueta: 'Proponer 3 variantes', pestana: 'claude', grupo: 'Claude', icono: 'claude',
+    requiere: DOC, tooltip: 'Encarga a Claude tres variantes en ramas, medidas igual, para comparar y elegir.',
+    ejecutar: (c) => c.encargo('Propón tres variantes de este diseño en ramas separadas (herramienta variantes), mídelas igual y dime en qué se diferencian. No fusiones ninguna.') }),
+  listo({ id: 'claude-revisar', etiquetaCorta: 'Revisar', etiqueta: 'Revisar como impresor', pestana: 'claude', grupo: 'Claude', icono: 'claude',
+    requiere: DOC, tooltip: 'Encarga a Claude una revisión de impresión: imprimibilidad, choques y requisitos, con lo más grave primero.',
+    ejecutar: (c) => c.encargo('Revisa este diseño como impresor (herramienta revisar_impresion) y dime los tres problemas más graves antes de imprimir.') }),
 ];

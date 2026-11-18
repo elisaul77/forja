@@ -1,8 +1,8 @@
-import { parseLiveEvent } from "./live-core.js?v=11";
+import { parseLiveEvent } from "./live-core.js?v=12";
 import { listarDocumentos } from "./api.js?v=17";
 
 /** Owns the one SSE connection for this page and reconciles after every hello. */
-export function startLive({ tabs, onLibraryChanged = () => {} }) {
+export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = () => {} }) {
   const indicator = document.getElementById("fj-live-status");
   const source = new EventSource("/eventos");
   let hideTimer;
@@ -43,11 +43,13 @@ export function startLive({ tabs, onLibraryChanged = () => {} }) {
       show("Modelo actualizado", "ok", 2000);
     } else if (name === "anotaciones_actualizadas") {
       tabs.aplicarCambioExterno(data.id, Array.isArray(data.cambios) ? data.cambios : ["notas", "historial"], data.revision);
+    } else if (name === "senal_agente") {
+      onSenalAgente(data.id);
     } else if (name === "ensamble_actualizado") {
       tabs.aplicarCambioExterno(data.id, Array.isArray(data.cambios) ? data.cambios : ["ensamble", "historial"], data.revision);
     }
   }
-  for (const name of ["hola", "resincronizar", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista"]) {
+  for (const name of ["hola", "resincronizar", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista", "senal_agente"]) {
     source.addEventListener(name, event => handle(name, event));
   }
   source.onerror = () => {
