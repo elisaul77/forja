@@ -1,0 +1,17 @@
+# HTTPS para «En mi espacio» (WebXR exige contexto seguro). Certificado de
+# la autoridad local de Caddy: el teléfono avisa una vez y se acepta a mano.
+# Las conexiones por IP no traen SNI; `default_sni` les da un nombre.
+{
+	auto_https disable_redirects
+	default_sni forja.lan
+	admin off
+}
+
+https://:8711 {
+	tls internal {
+		on_demand
+	}
+	reverse_proxy forja:8000 {
+		flush_interval -1
+	}
+}

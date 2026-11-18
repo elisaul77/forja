@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { alturaDeCorte, etiquetaMedidas, filtrarDocumentos, MM_A_M } from "../../app/web/static/js/ar-core.js";
+
+test("la escala 1:1 convierte milímetros a metros", () => {
+  assert.equal(120 * MM_A_M, 0.12);
+});
+
+test("alturaDeCorte acota la fracción y tolera entradas rotas", () => {
+  assert.equal(alturaDeCorte(40, 0.5), 20);
+  assert.equal(alturaDeCorte(40, 1.7), 40);
+  assert.equal(alturaDeCorte(40, -1), 0);
+  assert.equal(alturaDeCorte(40, NaN), 40);
+  assert.equal(alturaDeCorte(-5, 0.5), 0);
+  assert.equal(alturaDeCorte(NaN, 0.5), 0);
+});
+
+test("etiquetaMedidas usa coma decimal y redondea lo grande", () => {
+  assert.equal(etiquetaMedidas({ x: 120.4, y: 80, z: 35.52 }), "120 × 80 × 35,5 mm · escala 1:1");
+  assert.equal(etiquetaMedidas({ x: 1, y: NaN, z: 2 }), "1 × ? × 2 mm · escala 1:1");
+  assert.equal(etiquetaMedidas(null), "? × ? × ? mm · escala 1:1");
+});
+
+test("filtrarDocumentos ignora mayúsculas y tildes, y descarta entradas sin id", () => {
+  const docs = [
+    { id: "a", nombre: "Dragón de Cristal.step" },
+    { id: "b", nombre: "soporte_telefono.step" },
+    { nombre: "sin id" },
+    null,
+  ];
+  assert.deepEqual(filtrarDocumentos(docs, "dragon").map((d) => d.id), ["a"]);
+  assert.deepEqual(filtrarDocumentos(docs, "  ").map((d) => d.id), ["a", "b"]);
+  assert.deepEqual(filtrarDocumentos(docs, "TELEFONO").map((d) => d.id), ["b"]);
+  assert.deepEqual(filtrarDocumentos("no es lista", "x"), []);
+});
+
+test("enlaceEspacio va siempre por HTTPS al puerto del proxy y valida entradas", async () => {
+  const { enlaceEspacio } = await import("../../app/web/static/js/ar-core.js");
+  assert.equal(enlaceEspacio("192.168.1.73", "abc123"), "https://192.168.1.73:8711/static/ar.html?doc=abc123");
+  assert.equal(enlaceEspacio("[::1]", "abc"), "https://[::1]:8711/static/ar.html?doc=abc");
+  assert.equal(enlaceEspacio("192.168.1.73", "a b"), null);
+  assert.equal(enlaceEspacio("evil.com/x", "abc"), null);
+  assert.equal(enlaceEspacio(null, "abc"), null);
+});

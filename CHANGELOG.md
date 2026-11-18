@@ -7,6 +7,17 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Added
+- **«En mi espacio» (realidad aumentada, primera entrega).** Página propia para
+  el teléfono (`/static/ar.html`): lista los documentos, muestra la pieza en
+  vista previa y, en Chrome de Android con ARCore, la posa a escala 1:1 sobre
+  una superficie real (WebXR `immersive-ar` + hit-test), con corte horizontal
+  y giro. Botón «En mi espacio» en la barra del visor. Nuevo servicio
+  `forja-https` (Caddy, puerto 8711, certificado local) porque WebXR exige
+  HTTPS. Probado en vista previa de escritorio; la sesión de RA en el
+  teléfono está pendiente de la primera prueba real.
+
+
 ### Fixed (ingesta y exportación robustas)
 
 - Un STEP corrupto (sin caras tras importar) ya no devuelve 200 con salida vacía en `GET /documentos/{id}/malla` (plana y `componentes=true`) ni en `exportar` (stl, 3mf y `por_solido`); `exportar` stl respondía 500 y 3mf un mensaje de desacuerdo de sólidos. Ahora responden 400 `el documento no tiene geometria (archivo vacio o danado)`, sin cachear la malla ni escribir en `exportados/`.

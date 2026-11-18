@@ -89,6 +89,20 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # HTTPS para la realidad aumentada del teléfono («En mi espacio»): WebXR
+  # solo funciona en contexto seguro. Proxy puro hacia forja, sin datos.
+  forja-https:
+    image: caddy:2.8-alpine
+    container_name: forja-https
+    ports: ["8711:8711"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - forja
+    restart: unless-stopped
+
 volumes:
   staging:
   secretos:
+  caddy_data:

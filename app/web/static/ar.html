@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#101418">
+<title>Forja · En mi espacio</title>
+<link rel="stylesheet" href="/static/css/ar.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/static/vendor/three/build/three.module.js",
+    "three/addons/": "/static/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+
+<!-- Todo lo que debe seguir visible dentro de la sesión de RA vive aquí (dom-overlay). -->
+<div id="ui">
+  <header id="cabecera">
+    <a id="volver" href="/static/ar.html" aria-label="Elegir otra pieza">‹</a>
+    <div id="titulo">
+      <strong id="nombre">Forja · En mi espacio</strong>
+      <span id="medidas"></span>
+    </div>
+    <button id="salir" type="button" hidden>Salir</button>
+  </header>
+
+  <section id="lista" hidden>
+    <input id="buscar" type="search" placeholder="Buscar pieza…" autocomplete="off">
+    <ul id="documentos"></ul>
+  </section>
+
+  <p id="aviso" role="status"></p>
+
+  <footer id="controles" hidden>
+    <label class="deslizador" id="ctl-corte">
+      <span>Corte</span>
+      <input id="corte" type="range" min="0" max="100" value="100">
+      <output id="corte-mm"></output>
+    </label>
+    <label class="deslizador" id="ctl-giro">
+      <span>Giro</span>
+      <input id="giro" type="range" min="-180" max="180" value="0">
+      <output id="giro-grados">0°</output>
+    </label>
+    <div id="botones">
+      <button id="recolocar" type="button" hidden>Mover</button>
+      <button id="entrar" type="button" class="principal">Ver en mi espacio</button>
+    </div>
+  </footer>
+</div>
+
+<script type="module" src="/static/js/ar.js"></script>
+</body>
+</html>
