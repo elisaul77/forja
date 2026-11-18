@@ -25,6 +25,13 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
   dedo la arrastra sobre la superficie, dos dedos la giran (y la arrastran por
   su punto medio), el deslizador «Altura» la sube o baja de −50 a +150 cm con
   la sombra quedándose en la superficie, y «Fijar» la bloquea contra toques.
+- **Manual de montaje automático** (`/static/manual.html?doc=<id>`, botón en
+  Ensamble → Piezas). Portada, lista de piezas para imprimir (cantidad, medidas,
+  material, peso macizo, cara de apoyo sugerida), tornillería aparte y un paso
+  ilustrado por pieza o grupo de piezas iguales, con flecha de entrada. El orden
+  sale del árbol de uniones del ensamble o, sin uniones, de abajo arriba. Se
+  genera en el navegador con rutas de lectura; imprime a PDF en A4.
+- «En mi espacio» también en la cinta (Vista → Salida).
 
 
 ### Fixed (ingesta y exportación robustas)

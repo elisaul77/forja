@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de montaje · Forja</title>
+<link rel="stylesheet" href="/static/css/paginas.css?v=1">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/static/vendor/three/build/three.module.js",
+    "three/addons/": "/static/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="papel">
+<nav class="barra no-imprimir">
+  <a class="marca" href="/">◈ Forja</a>
+  <span class="barra__titulo">Manual de montaje</span>
+  <span id="estado" class="barra__estado" role="status" aria-live="polite">Cargando…</span>
+  <button id="imprimir" type="button" class="boton boton--principal" disabled>Imprimir o guardar PDF</button>
+</nav>
+<main id="manual" class="hoja"></main>
+<script type="module" src="/static/js/manual.js?v=1"></script>
+</body>
+</html>

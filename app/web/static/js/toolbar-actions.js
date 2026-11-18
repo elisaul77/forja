@@ -12,6 +12,8 @@
 //   c.exportar(ext)   descarga el documento activo (3mf | stl)
 //   c.orca()           abre el documento activo en OrcaSlicer
 //   c.captura()        descarga una captura PNG del visor
+//   c.pagina(nombre)   abre una página propia del documento activo (manual | repeticion | resistencia)
+//   c.espacio()        QR para ver la pieza en realidad aumentada con el teléfono
 //   c.propiedades()    muestra volumen y sólidos del documento activo
 //   c.enfoque()        alterna el modo de pantalla completa del visor
 //   c.elegirCara(fn)  siguiente clic sobre el visor -> fn(golpe)
@@ -129,6 +131,8 @@ export const ACCIONES = [
     atajo: 'C', requiere: DOC, tooltip: 'Descarga una imagen PNG de la vista actual.', ejecutar: (c) => c.captura() }),
   listo({ id: 'vista-enfoque', activo: (c) => c.enfoqueActivo(), etiqueta: 'Pantalla completa', pestana: 'vista', grupo: 'Ventana', icono: 'expand',
     tooltip: 'Oculta los paneles para dejar solo el visor. Pulsa de nuevo para volver.', ejecutar: (c) => c.enfoque() }),
+  listo({ id: 'vista-espacio', etiqueta: 'En mi espacio', pestana: 'vista', grupo: 'Salida', icono: 'camera', requiere: DOC,
+    tooltip: 'Muestra un código QR para ver la pieza a escala real con el teléfono (realidad aumentada).', ejecutar: (c) => c.espacio() }),
   pronto('F20', { id: 'vista-captura-enfocada', etiqueta: 'Captura enfocada', pestana: 'vista', grupo: 'Salida', icono: 'camera',
     tooltip: 'Captura enfocada en un punto del modelo.' }),
 
@@ -249,6 +253,8 @@ export const ACCIONES = [
     tooltip: 'Une dos caras: coincidentes, concéntricas o a distancia.' }),
   pronto('24f', { id: 'ens-holgura', etiqueta: 'Holgura entre piezas', pestana: 'ensamble', grupo: 'Piezas', icono: 'gap',
     tooltip: 'Mapa de calor de la holgura entre piezas.' }),
+  listo({ id: 'ens-manual', etiqueta: 'Manual de montaje', pestana: 'ensamble', grupo: 'Piezas', icono: 'drawing', requiere: DOC,
+    tooltip: 'Genera el instructivo paso a paso, con lista de piezas, listo para imprimir o guardar en PDF.', ejecutar: (c) => c.pagina('manual') }),
   pronto('24f', { id: 'ens-bom', etiqueta: 'Lista de piezas (BOM)', pestana: 'ensamble', grupo: 'Piezas', icono: 'bom',
     tooltip: 'Tabla con volumen, masa y filamento por pieza.' }),
 

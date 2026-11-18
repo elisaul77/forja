@@ -2,7 +2,8 @@
 // fijo a la derecha, tooltips propios, paleta de comandos (Ctrl+K) y hoja de
 // atajos (?). Todo sale de ACCIONES (toolbar-actions.js) y la lógica de
 // toolbar.js. Los textos se escriben solo con textContent.
-import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=9";
+import { abrirDialogoEspacio } from "./ar-qr.js";
+import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=10";
 import {
   estadoAccion, tooltipLineas, filtrarPaleta, claveDesdeEvento, debeIgnorarAtajo, buscarPorAtajo,
   repartirGrupos,
@@ -229,6 +230,21 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       if (!enlace) throw new Error("no se pudo construir el enlace de OrcaSlicer");
       abrirEnlace(enlace);
       mostrar(AVISO_ORCA);
+    },
+    // Páginas propias del documento activo (manual de montaje, repetición…), en pestaña nueva.
+    pagina(nombre) {
+      const { ficha } = requerirEntrada();
+      if (!/^[a-z]+$/.test(nombre) || !/^[A-Za-z0-9_-]+$/.test(ficha.id)) throw new Error("página no disponible");
+      const enlace = documento.createElement("a");
+      enlace.href = `/static/${nombre}.html?doc=${ficha.id}`;
+      enlace.target = "_blank";
+      enlace.rel = "noopener";
+      enlace.click();
+    },
+    // QR para ver la pieza a escala real con el teléfono (realidad aumentada).
+    espacio() {
+      const { ficha } = requerirEntrada();
+      abrirDialogoEspacio(documento, ficha);
     },
     captura() {
       const { ficha, viewer } = requerirEntrada();
