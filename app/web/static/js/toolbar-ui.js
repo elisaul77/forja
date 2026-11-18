@@ -3,12 +3,12 @@
 // atajos (?). Todo sale de ACCIONES (toolbar-actions.js) y la lógica de
 // toolbar.js. Los textos se escriben solo con textContent.
 import { abrirDialogoEspacio } from "./ar-qr.js";
-import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=14";
+import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=15";
 import {
   estadoAccion, tooltipLineas, filtrarPaleta, claveDesdeEvento, debeIgnorarAtajo, buscarPorAtajo,
   repartirGrupos, visibleEnCinta, pestanasConBotones, pistaDePestana,
 } from "./toolbar.js?v=6";
-import { buildDescargaUrl, buildOrcaLink, slugDescarga, AVISO_ORCA } from "./orca.js?v=4";
+import { buildDescargaUrl, buildDescargaPlanoUrl, buildOrcaLink, slugDescarga, AVISO_ORCA } from "./orca.js?v=4";
 import { obtenerEstadoDeshacer, deshacerDocumento, rehacerDocumento } from "./api.js?v=17";
 import { abrirRasgo } from "./features.js?v=1";
 import { prepararOperacion, pedirCambioPieza } from "./design.js?v=12";
@@ -222,6 +222,12 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       const { ficha } = requerirEntrada();
       const url = buildDescargaUrl(origen, ficha.id, ficha.nombre, ext);
       if (!url) throw new Error(`formato de exportación no disponible: ${ext}`);
+      abrirEnlace(url);
+    },
+    plano(ext) {
+      const { ficha } = requerirEntrada();
+      const url = buildDescargaPlanoUrl(origen, ficha.id, ficha.nombre, ext);
+      if (!url) throw new Error(`formato de plano no disponible: ${ext}`);
       abrirEnlace(url);
     },
     orca() {

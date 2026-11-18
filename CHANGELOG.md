@@ -18,6 +18,11 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
   Diseño / Marcar / Imprimir, pliega las salidas menos usadas en «Más salidas» y
   ya no se mete bajo la franja de estado en ventanas bajas. En la galería, la
   casilla «Mostrar borradores» y los botones de cada tarjeta dejan de cortarse.
+- **Planos en la cinta.** La pestaña Planos vuelve con lo que ya funcionaba desde
+  el riel: Plano PDF, SVG y DXF. En Sólido, el grupo «Crear» pasa a llamarse
+  «Añadir a la pieza» (las primitivas se unen a la pieza seleccionada). La barra
+  de vistas sobre el modelo va siempre en forma compacta y, en la lista de
+  documentos, «Papelera» deja de competir con el nombre.
 
 ### Added
 - **«En mi espacio» (realidad aumentada, primera entrega).** Página propia para

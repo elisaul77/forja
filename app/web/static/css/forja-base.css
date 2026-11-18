@@ -700,7 +700,7 @@ a.fj-btn { text-decoration: none; }
 .fj-library-heading span { font-size: var(--fj-text-xs); color: var(--fj-ink-3); }
 .fj-library-search { display: flex; flex-direction: column; gap: var(--fj-space-1); margin: 0 var(--fj-space-2) var(--fj-space-3); font-size: var(--fj-text-xs); color: var(--fj-ink-3); }
 .fj-doc-item { padding: var(--fj-space-3); }
-.fj-doc-item__nombre { overflow-wrap: anywhere; }
+.fj-doc-item__nombre { overflow-wrap: break-word; word-break: normal; }
 .fj-feedback { padding: var(--fj-space-2) var(--fj-space-5); border-bottom: 1px solid var(--fj-line-strong); background: var(--fj-accent-soft); color: var(--fj-ink-1); font-size: var(--fj-text-sm); flex: 0 0 auto; }
 .fj-feedback.is-error, .fj-feedback[data-kind="error"] { background: var(--fj-err-soft); color: var(--fj-ink-1); }
 .fj-panel-lateral { flex-basis: var(--fj-inspector-width); width: var(--fj-inspector-width); max-width: 100%; }
@@ -722,6 +722,10 @@ a.fj-btn { text-decoration: none; }
 .fj-explosion__rango { width: 7rem; align-self: center; accent-color: var(--fj-accent); }
 .fj-explosion__valor { align-self: center; min-width: 3.2rem; font-size: var(--fj-text-xs); color: var(--fj-ink-3); font-variant-numeric: tabular-nums; }
 .fj-view-controls__label { align-self: center; padding: 0 var(--fj-space-1); font-size: var(--fj-text-xs); color: var(--fj-ink-3); letter-spacing: .06em; }
+/* La cinta ya trae las vistas con nombre: sobre el modelo va siempre la forma compacta. */
+.fj-view-controls__label, .fj-view-controls__largo { display: none; }
+.fj-view-controls__corto { display: inline; }
+.fj-view-controls .fj-btn { min-width: 30px; justify-content: center; }
 @container fjvp (max-width: 900px) {
   .fj-view-controls { flex-wrap: nowrap; gap: 0; }
   .fj-view-controls__label { display: none; }
@@ -756,6 +760,8 @@ a.fj-btn { text-decoration: none; }
 
 .fj-library-row { display: flex; align-items: center; gap: 8px; }
 .fj-library-row .fj-doc-item { flex: 1; min-width: 0; }
+.fj-library-row > .fj-btn { height: auto; padding: 4px 8px; border-color: transparent; background: transparent; color: var(--fj-ink-4); font-size: var(--fj-text-xs); font-weight: 400; }
+.fj-library-row > .fj-btn:hover { color: var(--fj-ink-1); background: var(--fj-sunk); border-color: var(--fj-line); }
 .fj-gallery { width: min(1050px, 92vw); max-height: 85vh; overflow: auto; padding: 24px; border: 1px solid var(--fj-line); border-radius: 16px; background: var(--fj-surface); color: var(--fj-ink-1); }
 .fj-gallery::backdrop { background: #0009; }
 .fj-gallery header { display: flex; justify-content: space-between; gap: 16px; align-items: start; }

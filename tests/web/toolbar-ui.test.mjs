@@ -467,5 +467,5 @@ test('la cinta no gasta botones en lo que aún no existe ni en lo que ya está e
     assert.equal(doc.querySelector(`#fj-cinta [data-accion="${accion.id}"]`), null, `${accion.id} no debería tener botón`);
   }
   const pestanas = doc.querySelectorAll('.fj-cinta__pestana').map((p) => p.dataset.pestana);
-  assert.deepEqual(pestanas, ['vista', 'solido', 'ensamble', 'inspeccionar', 'imprimir']);
+  assert.deepEqual(pestanas, ['vista', 'solido', 'ensamble', 'inspeccionar', 'planos', 'imprimir']);
 });

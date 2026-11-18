@@ -84,7 +84,9 @@ test('catálogo 24a: acciones EXISTS/UI_ONLY y placeholders de fases F18-F23 pre
   }
   assert.equal(porId('ens-barrido').fase, 'F18');
   assert.equal(porId('inspec-medir').estado, 'listo');
-  assert.equal(porId('planos-generar').fase, 'F22');
+  // F22 ya existe: los planos se descargan desde la cinta.
+  assert.equal(porId('planos-generar').estado, 'listo');
+  assert.equal(porId('planos-cotas').fase, 'F22');
 });
 
 test('Cotas (F23a, ADR-0023): listo, pide documento y llama a c.cotas() (abre Parámetros > Cotas del plano)', () => {
@@ -252,7 +254,7 @@ test('visibleEnCinta: fuera las «próximamente» y las de la cabecera; siguen e
   assert.equal(visibleEnCinta({ estado: 'proximamente', fase: 'F22' }), false);
   assert.equal(visibleEnCinta({ estado: 'listo', soloPaleta: true }), false);
   const ids = pestanasConBotones(PESTANAS, ACCIONES).map((p) => p.id);
-  assert.ok(!ids.includes('croquis') && !ids.includes('planos') && !ids.includes('claude'));
+  assert.ok(!ids.includes('croquis') && !ids.includes('claude'));
   assert.ok(ids.includes('vista') && ids.includes('imprimir'));
   const enPaleta = filtrarPaleta(ACCIONES, '').map((a) => a.id);
   assert.ok(enPaleta.includes('vista-abrir') && enPaleta.includes('croq-plano'));

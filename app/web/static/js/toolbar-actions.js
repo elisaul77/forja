@@ -10,6 +10,7 @@
 //   c.panel(seccion)   abre un panel lateral del documento activo
 //   c.mostrar(texto, esError)  mensaje en la franja de estado
 //   c.exportar(ext)   descarga el documento activo (3mf | stl)
+//   c.plano(ext)      descarga el plano técnico del documento activo (pdf | svg | dxf)
 //   c.orca()           abre el documento activo en OrcaSlicer
 //   c.captura()        descarga una captura PNG del visor
 //   c.pagina(nombre)   abre una página propia del documento activo (manual | repeticion | resistencia)
@@ -170,25 +171,25 @@ export const ACCIONES = [
   listo({ id: 'solido-apoyar', etiqueta: 'Apoyar sobre cama', pestana: 'solido', grupo: 'Transformar', icono: 'bed',
     requiere: PIEZA, tooltip: 'Baja la pieza hasta que su base quede en la cama (Z = 0). Puedes indicar la cara que apoya.',
     ejecutar: (c) => c.operacion({ tipo: 'drop_to_bed' }) }),
-  listo({ id: 'solido-caja', etiqueta: 'Caja', pestana: 'solido', grupo: 'Crear', icono: 'box',
+  listo({ id: 'solido-caja', etiqueta: 'Caja', pestana: 'solido', grupo: 'Añadir a la pieza', icono: 'box',
     requiere: PIEZA, tooltip: 'Añade una caja como apoyo (unión) a la pieza seleccionada.',
     ejecutar: (c) => c.operacion({ tipo: 'union', primitiva: 'box' }) }),
-  listo({ id: 'solido-cilindro', etiqueta: 'Cilindro', pestana: 'solido', grupo: 'Crear', icono: 'cyl',
+  listo({ id: 'solido-cilindro', etiqueta: 'Cilindro', pestana: 'solido', grupo: 'Añadir a la pieza', icono: 'cyl',
     requiere: PIEZA, tooltip: 'Añade un cilindro como apoyo (unión) a la pieza seleccionada.',
     ejecutar: (c) => c.operacion({ tipo: 'union', primitiva: 'cylinder' }) }),
-  listo({ id: 'solido-esfera', etiqueta: 'Esfera', pestana: 'solido', grupo: 'Crear', icono: 'sphere',
+  listo({ id: 'solido-esfera', etiqueta: 'Esfera', pestana: 'solido', grupo: 'Añadir a la pieza', icono: 'sphere',
     requiere: PIEZA, tooltip: 'Añade una esfera como apoyo (unión) a la pieza seleccionada.',
     ejecutar: (c) => c.operacion({ tipo: 'union', primitiva: 'sphere' }) }),
-  listo({ id: 'solido-cono', etiqueta: 'Cono', pestana: 'solido', grupo: 'Crear', icono: 'cone',
+  listo({ id: 'solido-cono', etiqueta: 'Cono', pestana: 'solido', grupo: 'Añadir a la pieza', icono: 'cone',
     requiere: PIEZA, tooltip: 'Añade un cono (punta arriba) como apoyo (unión).',
     ejecutar: (c) => c.operacion({ tipo: 'union', primitiva: 'cone' }) }),
-  listo({ id: 'solido-toro', etiqueta: 'Toro', pestana: 'solido', grupo: 'Crear', icono: 'torus',
+  listo({ id: 'solido-toro', etiqueta: 'Toro', pestana: 'solido', grupo: 'Añadir a la pieza', icono: 'torus',
     requiere: PIEZA, tooltip: 'Añade un toro como apoyo (unión).',
     ejecutar: (c) => c.operacion({ tipo: 'union', primitiva: 'torus' }) }),
-  listo({ id: 'solido-cuna', etiqueta: 'Cuña', pestana: 'solido', grupo: 'Crear', icono: 'wedge',
+  listo({ id: 'solido-cuna', etiqueta: 'Cuña', pestana: 'solido', grupo: 'Añadir a la pieza', icono: 'wedge',
     requiere: PIEZA, tooltip: 'Añade una cuña triangular como apoyo (unión).',
     ejecutar: (c) => c.operacion({ tipo: 'union', primitiva: 'wedge' }) }),
-  listo({ id: 'solido-tubo', etiqueta: 'Tubo', pestana: 'solido', grupo: 'Crear', icono: 'tube',
+  listo({ id: 'solido-tubo', etiqueta: 'Tubo', pestana: 'solido', grupo: 'Añadir a la pieza', icono: 'tube',
     requiere: PIEZA, tooltip: 'Añade un tubo (anillo hueco) como apoyo (unión).',
     ejecutar: (c) => c.operacion({ tipo: 'union', primitiva: 'tube' }) }),
   listo({ id: 'solido-unir', etiqueta: 'Unir', pestana: 'solido', grupo: 'Booleanas', icono: 'boolean',
@@ -312,10 +313,15 @@ export const ACCIONES = [
     requiere: DOC, tooltip: 'Abre las ramas para fusionar una en otra.', ejecutar: (c) => c.panel('ramas') }),
 
   // ---------------- Planos (F22) ----------------
-  pronto('F22', { id: 'planos-generar', etiqueta: 'Generar plano', pestana: 'planos', grupo: 'Planos', icono: 'drawing',
-    tooltip: 'Tres vistas y una isométrica con cotas.' }),
-  pronto('F22', { id: 'planos-exportar', etiqueta: 'Exportar SVG / PDF / DXF', pestana: 'planos', grupo: 'Planos', icono: 'drawing',
-    tooltip: 'Exporta el plano en SVG, PDF o DXF.' }),
+  listo({ id: 'planos-generar', etiqueta: 'Plano PDF', pestana: 'planos', grupo: 'Planos', icono: 'drawing',
+    requiere: DOC, tooltip: 'Descarga el plano técnico en PDF (A4, tercer ángulo, cotas automáticas).',
+    ejecutar: (c) => c.plano('pdf') }),
+  listo({ id: 'planos-svg', etiqueta: 'Plano SVG', pestana: 'planos', grupo: 'Planos', icono: 'drawing',
+    requiere: DOC, tooltip: 'Descarga el plano técnico en SVG (vectorial, por capas).',
+    ejecutar: (c) => c.plano('svg') }),
+  listo({ id: 'planos-dxf', etiqueta: 'Plano DXF', pestana: 'planos', grupo: 'Planos', icono: 'drawing',
+    requiere: DOC, tooltip: 'Descarga el plano técnico en DXF (milímetros, capas para CAD).',
+    ejecutar: (c) => c.plano('dxf') }),
   pronto('F22', { id: 'planos-cotas', etiqueta: 'Cotas automáticas', pestana: 'planos', grupo: 'Cotas', icono: 'sliders',
     tooltip: 'Coloca las cotas principales del plano automáticamente.' }),
   pronto('24j', { id: 'planos-detalle', etiqueta: 'Vista en corte y detalle', pestana: 'planos', grupo: 'Planos', icono: 'section',
