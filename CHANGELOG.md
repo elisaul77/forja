@@ -16,6 +16,11 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
   `forja-https` (Caddy, puerto 8711, certificado local) porque WebXR exige
   HTTPS. Probado en vista previa de escritorio; la sesión de RA en el
   teléfono está pendiente de la primera prueba real.
+- **QR de «En mi espacio».** El botón de la barra abre un diálogo con un
+  código QR que lleva el teléfono directo a la pieza en realidad aumentada,
+  con el enlace y «Copiar enlace». Si el visor está abierto por `localhost`
+  pide una vez la dirección del PC en la red y la recuerda en el navegador.
+  QR dibujado en el cliente con `qrcode-generator` 1.4.4 (MIT), vendorizado.
 
 
 ### Fixed (ingesta y exportación robustas)

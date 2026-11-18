@@ -43,3 +43,19 @@ export function enlaceEspacio(hostname, id) {
   if (typeof hostname !== "string" || !/^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])$/.test(hostname)) return null;
   return `https://${hostname}:${PUERTO_HTTPS}/static/ar.html?doc=${id}`;
 }
+
+/** ¿El visor está abierto por una dirección que el teléfono no puede alcanzar? */
+export function esHostLocal(hostname) {
+  const h = String(hostname ?? "").toLowerCase();
+  return h === "" || h === "localhost" || h === "[::1]" || h === "::1" || /^127\./.test(h) || h === "0.0.0.0";
+}
+
+/**
+ * Limpia lo que el usuario escribe como dirección del PC («http://192.168.1.5:8710/»
+ * -> «192.168.1.5»). null si no queda un nombre o IP utilizable por el teléfono.
+ */
+export function normalizarHost(texto) {
+  const limpio = String(texto ?? "").trim().replace(/^[a-z]+:\/\//i, "").replace(/[/?#].*$/, "").replace(/:\d+$/, "");
+  if (!/^[A-Za-z0-9.-]{1,253}$/.test(limpio) || esHostLocal(limpio)) return null;
+  return limpio;
+}

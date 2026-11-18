@@ -15,7 +15,7 @@ import { AnimationView } from "./animation.js?v=7";
 import { renderPiecesPanel } from "./pieces.js?v=10";
 import { coloresDePiezas, guardarMateriales, obtenerMateriales } from "./materiales.js?v=3";
 import { construirAnclas } from "./orca.js?v=4";
-import { enlaceEspacio } from "./ar-core.js";
+import { abrirDialogoEspacio } from "./ar-qr.js";
 import { createRefreshScheduler } from "./live-core.js?v=11";
 import { ForjaRamasControlador, renderizarPanelRamas, textoResumen } from "./ramas.js?v=5";
 import { ForjaMedidasControlador } from "./medidas.js?v=1";
@@ -258,17 +258,13 @@ export class TabManager {
       feedback.textContent = texto;
     }, () => viewer.selectedPiece);
     toolbar.append(...anclasOrca);
-    const urlEspacio = enlaceEspacio(window.location.hostname, ficha.id);
-    if (urlEspacio) {
-      const aEspacio = document.createElement("a");
-      aEspacio.className = "fj-btn";
-      aEspacio.textContent = "En mi espacio";
-      aEspacio.href = urlEspacio;
-      aEspacio.target = "_blank";
-      aEspacio.rel = "noopener";
-      aEspacio.title = "Ver la pieza a escala 1:1 en realidad aumentada (ábrelo en el teléfono)";
-      toolbar.append(aEspacio);
-    }
+    const btnEspacio = document.createElement("button");
+    btnEspacio.type = "button";
+    btnEspacio.className = "fj-btn";
+    btnEspacio.textContent = "En mi espacio";
+    btnEspacio.title = "Código QR para ver la pieza a escala 1:1 en realidad aumentada desde el teléfono";
+    btnEspacio.addEventListener("click", () => abrirDialogoEspacio(document, ficha));
+    toolbar.append(btnEspacio);
     const btnCupon = crearBotonCupon(document, {
       id: ficha.id,
       origin: window.location.origin,

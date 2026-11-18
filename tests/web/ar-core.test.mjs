@@ -42,3 +42,14 @@ test("enlaceEspacio va siempre por HTTPS al puerto del proxy y valida entradas",
   assert.equal(enlaceEspacio("evil.com/x", "abc"), null);
   assert.equal(enlaceEspacio(null, "abc"), null);
 });
+
+test("esHostLocal y normalizarHost deciden qué dirección sirve para el QR", async () => {
+  const { esHostLocal, normalizarHost } = await import("../../app/web/static/js/ar-core.js");
+  for (const h of ["localhost", "127.0.0.1", "127.1.2.3", "[::1]", "", "0.0.0.0"]) assert.equal(esHostLocal(h), true, h);
+  for (const h of ["192.168.1.5", "forja.lan", "10.0.0.2"]) assert.equal(esHostLocal(h), false, h);
+  assert.equal(normalizarHost("  http://192.168.1.5:8710/?doc=x "), "192.168.1.5");
+  assert.equal(normalizarHost("mi-pc.lan"), "mi-pc.lan");
+  assert.equal(normalizarHost("localhost"), null);
+  assert.equal(normalizarHost("a b"), null);
+  assert.equal(normalizarHost(""), null);
+});

@@ -1197,3 +1197,24 @@ a.fj-btn { text-decoration: none; }
 .fj-ejemplo__tecnicas { display: flex; flex-wrap: wrap; gap: var(--fj-space-1); margin: 0; padding: 0; list-style: none; }
 .fj-ejemplo__tecnicas li { font-size: var(--fj-text-xs); padding: 2px var(--fj-space-2); border: 1px solid var(--fj-line-strong); border-radius: var(--fj-r-full); color: var(--fj-ink-2); }
 .fj-ejemplo > .fj-btn { align-self: flex-start; margin-top: auto; }
+
+/* ------------------------------------------------------------
+   «En mi espacio» — diálogo con el QR para el teléfono
+   ------------------------------------------------------------ */
+.fj-dialogo--espacio { width: min(380px, calc(100vw - var(--fj-space-6))); }
+.fj-espacio__qr {
+  align-self: center;
+  width: min(260px, 100%);
+  aspect-ratio: 1;
+  border-radius: var(--fj-r-lg);
+  overflow: hidden;
+  background: #fff; /* un QR necesita fondo blanco en cualquier tema */
+}
+.fj-espacio__qr:empty { display: none; }
+.fj-espacio__qr svg { display: block; width: 100%; height: 100%; }
+.fj-espacio__url {
+  font-size: var(--fj-text-xs);
+  overflow-wrap: anywhere;
+  text-align: center;
+  color: var(--fj-ink-3);
+}
