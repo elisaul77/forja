@@ -21,6 +21,10 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
   con el enlace y «Copiar enlace». Si el visor está abierto por `localhost`
   pide una vez la dirección del PC en la red y la recuerda en el navegador.
   QR dibujado en el cliente con `qrcode-generator` 1.4.4 (MIT), vendorizado.
+- **Control de colocación en «En mi espacio».** Con la pieza ya posada: un
+  dedo la arrastra sobre la superficie, dos dedos la giran (y la arrastran por
+  su punto medio), el deslizador «Altura» la sube o baja de −50 a +150 cm con
+  la sombra quedándose en la superficie, y «Fijar» la bloquea contra toques.
 
 
 ### Fixed (ingesta y exportación robustas)

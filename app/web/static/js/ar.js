@@ -12,7 +12,7 @@
 
 import * as THREE from "three";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
-import { alturaDeCorte, etiquetaMedidas, filtrarDocumentos, MM_A_M } from "./ar-core.js";
+import { alturaDeCorte, anguloPlano, envolverGrados, etiquetaAltura, etiquetaMedidas, filtrarDocumentos, MM_A_M } from "./ar-core.js";
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -20,6 +20,7 @@ const ui = {
   lista: $("lista"), buscar: $("buscar"), documentos: $("documentos"),
   controles: $("controles"), corte: $("corte"), corteMm: $("corte-mm"),
   giro: $("giro"), giroGrados: $("giro-grados"),
+  ctlAltura: $("ctl-altura"), altura: $("altura"), alturaCm: $("altura-cm"), fijar: $("fijar"),
   entrar: $("entrar"), salir: $("salir"), recolocar: $("recolocar"),
 };
 
@@ -147,6 +148,12 @@ let sesion = null;
 let fuenteImpactos = null;
 let colocada = false;
 let giroManual = 0;
+let fijada = false;      // con la pieza fijada, los dedos no la mueven
+let elevacionM = 0;      // cuánto se levanta la pieza sobre la superficie tocada
+let baseY = 0;           // altura de la superficie donde se posó
+// Dedos sobre la pantalla durante la sesión: fuente de entrada -> último punto
+// tocado en el plano horizontal de la pieza (null hasta el primer cuadro).
+const dedos = new Map();
 
 async function entrar() {
   avisar("");
@@ -165,24 +172,38 @@ async function entrar() {
   const visor = await sesion.requestReferenceSpace("viewer");
   fuenteImpactos = await sesion.requestHitTestSource({ space: visor });
   colocada = false;
+  fijada = false;
+  dedos.clear();
   ancla.visible = false;
   ancla.rotation.set(0, 0, 0);
   material.opacity = 0.55;
+  ui.ctlAltura.hidden = false;
+  pintarFijar();
   document.body.classList.add("en-ra");
   ui.entrar.hidden = true;
   ui.salir.hidden = false;
   avisar("Mueve el teléfono despacio apuntando a la mesa o al suelo.");
   sesion.addEventListener("select", alTocar);
+  sesion.addEventListener("selectstart", (e) => dedos.set(e.inputSource, null));
+  sesion.addEventListener("selectend", (e) => {
+    dedos.delete(e.inputSource);
+    // Al levantar un dedo de dos, el que queda no debe dar un salto.
+    for (const fuente of dedos.keys()) dedos.set(fuente, null);
+  });
   sesion.addEventListener("end", alSalir, { once: true });
 }
 
 function alTocar() {
   if (colocada || !reticula.visible) return;
   colocada = true;
+  baseY = ancla.position.y - elevacionM;
+  for (const fuente of dedos.keys()) dedos.set(fuente, null);
   material.opacity = 1;
   reticula.visible = false;
   ui.recolocar.hidden = false;
-  avisar("");
+  ui.fijar.hidden = false;
+  avisar("Arrástrala con un dedo para moverla; con dos dedos, gírala.");
+  setTimeout(() => { if (ui.aviso.textContent.startsWith("Arrástrala")) avisar(""); }, 6000);
 }
 
 function alSalir() {
@@ -198,6 +219,13 @@ function alSalir() {
   ui.entrar.hidden = false;
   ui.salir.hidden = true;
   ui.recolocar.hidden = true;
+  ui.fijar.hidden = true;
+  ui.ctlAltura.hidden = true;
+  dedos.clear();
+  elevacionM = 0;
+  ui.altura.value = "0";
+  pintarAltura();
+  sombra.position.y = 0.0005;
   renderer.setSize(innerWidth, innerHeight);
   encuadrarVistaPrevia();
 }
@@ -210,10 +238,72 @@ ui.entrar.addEventListener("click", entrar);
 ui.salir.addEventListener("click", () => sesion?.end());
 ui.recolocar.addEventListener("click", () => {
   colocada = false;
+  fijada = false;
+  pintarFijar();
   material.opacity = 0.55;
   ui.recolocar.hidden = true;
+  ui.fijar.hidden = true;
   avisar("Apunta al nuevo sitio y toca la pantalla.");
 });
+ui.fijar.addEventListener("click", () => {
+  fijada = !fijada;
+  pintarFijar();
+  avisar(fijada ? "Fijada: ya no se mueve al tocar la pantalla." : "");
+});
+ui.altura.addEventListener("input", pintarAltura);
+
+function pintarFijar() {
+  ui.fijar.textContent = fijada ? "Soltar" : "Fijar";
+  ui.fijar.setAttribute("aria-pressed", String(fijada));
+}
+
+function pintarAltura() {
+  elevacionM = Number(ui.altura.value) / 100;
+  ui.alturaCm.textContent = etiquetaAltura(Number(ui.altura.value));
+}
+
+// Punto donde el rayo de un dedo corta el plano horizontal de la base de la
+// pieza, o null si apunta por encima del horizonte o demasiado lejos.
+const origenRayo = new THREE.Vector3();
+const direccionRayo = new THREE.Vector3();
+const giroRayo = new THREE.Quaternion();
+function puntoEnPlano(cuadro, fuente, alturaPlano) {
+  const pose = cuadro.getPose(fuente.targetRaySpace, renderer.xr.getReferenceSpace());
+  if (!pose) return null;
+  const { position: o, orientation: q } = pose.transform;
+  origenRayo.set(o.x, o.y, o.z);
+  direccionRayo.set(0, 0, -1).applyQuaternion(giroRayo.set(q.x, q.y, q.z, q.w));
+  if (Math.abs(direccionRayo.y) < 0.05) return null;
+  const t = (alturaPlano - origenRayo.y) / direccionRayo.y;
+  if (t <= 0 || t > 8) return null;
+  return origenRayo.clone().addScaledVector(direccionRayo, t);
+}
+
+function moverConDedos(cuadro) {
+  const fuentes = [...dedos.keys()].slice(0, 2);
+  const puntos = fuentes.map((f) => puntoEnPlano(cuadro, f, ancla.position.y));
+  if (puntos.some((p) => p === null)) {
+    for (const f of fuentes) dedos.set(f, null);
+    return;
+  }
+  const previos = fuentes.map((f) => dedos.get(f));
+  if (previos.every((p) => p)) {
+    if (fuentes.length === 1) {
+      ancla.position.x += puntos[0].x - previos[0].x;
+      ancla.position.z += puntos[0].z - previos[0].z;
+    } else {
+      // Dos dedos: el punto medio arrastra y el ángulo entre ellos gira.
+      ancla.position.x += (puntos[0].x + puntos[1].x - previos[0].x - previos[1].x) / 2;
+      ancla.position.z += (puntos[0].z + puntos[1].z - previos[0].z - previos[1].z) / 2;
+      const delta = anguloPlano(puntos[0], puntos[1]) - anguloPlano(previos[0], previos[1]);
+      const grados = envolverGrados(THREE.MathUtils.radToDeg(giroManual + delta));
+      giroManual = THREE.MathUtils.degToRad(grados);
+      ui.giro.value = String(Math.round(grados));
+      ui.giroGrados.textContent = `${Math.round(grados)}°`;
+    }
+  }
+  fuentes.forEach((f, i) => dedos.set(f, puntos[i]));
+}
 ui.corte.addEventListener("input", pintarCorte);
 ui.giro.addEventListener("input", () => {
   giroManual = THREE.MathUtils.degToRad(Number(ui.giro.value));
@@ -235,11 +325,17 @@ renderer.setAnimationLoop((tiempo, cuadro) => {
       reticula.quaternion.copy(orientacion);
       reticula.visible = true;
       ancla.position.copy(posicion);
+      ancla.position.y += elevacionM;
       ancla.visible = true;
       if (ui.aviso.textContent.startsWith("Mueve")) avisar("Toca la pantalla para dejar la pieza aquí.");
     } else {
       reticula.visible = false;
     }
+  }
+  if (sesion && cuadro && colocada) {
+    if (!fijada && dedos.size) moverConDedos(cuadro);
+    ancla.position.y = baseY + elevacionM;
+    sombra.position.y = 0.0005 - elevacionM; // la sombra se queda en la superficie
   }
   // Fuera de la sesión la pieza gira sola, como vista previa.
   ancla.rotation.y = giroManual + (sesion ? 0 : tiempo * 0.0004);

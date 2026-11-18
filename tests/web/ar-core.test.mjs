@@ -53,3 +53,18 @@ test("esHostLocal y normalizarHost deciden qué dirección sirve para el QR", as
   assert.equal(normalizarHost("a b"), null);
   assert.equal(normalizarHost(""), null);
 });
+
+test("anguloPlano, envolverGrados y etiquetaAltura", async () => {
+  const { anguloPlano, envolverGrados, etiquetaAltura } = await import("../../app/web/static/js/ar-core.js");
+  assert.equal(anguloPlano({ x: 0, z: 0 }, { x: 1, z: 0 }), 0);
+  // Visto desde arriba (Y arriba, -Z al frente), girar hacia -Z es antihorario: +90°.
+  assert.ok(Math.abs(anguloPlano({ x: 0, z: 0 }, { x: 0, z: -1 }) - Math.PI / 2) < 1e-12);
+  assert.equal(envolverGrados(190), -170);
+  assert.equal(envolverGrados(-190), 170);
+  assert.equal(envolverGrados(180), -180);
+  assert.equal(envolverGrados(45), 45);
+  assert.equal(envolverGrados(NaN), 0);
+  assert.equal(etiquetaAltura(0), "a ras");
+  assert.equal(etiquetaAltura(12.5), "+12,5 cm");
+  assert.equal(etiquetaAltura(-3), "−3 cm");
+});

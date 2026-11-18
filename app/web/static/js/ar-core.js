@@ -59,3 +59,21 @@ export function normalizarHost(texto) {
   if (!/^[A-Za-z0-9.-]{1,253}$/.test(limpio) || esHostLocal(limpio)) return null;
   return limpio;
 }
+
+/** Ángulo (rad) en el plano del suelo del segmento a->b; a y b son {x, z}. */
+export function anguloPlano(a, b) {
+  return Math.atan2(a.z - b.z, b.x - a.x);
+}
+
+/** Lleva unos grados cualesquiera al rango [-180, 180). */
+export function envolverGrados(grados) {
+  if (!Number.isFinite(grados)) return 0;
+  return ((((grados + 180) % 360) + 360) % 360) - 180;
+}
+
+/** «a ras», «+12,5 cm» o «−3 cm» para la elevación sobre la superficie. */
+export function etiquetaAltura(cm) {
+  if (!Number.isFinite(cm) || cm === 0) return "a ras";
+  const texto = Math.abs(cm).toFixed(1).replace(/\.0$/, "").replace(".", ",");
+  return `${cm > 0 ? "+" : "−"}${texto} cm`;
+}

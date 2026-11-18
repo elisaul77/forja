@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#101418">
 <title>Forja · En mi espacio</title>
-<link rel="stylesheet" href="/static/css/ar.css">
+<link rel="stylesheet" href="/static/css/ar.css?v=2">
 <script type="importmap">
 {
   "imports": {
@@ -47,13 +47,19 @@
       <input id="giro" type="range" min="-180" max="180" value="0">
       <output id="giro-grados">0°</output>
     </label>
+    <label class="deslizador" id="ctl-altura" hidden>
+      <span>Altura</span>
+      <input id="altura" type="range" min="-50" max="150" step="0.5" value="0">
+      <output id="altura-cm">a ras</output>
+    </label>
     <div id="botones">
-      <button id="recolocar" type="button" hidden>Mover</button>
+      <button id="recolocar" type="button" hidden>Recolocar</button>
+      <button id="fijar" type="button" aria-pressed="false" hidden>Fijar</button>
       <button id="entrar" type="button" class="principal">Ver en mi espacio</button>
     </div>
   </footer>
 </div>
 
-<script type="module" src="/static/js/ar.js"></script>
+<script type="module" src="/static/js/ar.js?v=2"></script>
 </body>
 </html>
