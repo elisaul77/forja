@@ -131,6 +131,8 @@ export const ACCIONES = [
     atajo: 'C', requiere: DOC, tooltip: 'Descarga una imagen PNG de la vista actual.', ejecutar: (c) => c.captura() }),
   listo({ id: 'vista-enfoque', activo: (c) => c.enfoqueActivo(), etiqueta: 'Pantalla completa', pestana: 'vista', grupo: 'Ventana', icono: 'expand',
     tooltip: 'Oculta los paneles para dejar solo el visor. Pulsa de nuevo para volver.', ejecutar: (c) => c.enfoque() }),
+  listo({ id: 'vista-repeticion', etiqueta: 'Repetición del diseño', pestana: 'vista', grupo: 'Salida', icono: 'play', requiere: DOC,
+    tooltip: 'Reproduce cómo nació la pieza, paso a paso del historial, y permite grabarlo en vídeo.', ejecutar: (c) => c.pagina('repeticion') }),
   listo({ id: 'vista-espacio', etiqueta: 'En mi espacio', pestana: 'vista', grupo: 'Salida', icono: 'camera', requiere: DOC,
     tooltip: 'Muestra un código QR para ver la pieza a escala real con el teléfono (realidad aumentada).', ejecutar: (c) => c.espacio() }),
   pronto('F20', { id: 'vista-captura-enfocada', etiqueta: 'Captura enfocada', pestana: 'vista', grupo: 'Salida', icono: 'camera',

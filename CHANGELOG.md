@@ -32,6 +32,12 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
   sale del árbol de uniones del ensamble o, sin uniones, de abajo arriba. Se
   genera en el navegador con rutas de lectura; imprime a PDF en A4.
 - «En mi espacio» también en la cinta (Vista → Salida).
+- **Repetición del diseño** (`/static/repeticion.html?doc=<id>`, botón en
+  Vista → Salida). Reproduce los pasos del historial donde cambia la geometría,
+  con cámara en órbita continua, las piezas que cambian destellando y un
+  subtítulo calculado («Aparecen ala_izq y ala_der», «Gana material base») más
+  el mensaje del paso cuando no es el automático. «Grabar vídeo» guarda un WebM
+  con los subtítulos dentro, en 16:9, vertical 9:16 o cuadrado.
 
 
 ### Fixed (ingesta y exportación robustas)

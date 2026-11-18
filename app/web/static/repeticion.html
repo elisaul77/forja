@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repetición del diseño · Forja</title>
+<link rel="stylesheet" href="/static/css/paginas.css?v=2">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/static/vendor/three/build/three.module.js",
+    "three/addons/": "/static/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="taller repeticion">
+<nav class="barra">
+  <a class="marca" href="/">◈ Forja</a>
+  <span class="barra__titulo" id="titulo">Repetición del diseño</span>
+  <span id="estado" class="barra__estado" role="status" aria-live="polite">Cargando…</span>
+  <select id="formato" class="boton" aria-label="Formato del vídeo">
+    <option value="1280x720">Vídeo 16:9</option>
+    <option value="1080x1920">Vídeo vertical 9:16</option>
+    <option value="1080x1080">Vídeo cuadrado</option>
+  </select>
+  <button id="grabar" type="button" class="boton boton--principal" disabled>Grabar vídeo</button>
+</nav>
+<div id="escenario" class="escenario">
+  <canvas id="lienzo"></canvas>
+  <div class="subtitulo" aria-live="polite">
+    <span id="contador" class="subtitulo__contador"></span>
+    <p id="frase" class="subtitulo__frase"></p>
+    <p id="motivo" class="subtitulo__motivo"></p>
+  </div>
+</div>
+<footer class="mandos">
+  <button id="anterior" type="button" class="boton" aria-label="Paso anterior">‹</button>
+  <button id="reproducir" type="button" class="boton boton--principal" disabled>Reproducir</button>
+  <button id="siguiente" type="button" class="boton" aria-label="Paso siguiente">›</button>
+  <input id="linea" type="range" min="0" max="0" value="0" step="1" aria-label="Paso del historial">
+  <select id="velocidad" class="boton" aria-label="Velocidad">
+    <option value="0.5">Lento</option>
+    <option value="1" selected>Normal</option>
+    <option value="2">Rápido</option>
+  </select>
+</footer>
+<script type="module" src="/static/js/repeticion.js?v=1"></script>
+</body>
+</html>
