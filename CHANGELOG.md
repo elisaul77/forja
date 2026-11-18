@@ -38,6 +38,12 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
   subtítulo calculado («Aparecen ala_izq y ala_der», «Gana material base») más
   el mensaje del paso cuando no es el automático. «Grabar vídeo» guarda un WebM
   con los subtítulos dentro, en 16:9, vertical 9:16 o cuadrado.
+- **Biblioteca de uniones** en la galería de ejemplos: «Clip en voladizo»
+  (rechaza un brazo cuya deformación al entrar pase del 3 %), «Cola de milano»
+  (holgura perpendicular a las caras inclinadas) y «Bisagra impresa en sitio»
+  (eje integrado). Las tres toman la holgura del perfil calibrado
+  (`ajuste("eje_deslizante")`) más un `ajuste_fino`, y los tests comprueban que
+  las dos piezas no se penetran y quedan separadas por esa holgura.
 
 
 ### Fixed (ingesta y exportación robustas)

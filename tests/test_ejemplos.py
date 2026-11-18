@@ -78,7 +78,7 @@ def _ejecutar_en_proceso(codigo: str, timeout: float = 30, variables=None):
 
 def test_indice_y_directorio_coinciden():
     ids = _ids()
-    assert 5 <= len(ids) <= 6
+    assert 5 <= len(ids) <= 12
     assert len(set(ids)) == len(ids), "ids repetidos en index.json"
     assert sorted(p.stem for p in DIRECTORIO.glob("*.py")) == sorted(ids)
     assert all(re.fullmatch(r"[a-z0-9_]+", i) for i in ids), "el id es el nombre de archivo: solo [a-z0-9_]"
@@ -157,3 +157,45 @@ def test_abrir_crea_documento_nuevo_con_nombre_del_ejemplo(monkeypatch):
     # Segunda apertura: documento nuevo, no reutiliza el anterior.
     otro = client.post(f"/ejemplos/{ejemplo['id']}/abrir", headers=_cabecera()).json()
     assert otro["id"] != creado["id"]
+
+
+# ---------------------------------------------------------------- uniones
+
+
+def _uniones() -> list[str]:
+    return [i for i in _ids() if i.startswith("union_")]
+
+
+def test_hay_biblioteca_de_uniones():
+    assert {"union_clip", "union_cola_milano", "union_bisagra_integrada"} <= set(_uniones())
+
+
+@pytest.mark.parametrize("ejemplo_id", _uniones())
+@pytest.mark.parametrize("holgura", [0.1, 0.25, 0.4])
+def test_union_no_se_solapa_y_respeta_la_holgura_del_perfil(ejemplo_id, holgura):
+    """Una unión verificada: sus dos piezas son un sólido válido cada una, no
+    se penetran y quedan separadas por (al menos) la holgura del perfil."""
+    codigo = (DIRECTORIO / f"{ejemplo_id}.py").read_text(encoding="utf-8")
+    espacio: dict = {"ajuste": lambda nombre, d=None: holgura}
+    exec(compile(codigo, "<forja-script>", "exec"), espacio)
+    params = parametros.valores_por_defecto(parametros.esquema_desde_codigo(codigo))
+    piezas = list(espacio["construir"](dict(params)).values())
+    assert len(piezas) == 2
+    for pieza in piezas:
+        assert pieza.is_valid and len(pieza.solids()) == 1
+    a, b = piezas
+    comun = a & b
+    solape = sum(s.volume for s in comun.solids()) if comun is not None else 0.0
+    assert solape < 1e-6
+    separacion = a.distance_to(b)
+    assert separacion >= holgura - 1e-6
+    assert separacion <= holgura + 0.2 + 1e-6, "la unión quedaría floja: más hueco del pedido"
+
+
+def test_el_clip_rechaza_un_brazo_que_se_romperia():
+    codigo = (DIRECTORIO / "union_clip.py").read_text(encoding="utf-8")
+    espacio: dict = {}
+    exec(compile(codigo, "<forja-script>", "exec"), espacio)
+    params = parametros.valores_por_defecto(parametros.esquema_desde_codigo(codigo))
+    with pytest.raises(ValueError, match="se rompería"):
+        espacio["construir"]({**params, "largo_brazo": 10, "grosor_brazo": 3.0, "gancho": 2.5})
