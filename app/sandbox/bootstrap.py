@@ -275,6 +275,37 @@ def _inyectar_fdm_ops(namespace: dict, perfil: dict) -> None:
         namespace.setdefault(nombre, funcion)
 
 
+def _inyectar_malla(namespace: dict, trabajo: Path) -> None:
+    """Editar un STL: `referencia()` da la malla de partida y `unir`/`restar`/
+    `intersecar` la combinan con formas build123d (ver `malla_script`). Nunca
+    pisa nombres del llamador; `malla_script` se importa al primer uso."""
+    cache: dict = {}
+
+    def _ops():
+        import malla_script
+
+        return malla_script
+
+    def referencia():
+        if "malla" not in cache:
+            cache["malla"] = _ops().cargar_referencia(trabajo / protocolo.REFERENCIA)
+        return cache["malla"].copy()
+
+    funciones = {
+        "referencia": referencia,
+        "a_malla": lambda pieza, tolerancia=None: _ops().a_malla(pieza, tolerancia),
+        "unir": lambda *piezas: _ops().unir(*piezas),
+        "restar": lambda base, *herramientas: _ops().restar(base, *herramientas),
+        "intersecar": lambda *piezas: _ops().intersecar(*piezas),
+    }
+    for nombre, funcion in funciones.items():
+        namespace.setdefault(nombre, funcion)
+
+
+def _es_malla(resultado) -> bool:
+    return type(resultado).__module__.split(".")[0] == "trimesh"
+
+
 def ejecutar(trabajo: Path) -> int:
     peticion = json.loads((trabajo / protocolo.PETICION).read_text())
     codigo = peticion["codigo"]
@@ -286,6 +317,7 @@ def ejecutar(trabajo: Path) -> int:
 
     namespace = dict(variables)
     _inyectar_perfil(namespace)
+    _inyectar_malla(namespace, trabajo)
     try:
         exec(compile(codigo, NOMBRE_SCRIPT, "exec"), namespace)
     except Exception as exc:  # noqa: BLE001 - reported compactly to the server
@@ -317,6 +349,16 @@ def ejecutar(trabajo: Path) -> int:
             file=sys.stderr,
         )
         return 1
+
+    if _es_malla(resultado):
+        try:
+            import malla_script
+
+            malla_script.exportar(resultado, salida.parent / protocolo.RESULTADO_MALLA)
+        except Exception as exc:  # noqa: BLE001
+            print(f"malla invalida: {exc}", file=sys.stderr)
+            return 1
+        return 0
 
     from kernel import b123d_kernel
     import solids

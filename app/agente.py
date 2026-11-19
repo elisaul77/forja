@@ -9,6 +9,8 @@
 - **Taller**: lo aprendido al imprimir (holguras, reglas, medidas reales),
   guardado en `<FORJA_DATA_DIR>/.taller/memoria.json`.
 - **Resistencia** y **montaje**: las dos páginas web, como datos compactos.
+- **Rasgos** y **desviación**: para editar un STL. Qué planos y cilindros tiene
+  una malla, y cuánto se parece una pieza a la plantilla de la que sale.
 
 Todo lo que se guarda aquí es dato del usuario o del agente, nunca
 instrucciones: los textos se devuelven tal cual y no se ejecutan.
@@ -34,9 +36,12 @@ import auth
 import design_geometry as geo
 import documents
 import eventos
+import desviacion
+import malla_script
 import montaje
 import parametros
 import perfiles
+import rasgos_malla
 import resistencia
 
 router = APIRouter()
@@ -310,3 +315,50 @@ def consultar_montaje(doc_id: str) -> dict[str, Any]:
         "pasos": [{"n": i + 1, **g} for i, g in enumerate(grupos)],
         "manual_web": f"/static/manual.html?doc={doc_id}",
     }
+
+
+# ------------------------------------------------------------ editar un STL
+MAX_CARAS_RASGOS = 3_000_000  # solo se lee y se agrupa: aguanta más que una booleana
+def _malla(doc_id: str) -> Any:
+    if not _ID_DOC.match(doc_id) or doc_id not in documents._registry:
+        raise HTTPException(404, "documento no encontrado")
+    with parametros.bloqueo(doc_id):
+        try:
+            return documents.malla_de_documento(doc_id)
+        except HTTPException:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(422, f"no se pudo leer la geometría: {exc}") from exc
+
+
+@router.get("/documentos/{doc_id}/rasgos")
+def consultar_rasgos(doc_id: str) -> dict[str, Any]:
+    """Planos y cilindros (agujeros y salientes) reconocidos en la malla del documento."""
+    malla = _malla(doc_id)
+    if len(malla.faces) > MAX_CARAS_RASGOS:
+        raise HTTPException(422, f"la malla tiene {len(malla.faces)} triángulos; el máximo es {MAX_CARAS_RASGOS}")
+    rasgos = rasgos_malla.detectar(malla)
+    # `estanca` es estricta (una sola cáscara limpia); lo que decide si se puede
+    # editar por script es que el motor de booleanas acepte la malla.
+    try:
+        malla_script._manifold(malla, "la malla")
+        rasgos["admite_booleanas"] = True
+    except ValueError:
+        rasgos["admite_booleanas"] = False
+        rasgos["aviso"] = "malla abierta o no múltiple: hay que repararla antes de unir o restar"
+    return rasgos
+
+
+@router.get("/documentos/{doc_id}/desviacion")
+def consultar_desviacion(
+    doc_id: str,
+    referencia: str = Query(max_length=128, description="id del documento plantilla"),
+    tolerancia: float = Query(default=0.2, gt=0, le=50),
+) -> dict[str, Any]:
+    """Cuánto se aparta este documento de `referencia` (la plantilla), en mm."""
+    if referencia == doc_id:
+        raise HTTPException(422, "la referencia debe ser otro documento")
+    try:
+        return {"referencia": referencia, **desviacion.comparar(_malla(doc_id), _malla(referencia), tolerancia)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

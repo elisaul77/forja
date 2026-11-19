@@ -592,6 +592,9 @@ class _ScriptBody(BaseModel):
     motivo: str | None = Field(default=None, max_length=200)
     # Ensayo: ejecuta y mide, pero no crea ni cambia ningún documento ni deja paso.
     ensayo: bool = False
+    # Documento cuya malla recibe el script como `referencia()` (editar un STL o
+    # remodelarlo en paramétrico con él de plantilla). Se guarda con el script.
+    referencia_id: str | None = Field(default=None, max_length=128)
 
 
 # Alias público para quien construye el cuerpo desde otro módulo (galeria_ejemplos).
@@ -620,6 +623,94 @@ def _motivo_limpio(motivo: str | None) -> str | None:
     return texto or None
 
 
+REFERENCIA_VAR = "REFERENCIA_ID"
+_RE_SHA = re.compile(r"^[0-9a-f]{64}$")
+
+
+def malla_de_documento(doc_id: str) -> trimesh.Trimesh:
+    """Whole-document mesh: the STL itself, or the watertight tessellation of a STEP."""
+    ruta = _files.get(doc_id)
+    if doc_id not in _registry or ruta is None or not ruta.exists():
+        raise HTTPException(status_code=404, detail="documento no encontrado")
+    if ruta.suffix.lower() in _STL_EXTS:
+        return mesh.load_stl(ruta)
+    return mesh.tessellate_para_exportar(b123d_kernel.import_from_step(ruta))
+
+
+def _dir_origen(doc_id: str) -> Path:
+    return DOCUMENTOS_DIR / ".origen" / doc_id
+
+
+def _origen_vigente(doc_id: str, actual: bytes) -> tuple[bytes, str] | None:
+    """``(bytes, sha)`` of the original mesh a script-edited STL was built from,
+    only while the file on disk is exactly what that script produced (an edit
+    made afterwards by other means makes the current mesh the new base)."""
+    marca = parametros.origen(doc_id)
+    if marca is None or marca.get("resultado") != hashlib.sha256(actual).hexdigest():
+        return None
+    sha = str(marca.get("sha") or "")
+    ruta = _dir_origen(doc_id) / f"{sha}.stl"
+    if not _RE_SHA.match(sha) or not ruta.is_file():
+        return None
+    return ruta.read_bytes(), sha
+
+
+def _referencia_externa(variables: dict[str, Any] | None) -> bytes | None:
+    """STL bytes of the document named by the ``REFERENCIA_ID`` variable, if any."""
+    ref_id = (variables or {}).get(REFERENCIA_VAR)
+    if ref_id is None:
+        return None
+    if not isinstance(ref_id, str) or ref_id not in _registry:
+        raise HTTPException(status_code=404, detail="documento de referencia no encontrado")
+    ruta = _files.get(ref_id)
+    if ruta is not None and ruta.suffix.lower() in _STL_EXTS:
+        return ruta.read_bytes()
+    try:
+        return mesh.to_stl_bytes(malla_de_documento(ref_id))
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=422, detail=f"la referencia no se pudo convertir en malla: {exc}") from exc
+
+
+def _correr_script(codigo: str, timeout: float, variables: dict[str, Any] | None,
+                   referencia: bytes | None) -> tuple[Path, list[str] | None]:
+    """`scripts_runner.ejecutar_script`, with the reference mesh only when there is one."""
+    extra = {"referencia": referencia} if referencia is not None else {}
+    return scripts_runner.ejecutar_script(codigo, timeout=timeout, variables=variables, **extra)
+
+
+def _referencia_para(variables: dict[str, Any] | None, documento_id: str | None) -> bytes | None:
+    """Reference mesh of a run that writes nothing (ensayo) or creates a new document."""
+    externa = _referencia_externa(variables)
+    if externa is not None or documento_id is None or not _es_malla(documento_id):
+        return externa
+    actual = _files[documento_id].read_bytes()
+    vigente = _origen_vigente(documento_id, actual)
+    return vigente[0] if vigente else actual
+
+
+def _resumen_malla(ruta_stl: Path) -> tuple[dict[str, Any], trimesh.Trimesh]:
+    malla = mesh.load_stl(ruta_stl)
+    if len(malla.faces) == 0:
+        raise ValueError("el script devolvió una malla vacía")
+    info = mesh._mesh_info(malla)
+    return {"bbox": list(info.bbox), "volumen": info.volumen, "solidos": info.solidos, "valido": info.valido}, malla
+
+
+def _desviacion_contra(variables: dict[str, Any] | None, malla_nueva: trimesh.Trimesh) -> dict[str, Any] | None:
+    """Ensayo with a reference: how far the result is from it (the remodelling loop)."""
+    ref_id = (variables or {}).get(REFERENCIA_VAR)
+    if ref_id is None:
+        return None
+    import desviacion  # noqa: PLC0415
+
+    try:
+        return desviacion.comparar(malla_nueva, malla_de_documento(ref_id))
+    except Exception as exc:  # noqa: BLE001 - the measurement is an extra, never the failure
+        return {"error": f"no se pudo medir la desviación: {exc}"}
+
+
 def _ensayar_script(codigo: str, timeout: float, variables: dict[str, Any] | None,
                     documento_id: str | None) -> dict[str, Any]:
     """Ejecuta el script y devuelve lo que saldría, sin crear ni tocar nada:
@@ -627,18 +718,50 @@ def _ensayar_script(codigo: str, timeout: float, variables: dict[str, Any] | Non
     añade la diferencia contra ese documento."""
     if documento_id is not None and documento_id not in _registry:
         raise HTTPException(status_code=404, detail="documento no encontrado")
+    referencia = _referencia_para(variables, documento_id)
     try:
-        salida_temporal, nombres = scripts_runner.ejecutar_script(codigo, timeout=timeout, variables=variables)
+        salida_temporal, nombres = _correr_script(codigo, timeout, variables, referencia)
     except scripts_runner.ScriptTimeoutError as exc:
         raise HTTPException(status_code=504, detail=str(exc)) from exc
     except scripts_runner.ScriptError as exc:
         raise HTTPException(status_code=422, detail=_detalle_script_error(exc)) from exc
+    if salida_temporal.suffix.lower() in _STL_EXTS:
+        try:
+            analisis_malla, malla_nueva = _resumen_malla(salida_temporal)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=422, detail=f"script invalido: {exc}") from exc
+        finally:
+            shutil.rmtree(salida_temporal.parent, ignore_errors=True)
+        caja = analisis_malla["bbox"]
+        respuesta = {
+            "ensayo": True, "tipo": "malla",
+            "bbox": [round(v, 3) for v in caja],
+            "medidas": [round(caja[i + 1] - caja[i], 2) for i in (0, 2, 4)],
+            "volumen": round(analisis_malla["volumen"], 2),
+            "solidos": analisis_malla["solidos"], "valido": analisis_malla["valido"],
+            "triangulos": len(malla_nueva.faces),
+            "mensaje": "ensayo: no se creó ni cambió ningún documento",
+        }
+        if documento_id is not None:
+            previo = _registry[documento_id]
+            respuesta["contra_documento"] = {
+                "volumen_antes": round(previo["volumen"], 2),
+                "volumen_delta": round(analisis_malla["volumen"] - previo["volumen"], 2),
+                "medidas_antes": [round(previo["bbox"][i + 1] - previo["bbox"][i], 2) for i in (0, 2, 4)],
+            }
+        medida = _desviacion_contra(variables, malla_nueva)
+        if medida is not None:
+            respuesta["desviacion"] = medida
+        return respuesta
     try:
         forma = b123d_kernel.import_from_step(salida_temporal)
         analisis = b123d_kernel.analyze(forma)
         if analisis.solidos == 0:
             raise ValueError("script produjo una figura sin solidos")
         entradas = solids.construir_entradas(forma, nombres) or []
+        medida = None
+        if (variables or {}).get(REFERENCIA_VAR) is not None:
+            medida = _desviacion_contra(variables, mesh.tessellate_para_exportar(forma))
     except Exception as exc:  # noqa: BLE001 - nothing was written; the error is the answer
         raise HTTPException(status_code=422, detail=f"script invalido: {exc}") from exc
     finally:
@@ -654,6 +777,8 @@ def _ensayar_script(codigo: str, timeout: float, variables: dict[str, Any] | Non
                    for e in entradas[:60]],
         "mensaje": "ensayo: no se creó ni cambió ningún documento",
     }
+    if medida is not None:
+        respuesta["desviacion"] = medida
     if documento_id is not None:
         previo = _registry[documento_id]
         antes = {e["nombre"]: e["volumen"] for e in (solids.cargar(documento_id) or [])}
@@ -711,6 +836,7 @@ def _actualizar_documento_desde_script(
     variables: dict[str, Any] | None = None,
     mensaje_snapshot: str = "actualizar documento (script)",
     verificar: Callable[[Any, list[str]], None] | None = None,
+    exigir_origen: bool = False,
 ) -> dict[str, Any]:
     """Re-run a build123d script against an EXISTING document (Phase 4:
     "script re-run... updating a document", ADR-0003 versioning + naming).
@@ -735,11 +861,16 @@ def _actualizar_documento_desde_script(
     ruta = _files.get(doc_id)
     if ruta is None or not ruta.exists():
         raise HTTPException(status_code=404, detail="archivo del documento no encontrado")
+    if ruta.suffix.lower() in _STL_EXTS:
+        if verificar is not None:
+            raise HTTPException(status_code=400, detail="las cotas vivas no se aplican a una malla editada por script")
+        return _actualizar_malla_desde_script(doc_id, ruta, codigo, timeout, variables, mensaje_snapshot, exigir_origen)
     if ruta.suffix.lower() not in _STEP_EXTS:
         raise HTTPException(
             status_code=400,
             detail="solo se puede actualizar por script un documento STEP (B-rep)",
         )
+    referencia = _referencia_externa(variables)
 
     archivo_previo = ruta.read_bytes()
     ruta_notas_doc = notes.ruta_notas(doc_id)
@@ -766,9 +897,7 @@ def _actualizar_documento_desde_script(
         tomar_snapshot()
 
     try:
-        salida_temporal, nombres_ordenados = scripts_runner.ejecutar_script(
-            codigo, timeout=timeout, variables=variables
-        )
+        salida_temporal, nombres_ordenados = _correr_script(codigo, timeout, variables, referencia)
     except scripts_runner.ScriptTimeoutError as exc:
         tomar_snapshot()
         raise HTTPException(status_code=504, detail=str(exc)) from exc
@@ -778,6 +907,12 @@ def _actualizar_documento_desde_script(
 
     tmp_dir = salida_temporal.parent
     try:
+        if salida_temporal.suffix.lower() in _STL_EXTS:
+            raise HTTPException(
+                status_code=400,
+                detail="el script devolvió una malla y este documento es un sólido (STEP): "
+                       "créalo como documento nuevo (sin documento_id) o devuelve una forma build123d",
+            )
         nueva_shape = b123d_kernel.import_from_step(salida_temporal)
         analisis = b123d_kernel.analyze(nueva_shape)
         if analisis.solidos == 0:
@@ -813,6 +948,84 @@ def _actualizar_documento_desde_script(
         _reresolver_notas(doc_id, nueva_shape, notas_previas)
 
     return registro
+
+
+def _actualizar_malla_desde_script(
+    doc_id: str, ruta: Path, codigo: str, timeout: float, variables: dict[str, Any] | None,
+    mensaje: str, exigir_origen: bool,
+) -> dict[str, Any]:
+    """Script over an STL document: the script gets the ORIGINAL mesh as
+    `referencia()` (kept in `.origen/<id>/<sha>.stl` the first time), so running
+    it again -- or changing its parameters -- never piles edits on edits. If the
+    mesh was changed by other means after the last script, the current mesh is
+    the new original (an explicit run) or the run is refused (parameters).
+    Nothing is written until the result is a readable, non-empty mesh."""
+    actual = ruta.read_bytes()
+    base = _referencia_externa(variables)
+    sha_base: str | None = None
+    base_usada = "documento de referencia"
+    if base is None:
+        vigente = _origen_vigente(doc_id, actual)
+        if vigente is not None:
+            base, sha_base = vigente
+            base_usada = "malla original"
+        elif exigir_origen and parametros.origen(doc_id) is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="no se regenera: la malla se editó después del script; vuelve a ejecutar el script "
+                       "(ejecutar_script con documento_id) para tomar la malla actual como base",
+            )
+        else:
+            base, sha_base = actual, hashlib.sha256(actual).hexdigest()
+            base_usada = "malla actual"
+    try:
+        salida_temporal, _nombres = _correr_script(codigo, timeout, variables, base)
+    except scripts_runner.ScriptTimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except scripts_runner.ScriptError as exc:
+        raise HTTPException(status_code=422, detail=_detalle_script_error(exc)) from exc
+    tmp_geometria = ruta.with_name(f".{ruta.stem}.script.stl")
+    try:
+        if salida_temporal.suffix.lower() not in _STL_EXTS:
+            raise HTTPException(
+                status_code=400,
+                detail="este documento es una malla (STL): el script debe devolver una malla, por ejemplo "
+                       "resultado = restar(unir(referencia(), añadido), hueco). Para remodelarlo como sólido, "
+                       "ejecuta el script sin documento_id y con referencia_id",
+            )
+        try:
+            analisis, _malla = _resumen_malla(salida_temporal)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=422, detail=f"script invalido: {exc}") from exc
+        contenido = salida_temporal.read_bytes()
+    finally:
+        shutil.rmtree(salida_temporal.parent, ignore_errors=True)
+    previos = _archivos_estado(doc_id, ruta)
+    versioning.crear_snapshot(doc_id, mensaje, previos)
+    try:
+        tmp_geometria.write_bytes(contenido)
+        os.replace(tmp_geometria, ruta)
+    except OSError as exc:
+        tmp_geometria.unlink(missing_ok=True)
+        ruta.write_bytes(actual)
+        raise HTTPException(status_code=422, detail=f"no se pudo guardar la malla: {exc}") from exc
+    # The named regions described the previous triangles (they stay in the snapshot).
+    solids.ruta_solidos(doc_id).unlink(missing_ok=True)
+    if sha_base is not None:
+        destino = _dir_origen(doc_id) / f"{sha_base}.stl"
+        if not destino.is_file():
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_bytes(base)
+        parametros.fijar_origen(doc_id, sha_base, hashlib.sha256(contenido).hexdigest())
+    else:
+        parametros.fijar_origen(doc_id, None, None)
+    registro = {"id": doc_id, "nombre": _registry[doc_id]["nombre"], **analisis}
+    _registry[doc_id] = registro
+    _borrar_cache_malla(doc_id)
+    import ramas  # noqa: PLC0415 - ramas imports documents
+
+    ramas.borrar_cache(doc_id)
+    return {**registro, "tipo": "malla", "base": base_usada}
 
 
 @router.post("/documentos/script", dependencies=[Depends(auth.requiere_token)])
@@ -854,7 +1067,12 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
     except parametros.ParametrosInvalidos as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     valores = parametros.valores_por_defecto(esquema)
-    variables = parametros.variables_efectivas(body.variables, valores)
+    variables_pedidas = body.variables
+    if body.referencia_id is not None:
+        if body.referencia_id not in _registry:
+            raise HTTPException(status_code=404, detail="documento de referencia no encontrado")
+        variables_pedidas = {**(body.variables or {}), REFERENCIA_VAR: body.referencia_id}
+    variables = parametros.variables_efectivas(variables_pedidas, valores)
     # fdm-D: a top-level MATERIALES literal, validated before running.
     try:
         declarados = materiales.desde_codigo(codigo)
@@ -873,7 +1091,7 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
             doc_id_,
             codigo=codigo,
             ruta=str(origen) if body.ruta is not None else None,
-            variables=body.variables,
+            variables=variables_pedidas,
             timeout=body.timeout,
             esquema=esquema,
             valores=valores,
@@ -923,8 +1141,8 @@ def _crear_documento_desde_script(
     motivo: str | None = None,
 ) -> dict[str, Any]:
     try:
-        salida_temporal, nombres_ordenados = scripts_runner.ejecutar_script(
-            codigo, timeout=timeout, variables=variables
+        salida_temporal, nombres_ordenados = _correr_script(
+            codigo, timeout, variables, _referencia_externa(variables)
         )
     except scripts_runner.ScriptTimeoutError as exc:
         raise HTTPException(status_code=504, detail=str(exc)) from exc
@@ -932,14 +1150,16 @@ def _crear_documento_desde_script(
         raise HTTPException(status_code=422, detail=_detalle_script_error(exc)) from exc
 
     tmp_dir = salida_temporal.parent
-    nombre = nombre_pedido or f"{doc_id}.step"
-    if not nombre.lower().endswith((".step", ".stp")):
-        nombre = f"{nombre}.step"
-    destino = DOCUMENTOS_DIR / f"{doc_id}.step"
+    # A script that returned a mesh (an edited STL) creates an STL document.
+    ext = ".stl" if salida_temporal.suffix.lower() in _STL_EXTS else ".step"
+    nombre = nombre_pedido or f"{doc_id}{ext}"
+    if not nombre.lower().endswith((".stl",) if ext == ".stl" else (".step", ".stp")):
+        nombre = f"{nombre}{ext}"
+    destino = DOCUMENTOS_DIR / f"{doc_id}{ext}"
 
     try:
         shutil.move(str(salida_temporal), str(destino))
-        analisis, entradas = _analizar_con_solidos(destino, ".step", nombres_ordenados)
+        analisis, entradas = _analizar_con_solidos(destino, ext, nombres_ordenados)
     except Exception as exc:  # noqa: BLE001 - unparsable geometry is a client error
         destino.unlink(missing_ok=True)
         raise HTTPException(status_code=422, detail=f"script invalido: {exc}") from exc
@@ -1141,6 +1361,7 @@ def _aplicar_parametros_bloqueado(
             mensaje_snapshot=(f"{motivo} · {parametros.resumen_valores(valores)}"[:240] if motivo
                               else parametros.resumen_valores(valores)),
             verificar=verificar_staged if verificar is not None else None,
+            exigir_origen=True,
         )
         ms = round((time.perf_counter() - inicio) * 1000)
         parametros.guardar_valores(doc_id, esquema, valores)
@@ -2808,6 +3029,7 @@ def _purgar_archivos(doc_id: str) -> dict[str, Any]:
     shutil.rmtree(DOCUMENTOS_DIR / ".design-assets" / doc_id, ignore_errors=True)
     shutil.rmtree(DOCUMENTOS_DIR / ".design-candidates" / doc_id, ignore_errors=True)
     mallas.quitar(DOCUMENTOS_DIR, doc_id)  # cuerpos de malla (fase 3a): la purga no deja nada
+    shutil.rmtree(_dir_origen(doc_id), ignore_errors=True)  # mallas originales de un STL editado por script
     # The assembly is part of the document (Phase 6, ADR-0003/0006: deleting
     # a document must leave nothing of it behind, not even state a restore
     # could not reach); `clear` also removes `.ensambles/<id>/` itself.

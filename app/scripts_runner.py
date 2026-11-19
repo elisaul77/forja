@@ -215,7 +215,8 @@ def leer_salida(dir_fd: int, nombre: str, max_bytes: int, destino: Path | None =
     return True if destino is not None else b"".join(trozos)
 
 
-def _preparar_trabajo(codigo: str, timeout: float, variables: dict[str, Any] | None) -> tuple[str, Path]:
+def _preparar_trabajo(codigo: str, timeout: float, variables: dict[str, Any] | None,
+                      referencia: bytes | None = None) -> tuple[str, Path]:
     id_trabajo = secrets.token_hex(16)
     trabajo = protocolo.TRABAJOS_DIR / id_trabajo
     os.mkdir(trabajo, 0o700)
@@ -225,6 +226,14 @@ def _preparar_trabajo(codigo: str, timeout: float, variables: dict[str, Any] | N
     with os.fdopen(fd, "wb") as f:
         f.write(peticion)
         os.fchmod(f.fileno(), 0o644)
+    if referencia is not None:
+        if len(referencia) > protocolo.MAX_REFERENCIA_BYTES:
+            shutil.rmtree(trabajo, ignore_errors=True)
+            raise ScriptError("la malla de referencia es demasiado grande")
+        fd = os.open(trabajo / protocolo.REFERENCIA, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_CLOEXEC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(referencia)
+            os.fchmod(f.fileno(), 0o644)
     salida = trabajo / protocolo.SALIDA_DIR
     os.mkdir(salida, 0o700)
     os.chmod(salida, 0o777)
@@ -285,11 +294,14 @@ def _con_perfil(variables: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def ejecutar_script(
-    codigo: str, timeout: float = DEFAULT_TIMEOUT, variables: dict[str, Any] | None = None
+    codigo: str, timeout: float = DEFAULT_TIMEOUT, variables: dict[str, Any] | None = None,
+    referencia: bytes | None = None,
 ) -> tuple[Path, list[str] | None]:
     """Run ``codigo`` in the sandbox; return ``(salida, nombres)``: the path
     to the resulting STEP file (inside a temp directory owned by the
-    caller), and — only when ``resultado`` was a ``{nombre: Shape}`` dict
+    caller) -- or to a ``resultado.stl`` when the script returned a mesh
+    (``referencia`` = STL bytes handed to the script as ``referencia()``;
+    callers tell the two apart by the suffix) --, and — only when ``resultado`` was a ``{nombre: Shape}`` dict
     (Phase 5A named solids) — the ordered list of dict keys, read back from
     the child's side channel and re-validated (never re-derived from the
     STEP file's own unreliable labels, see ``app/solids.py``). ``None``
@@ -306,7 +318,7 @@ def ejecutar_script(
     ``timeout`` seconds.
     """
     variables = _con_perfil(variables)
-    id_trabajo, trabajo = _preparar_trabajo(codigo, timeout, variables)
+    id_trabajo, trabajo = _preparar_trabajo(codigo, timeout, variables, referencia)
     tmp_dir: Path | None = None
     try:
         if not _cola.acquire(timeout=protocolo.MAX_ESPERA_COLA_S):
@@ -332,6 +344,11 @@ def ejecutar_script(
             salida_path = tmp_dir / protocolo.RESULTADO
             try:
                 copiado = leer_salida(dir_fd, protocolo.RESULTADO, protocolo.MAX_RESULTADO_BYTES, salida_path)
+                if not copiado:
+                    salida_path = tmp_dir / protocolo.RESULTADO_MALLA
+                    copiado = leer_salida(
+                        dir_fd, protocolo.RESULTADO_MALLA, protocolo.MAX_REFERENCIA_BYTES, salida_path
+                    )
                 if not copiado:
                     raise _extraer_error(stderr) if stderr.strip() else ScriptError(
                         "el script no produjo un resultado.step"

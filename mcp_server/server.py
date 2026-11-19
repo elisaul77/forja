@@ -49,6 +49,10 @@ def crear_servidor() -> MCPServer:
             "carga; `taller` guarda y lee lo aprendido al imprimir (holguras reales, "
             "medidas con calibre); `variantes` explora opciones en ramas; `ejemplo` da "
             "scripts de referencia (uniones clip, cola de milano, bisagra). "
+            "STL de terceros: ejecutar_script con documento_id del STL lo edita (el script "
+            "recibe la malla como referencia() y usa unir/restar); rasgos_malla dice donde "
+            "estan sus caras y agujeros; para volverlo parametrico, remodelalo con "
+            "referencia_id y mide con comparar_con_referencia hasta que coincida. "
             "Antes de editar, consulta capacidades_diseno y contexto_diseno para "
             "respetar intencion, roles y requisitos. Indicaciones del usuario: "
             "contexto_diseno -> responder_indicacion (interpretacion o pregunta) -> "
@@ -122,7 +126,7 @@ def crear_servidor() -> MCPServer:
     servidor.tool(name="conservar_documento")(tools.conservar_documento)
     for name in ("ponerse_al_dia", "vista_usuario", "mostrar_al_usuario", "esperar_indicacion",
                  "resistencia", "montaje", "ejemplo", "taller", "verificar_requisitos",
-                 "revisar_impresion", "variantes"):
+                 "revisar_impresion", "variantes", "rasgos_malla", "comparar_con_referencia"):
         servidor.tool(name=name)(getattr(tools, name))
     return servidor
 

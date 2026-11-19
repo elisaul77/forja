@@ -266,7 +266,9 @@ def resumen_valores(valores: dict[str, float]) -> str:
 NOMBRE_SNAPSHOT = "parametros.json"
 # G4: ``geometria_editada`` = the geometry no longer comes from the script
 # alone (a piece was brought from another branch); travels with the state.
-_CLAVES_ESTADO = ("script", "variables", "timeout", "parametros", "valores", "geometria_editada")
+# ``origen`` = which original mesh a script-edited STL document was built from
+# (`documents._origen_vigente`); it must follow the geometry through restores.
+_CLAVES_ESTADO = ("script", "variables", "timeout", "parametros", "valores", "geometria_editada", "origen")
 
 
 def estado_para_snapshot(doc_id: str) -> bytes | None:
@@ -301,3 +303,19 @@ def quitar_geometria_editada(doc_id: str) -> None:
     meta = _leer_meta(doc_id)
     if meta.pop("geometria_editada", None) is not None:
         _ruta_meta(doc_id).write_text(json.dumps(meta))
+
+
+def origen(doc_id: str) -> dict[str, Any] | None:
+    """``{sha, resultado}`` of a script-edited STL document, or ``None``."""
+    marca = _leer_meta(doc_id).get("origen")
+    return marca if isinstance(marca, dict) else None
+
+
+def fijar_origen(doc_id: str, sha: str | None, resultado: str | None) -> None:
+    meta = _leer_meta(doc_id)
+    if sha is None:
+        if meta.pop("origen", None) is None:
+            return
+    else:
+        meta["origen"] = {"sha": sha, "resultado": resultado}
+    _ruta_meta(doc_id).write_text(json.dumps(meta))

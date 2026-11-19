@@ -8,6 +8,7 @@ Layout of the `staging` volume (prepared by the image and re-applied by
     /staging/trabajos        uid 1000, 0711
     /staging/trabajos/<id>   uid of the server, 0711, created per job
         peticion.json        0644  {codigo, variables, timeout}
+        referencia.stl       0644  optional: the reference mesh the script edits
         salida/              0777  the only place the child writes outputs
     /staging/ejecutor        uid 65534, 0755
         ejecutor.sock        0666  the executor's Unix socket
@@ -40,7 +41,12 @@ PETICION = "peticion.json"
 SALIDA_DIR = "salida"
 RESULTADO = "resultado.step"
 NOMBRES = "resultado.nombres.json"
-SALIDAS_ESPERADAS = (RESULTADO, NOMBRES)
+# A script that edits a reference mesh returns a mesh, not a B-rep.
+RESULTADO_MALLA = "resultado.stl"
+SALIDAS_ESPERADAS = (RESULTADO, NOMBRES, RESULTADO_MALLA)
+# Optional input next to `peticion.json`: the mesh `referencia()` hands the script.
+REFERENCIA = "referencia.stl"
+MAX_REFERENCIA_BYTES = 200 * 1024 * 1024
 
 # Caps on what the server accepts back (the child's RLIMIT_FSIZE is the
 # same 512 MB, so a bigger STEP never even gets written).
