@@ -213,3 +213,24 @@ def test_desviacion_distingue_falta_de_sobra():
     assert desviacion.comparar(movida, referencia)["desplazamiento_de_cajas"] == [5.0, 0.0, 0.0]
     with pytest.raises(ValueError):
         desviacion.comparar(referencia, referencia, tolerancia=0)
+
+
+def test_malla_con_partes_rotas_se_edita_sin_tocarlas():
+    sana = trimesh.creation.box(extents=(30, 30, 20))
+    rota = trimesh.creation.box(extents=(10, 10, 10))
+    rota.update_faces(np.arange(len(rota.faces)) > 3)  # le faltan dos caras: no hay tapa pequeña que valga
+    rota.apply_translation((60, 0, 0))
+    doc = _stl(trimesh.util.concatenate([sana, rota]), "mixta.stl")
+    rasgos = client.get(f"/documentos/{doc}/rasgos").json()
+    assert rasgos["admite_booleanas"] is True and rasgos["partes_rotas"]["cuantas"] == 1
+    taladro = "from build123d import Cylinder, Pos\nresultado = restar(referencia(), Pos({x}, 0, 0) * Cylinder(3, 80))\n"
+    hecho = _script(taladro.format(x=0), documento_id=doc)
+    caja = hecho["bbox"]
+    assert caja[1] == pytest.approx(65, abs=0.01)  # la parte rota sigue ahí, sin tocar
+    detalle = _script(taladro.format(x=60), 422, documento_id=doc)["detail"]
+    assert "parte rota" in (detalle["mensaje"] if isinstance(detalle, dict) else detalle)
+    # Un agujero pequeño sí se tapa solo.
+    picada = trimesh.creation.icosphere(subdivisions=3, radius=10)
+    picada.update_faces(np.arange(len(picada.faces)) > 0)
+    solido, rotas = malla_script.descomponer(picada)
+    assert solido is not None and rotas == [] and solido.volume() == pytest.approx(picada.volume, rel=0.01)

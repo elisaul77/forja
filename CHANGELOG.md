@@ -16,6 +16,10 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
   (`.origen/<id>/`), nunca acumula. `referencia_id` da la malla de otro
   documento como plantilla. El sandbox recibe `referencia.stl` y puede devolver
   `resultado.stl` (hay que reconstruir la imagen).
+- **Mallas imperfectas.** Un STL descargado con alguna parte abierta ya no se
+  rechaza entero: las partes sanas se cortan (los agujeros pequeños se tapan
+  solos) y las rotas se devuelven intactas; solo da error si una herramienta
+  las toca. `rasgos_malla` dice `admite_booleanas` y dónde están `partes_rotas`.
 - **Rasgos de una malla.** `GET /documentos/{id}/rasgos` y la herramienta
   `rasgos_malla`: caras planas (hacia dónde miran y en qué cota) y cilindros
   (agujeros y salientes con diámetro, eje, centro y largo) reconocidos sobre

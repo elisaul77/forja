@@ -340,12 +340,17 @@ def consultar_rasgos(doc_id: str) -> dict[str, Any]:
     rasgos = rasgos_malla.detectar(malla)
     # `estanca` es estricta (una sola cáscara limpia); lo que decide si se puede
     # editar por script es que el motor de booleanas acepte la malla.
-    try:
-        malla_script._manifold(malla, "la malla")
-        rasgos["admite_booleanas"] = True
-    except ValueError:
-        rasgos["admite_booleanas"] = False
+    solido, rotas = malla_script.descomponer(malla)
+    rasgos["admite_booleanas"] = solido is not None
+    if solido is None:
         rasgos["aviso"] = "malla abierta o no múltiple: hay que repararla antes de unir o restar"
+    elif rotas:
+        rotas.sort(key=lambda parte: -float(parte.area))
+        rasgos["partes_rotas"] = {
+            "cuantas": len(rotas),
+            "cajas": [malla_script._caja_de(parte) for parte in rotas[:6]],
+            "aviso": "estas zonas se conservan tal cual; unir o restar ahí da error hasta reparar la malla",
+        }
     return rasgos
 
 
