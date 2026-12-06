@@ -35,7 +35,7 @@ def crear_servidor() -> MCPServer:
     can only `run()` once, so each lifespan needs its own instance)."""
     servidor = MCPServer(
         name="forja",
-        version="0.1.1",
+        version="0.2.0",
         instructions=(
             "Forja es un editor CAD 3D nativo para IA (build123d/OpenCascade). "
             "EMPIEZA con ponerse_al_dia (una llamada: piezas, requisitos, indicaciones "

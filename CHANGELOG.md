@@ -7,6 +7,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 - **Editar un STL de terceros por script.** `ejecutar_script` sobre un documento
   STL entrega la malla original al script como `referencia()` y le da `unir`,
