@@ -8,6 +8,27 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 ## [Unreleased]
 
 ### Added
+- **Editar un STL de terceros por script.** `ejecutar_script` sobre un documento
+  STL entrega la malla original al script como `referencia()` y le da `unir`,
+  `restar`, `intersecar` y `a_malla` (booleanas exactas entre mallas y formas
+  build123d). Si el script devuelve una malla, el documento sigue siendo STL;
+  volver a ejecutarlo o cambiar sus `PARAMETROS` parte siempre del original
+  (`.origen/<id>/`), nunca acumula. `referencia_id` da la malla de otro
+  documento como plantilla. El sandbox recibe `referencia.stl` y puede devolver
+  `resultado.stl` (hay que reconstruir la imagen).
+- **Mallas imperfectas.** Un STL descargado con alguna parte abierta ya no se
+  rechaza entero: las partes sanas se cortan (los agujeros pequeños se tapan
+  solos) y las rotas se devuelven intactas; solo da error si una herramienta
+  las toca. `rasgos_malla` dice `admite_booleanas` y dónde están `partes_rotas`.
+- **Rasgos de una malla.** `GET /documentos/{id}/rasgos` y la herramienta
+  `rasgos_malla`: caras planas (hacia dónde miran y en qué cota) y cilindros
+  (agujeros y salientes con diámetro, eje, centro y largo) reconocidos sobre
+  los triángulos.
+- **Remodelar con el STL de plantilla.** `GET /documentos/{id}/desviacion` y la
+  herramienta `comparar_con_referencia` miden cuánto se aparta una pieza de su
+  plantilla (media, p95, máximo y zonas donde falta o sobra material); un
+  `ensayo` con `referencia_id` devuelve esa medida sin crear nada. El MCP pasa
+  a 47 herramientas.
 - **El agente como colaborador (11 herramientas nuevas en el MCP, 45 en total).**
   `ponerse_al_dia` (todo lo necesario para empezar, en una llamada),
   `vista_usuario` (qué documento, pieza y vista tiene delante el usuario),

@@ -93,9 +93,26 @@ def ejecutar_script(
     permanente: bool = False,
     motivo: str | None = None,
     ensayo: bool = False,
+    referencia_id: str | None = None,
 ) -> dict[str, Any]:
     """Ejecuta codigo Python build123d (en mm) y crea un documento nuevo a
     partir de la figura resultante, o actualiza uno existente en su sitio.
+
+    EDITAR UN STL (malla): con `documento_id` de un STL, el script recibe la
+    malla ORIGINAL como `referencia()` y la combina con formas build123d:
+    `unir(a, b, ...)`, `restar(base, h1, ...)`, `intersecar(a, b)` (aceptan
+    mallas y formas mezcladas) y `a_malla(forma)`. Ejemplo:
+    `resultado = restar(unir(referencia(), Pos(0,0,-2)*Box(60,40,4)),
+    Pos(10,0,0)*Cylinder(2.1, 30))`. El resultado es una malla y el documento
+    sigue siendo STL; volver a ejecutar o cambiar `parametros` parte siempre
+    del original, no acumula (la respuesta trae `base`). Usa antes
+    `rasgos_malla` para saber donde estan sus caras y agujeros. La malla debe
+    ser cerrada; un STL abierto hay que repararlo primero.
+    REMODELAR UN STL EN PARAMETRICO: `referencia_id=<STL>` sin `documento_id`
+    crea un documento nuevo (solido) cuyo script puede medir la plantilla con
+    `referencia()`; con `ensayo=true` la respuesta trae `desviacion` contra
+    la plantilla (veredicto, p95, zonas donde falta o sobra material): itera
+    hasta `coincide` y luego crea el documento.
 
     `motivo` (una linea, PASALO SIEMPRE al modificar): por que haces el
     cambio («subo la pared a 2,4 mm porque se partia»). Es el texto del paso
@@ -178,6 +195,7 @@ def ejecutar_script(
         permanente=permanente,
         motivo=motivo,
         ensayo=ensayo,
+        referencia_id=referencia_id,
     )
 
 
@@ -952,6 +970,30 @@ def resistencia(id: str, a: list[float], p: list[float], kg: float = 5.0,
     y hallar el punto flaco, no para garantizar una carga. Con varias piezas,
     indica `pieza`."""
     return client.resistencia(id, a, p, kg, direccion, material, pieza)
+
+
+def rasgos_malla(id: str) -> dict[str, Any]:
+    """Que tiene una malla (STL): `medidas`, `caja`, `estanca`,
+    `admite_booleanas` (si se puede editar con unir/restar), `planos`
+    (`mira_a` +x..-z, `en` = coordenada de la cara, `area_mm2`, `centro`,
+    `medidas`) y `cilindros` (`tipo` agujero|saliente, `diametro`, `largo`,
+    `eje`, `centro`; `arco_grados` si no da la vuelta entera). Usalo antes de
+    editar un STL para colocar lo nuevo con numeros («el agujero de 8 mm esta
+    en [15, 8, 0]») en vez de mirar capturas. Es reconocimiento sobre
+    triangulos: diametros con ±0,1 mm; hexagonos y formas libres no salen.
+    Tambien sirve para un documento STEP."""
+    return client.rasgos_malla(id)
+
+
+def comparar_con_referencia(id: str, referencia_id: str, tolerancia: float = 0.2) -> dict[str, Any]:
+    """Cuanto se aparta el documento `id` de su plantilla `referencia_id`
+    (p. ej. el STL original que remodelaste): `veredicto` coincide|cerca|
+    lejos, `dentro_de_tolerancia_pct`, `desviacion_media`/`p95`/`max` (mm),
+    medidas y volumen de ambos y `zonas` con lo peor (`tipo`: «falta
+    material» o «sobra material» en el documento, `centro`, `caja`). Ambas
+    piezas deben estar en la misma posicion; `desplazamiento_de_cajas` avisa
+    si no lo estan."""
+    return client.comparar_con_referencia(id, referencia_id, tolerancia)
 
 
 def montaje(id: str) -> dict[str, Any]:

@@ -258,7 +258,8 @@ def test_restaurar_todo_el_documento_a_un_paso(doc):
     r = client.post(f"/documentos/{doc}/pasos/{viejo[:10]}/restaurar", headers=_h())
     assert r.status_code == 200, r.text
     assert r.json()["resultado"] == "restaurado"
-    assert {p: _bbox(doc, p) for p in ("brazo", "torre")} == pytest.approx(bb)
+    for p in ("brazo", "torre"):
+        assert _bbox(doc, p) == pytest.approx(bb[p])
     tip = git_store.tip_rama(doc, "main")
     assert git_store.arbol_de(doc, tip) == git_store.arbol_de(doc, viejo)
     assert git_store.contar(doc, tip) == 3  # nothing rewritten

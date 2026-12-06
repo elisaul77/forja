@@ -186,6 +186,7 @@ def ejecutar_script(
     permanente: bool = False,
     motivo: str | None = None,
     ensayo: bool = False,
+    referencia_id: str | None = None,
 ) -> dict[str, Any]:
     reutilizado = False
     if documento_id is None and nombre and actualizar_si_existe and not permanente and not ensayo:
@@ -220,6 +221,8 @@ def ejecutar_script(
         payload["motivo"] = motivo
     if ensayo:
         payload["ensayo"] = True
+    if referencia_id:
+        payload["referencia_id"] = referencia_id
     http_timeout = timeout + _SCRIPT_TIMEOUT_MARGIN
     with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=http_timeout) as c:
         resp = c.post("/documentos/script", json=payload, headers=_headers_con_token())
@@ -1163,6 +1166,15 @@ def resistencia(doc_id: str, a: list[float], p: list[float], kg: float, direccio
     if pieza:
         params["pieza"] = pieza
     return _pedir("GET", f"/documentos/{_doc(doc_id)}/resistencia", params=params, pesado=True)
+
+
+def rasgos_malla(doc_id: str) -> dict[str, Any]:
+    return _pedir("GET", f"/documentos/{_doc(doc_id)}/rasgos", pesado=True)
+
+
+def comparar_con_referencia(doc_id: str, referencia_id: str, tolerancia: float) -> dict[str, Any]:
+    return _pedir("GET", f"/documentos/{_doc(doc_id)}/desviacion",
+                  params={"referencia": referencia_id, "tolerancia": tolerancia}, pesado=True)
 
 
 def montaje(doc_id: str) -> dict[str, Any]:
