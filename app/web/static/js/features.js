@@ -7,7 +7,7 @@
 // que se revisa y aplica en «Indicaciones». Nunca muta el documento directamente.
 // Los nombres de piezas vienen del usuario: solo se escriben con textContent.
 import {
-  obtenerDisenoDocumento, obtenerReferenciasDiseno, prepararCandidatoDiseno,
+  obtenerDisenoDocumento, obtenerReferenciasDiseno, prepararCandidatoDiseno, esCancelacion, textoAviso,
 } from "./api.js?v=20261208";
 
 const TOPE_MM = 1000;
@@ -259,17 +259,20 @@ export async function abrirRasgo({
         plano: controles.plano?.control.value,
       };
       const operacion = construirOperacion(tipo, datos);
-      await api.prepararCandidatoDiseno(documentoId, {
+      const respuesta = await api.prepararCandidatoDiseno(documentoId, {
         revision: diseno.revision,
         state_revision: diseno.state_revision,
         request_id: globalThis.crypto.randomUUID(),
         operations: [operacion],
         summary: `${spec.titulo} en ${datos.pieza}`,
       });
-      mostrar(`Candidato preparado: ${spec.titulo}. Revísalo y aplícalo en Indicaciones.`);
+      const aviso = textoAviso(respuesta);
+      if (aviso) mostrar(aviso, "aviso");
+      else mostrar(`Candidato preparado: ${spec.titulo}. Revísalo y aplícalo en Indicaciones.`);
       cerrar();
       panel?.("design");
     } catch (error) {
+      if (esCancelacion(error)) { mostrar(error.message, "aviso"); return; }
       const detalle = error.status === 409
         ? "El documento cambió desde que abriste el formulario; ábrelo de nuevo."
         : error.detalle ?? error.message;

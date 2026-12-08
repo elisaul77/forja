@@ -1,6 +1,6 @@
 // Forja — orquestación de la página: barra superior, lista de documentos
 // del servidor, subida de archivos y apertura de pestañas.
-import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento } from "./api.js?v=20261208";
+import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion } from "./api.js?v=20261208";
 import { createLibrary, latestStep } from "./library.js?v=20261208";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=20261208";
 import { TabManager } from "./tabs.js?v=20261208";
@@ -42,7 +42,7 @@ async function withLoading(message, action) {
   if (busy) return;
   busy = true;
   feedback.hidden = false;
-  feedback.classList.remove("is-error");
+  feedback.classList.remove("is-error", "is-aviso");
   feedback.textContent = message;
   document.getElementById("fj-main").setAttribute("aria-busy", "true");
   btnAbrirArchivo.disabled = true;
@@ -50,8 +50,13 @@ async function withLoading(message, action) {
     await action();
     feedback.hidden = true;
   } catch (error) {
-    feedback.classList.add("is-error");
-    feedback.textContent = `No se pudo abrir el documento: ${error.message}. Puedes volver a intentarlo.`;
+    if (esCancelacion(error)) {
+      feedback.classList.add("is-aviso");
+      feedback.textContent = error.message;
+    } else {
+      feedback.classList.add("is-error");
+      feedback.textContent = `No se pudo abrir el documento: ${error.message}. Puedes volver a intentarlo.`;
+    }
   } finally {
     busy = false;
     btnAbrirArchivo.disabled = false;
@@ -112,7 +117,7 @@ const library = createLibrary({
     deletedDocuments.add(id);
     tabs.cerrar(id);
     feedback.hidden = false;
-    feedback.classList.remove('is-error');
+    feedback.classList.remove('is-error', 'is-aviso');
     feedback.textContent = 'Documento movido a la papelera. Puedes restaurarlo desde la biblioteca.';
     documents = documents.filter(doc => doc.id !== id);
     filterDocuments();

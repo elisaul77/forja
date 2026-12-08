@@ -649,6 +649,9 @@ a.fj-btn { text-decoration: none; }
 }
 
 .fj-param__estado.is-error { color: var(--fj-err); }
+/* `aviso` del servidor (la operación salió bien pero no cambió nada) y cancelaciones: tono neutro, no error. */
+.is-aviso.is-aviso { color: var(--fj-info); }
+.fj-feedback.is-aviso { background: var(--fj-info-soft); color: var(--fj-ink-1); }
 /* Ensamble: controles mecánicos compactos, compartidos por cada pestaña. */
 .fj-ensamble-joint { display: grid; gap: var(--fj-space-2); margin: var(--fj-space-3) 0; padding: var(--fj-space-3); border: 1px solid var(--fj-line); border-radius: var(--fj-r-md); }
 .fj-ensamble-joint .fj-campo { display: grid; gap: 4px; }

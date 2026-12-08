@@ -50,7 +50,7 @@ export function iniciarAgente({ tabs, abrirDocumento }) {
     if (plan.vista) entrada.viewer.ajustarVista(plan.vista);
     if (plan.mensaje && feedback) {
       feedback.hidden = false;
-      feedback.classList.remove("is-error");
+      feedback.classList.remove("is-error", "is-aviso");
       feedback.textContent = plan.mensaje;
     }
     tabs.onEstadoCambio?.();

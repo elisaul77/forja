@@ -2,6 +2,7 @@
 // Exception (fdm-D): the material of each piece IS document data, edited
 // through `materiales` ({materiales, guardar(cambios)}) and saved by POST.
 import { entradaDesdeFormulario, etiquetaMaterial } from "./materiales.js?v=20261208";
+import { esCancelacion, pintarEstado } from "./api.js?v=20261208";
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -103,9 +104,9 @@ export function renderPiecesPanel(viewer, documentName, materiales = null) {
     restore.hidden = !viewer.isolatedPiece;
     isolate.hidden = Boolean(viewer.isolatedPiece);
     frame.disabled = !selected || !selected.mesh.visible;
-    status.textContent = viewer.isolatedPiece
+    pintarEstado(status, viewer.isolatedPiece
       ? `Aislada: ${viewer.isolatedPiece.replaceAll("_", " ")}. Al salir se restaura la visibilidad anterior.`
-      : `${visibleCount} de ${viewer.pieces.size} piezas visibles${query ? ` · ${shown} coincidencias` : ""}`;
+      : `${visibleCount} de ${viewer.pieces.size} piezas visibles${query ? ` · ${shown} coincidencias` : ""}`);
     detail.replaceChildren();
     if (selected) {
       detail.append(element("strong", selected.nombre.replaceAll("_", " ")));
@@ -120,6 +121,8 @@ export function renderPiecesPanel(viewer, documentName, materiales = null) {
     }
   }
   update();
+  // `aviso` de «guardar materiales» (no cambió nada): se muestra una vez, ya re-pintado el panel.
+  if (materiales?.aviso) { pintarEstado(status, materiales.aviso, "aviso"); materiales.aviso = ""; }
 
   function materialForm(name) {
     const actual = asignados[name] ?? {};
@@ -153,7 +156,8 @@ export function renderPiecesPanel(viewer, documentName, materiales = null) {
       try {
         await materiales.guardar({ [name]: entrada });
       } catch (error) {
-        msg.textContent = `No se pudo guardar: ${error.message}`;
+        if (esCancelacion(error)) pintarEstado(msg, error.message, "aviso");
+        else pintarEstado(msg, `No se pudo guardar: ${error.message}`, "error");
         guardar.disabled = false; quitar.disabled = !asignados[name];
       }
     }

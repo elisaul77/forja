@@ -8,7 +8,7 @@ import { claseModo } from "./dibujo-indicacion.js?v=20261208";
 import { ForjaHistorialControlador, renderizarPanelHistorial } from "./historial.js?v=20261208";
 import { ForjaHistorial2Controlador, renderizarHistorial2 } from "./historial2.js?v=20261208";
 import { ForjaParametrosControlador, renderizarPanelParametros } from "./parametros.js?v=20261208";
-import { obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion } from "./api.js?v=20261208";
+import { obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion, textoAviso } from "./api.js?v=20261208";
 import { crearBotonCupon } from "./cupon.js?v=20261208";
 import { ForjaEnsambleControlador, renderizarPanelEnsamble } from "./ensamble.js?v=20261208";
 import { AnimationView } from "./animation.js?v=20261208";
@@ -268,7 +268,7 @@ export class TabManager {
       const feedback = document.getElementById("fj-feedback");
       if (!feedback) return;
       feedback.hidden = false;
-      feedback.classList.remove("is-error");
+      feedback.classList.remove("is-error", "is-aviso");
       feedback.textContent = texto;
     }, () => viewer.selectedPiece);
     const masSalidas = document.createElement("details");
@@ -302,7 +302,8 @@ export class TabManager {
         const feedback = document.getElementById("fj-feedback");
         if (!feedback) return;
         feedback.hidden = false;
-        feedback.classList.toggle("is-error", Boolean(esError));
+        feedback.classList.toggle("is-error", esError === true);
+        feedback.classList.toggle("is-aviso", esError === "aviso");
         feedback.textContent = texto;
         if (enlace) {
           const a = document.createElement("a");
@@ -485,6 +486,7 @@ export class TabManager {
       materiales: {},
       guardar: async cambios => {
         const respuesta = await guardarMateriales(ficha.id, cambios);
+        entry.materiales.aviso = textoAviso(respuesta); // lo muestra el panel de piezas una vez
         this._aplicarMateriales(entry, respuesta.materiales);
       },
     };

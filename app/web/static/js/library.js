@@ -1,4 +1,4 @@
-import { listarDocumentos, conservarDocumento, enviarDocumentoAPapelera, listarPapelera, restaurarDePapelera, purgarDePapelera } from "./api.js?v=20261208";
+import { textoAviso, pintarEstado, listarDocumentos, conservarDocumento, enviarDocumentoAPapelera, listarPapelera, restaurarDePapelera, purgarDePapelera } from "./api.js?v=20261208";
 
 export function latestStep(documents) {
   return documents.filter(doc => /^(step|stp)$/i.test(doc.formato ?? doc.nombre.split('.').pop()))
@@ -164,14 +164,17 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
 
   // Conservar (fase 2): el borrador deja de caducar y pasa a la galería normal.
   async function conservar(doc) {
+    let respuesta;
     try {
-      await conservarDocumento(doc.id);
+      respuesta = await conservarDocumento(doc.id);
     } catch (error) {
       status.textContent = `No se conservó «${doc.nombre}»: ${error.message}`;
       return;
     }
     await refresh();
-    status.textContent = `«${doc.nombre}» conservado: ya no caduca.`;
+    const aviso = textoAviso(respuesta);
+    if (aviso) pintarEstado(status, aviso, "aviso");
+    else pintarEstado(status, `«${doc.nombre}» conservado: ya no caduca.`);
   }
 
   async function restore(doc) {

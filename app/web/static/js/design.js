@@ -3,7 +3,7 @@
 // Nada de lo que aquí se guarda se envía a una IA: queda disponible para el
 // agente cuando el usuario le pide revisar Forja (contexto_diseno).
 import { requestSessionToken, forgetSessionToken } from "./auth.js?v=20261208";
-import { restaurarDocumento } from "./api.js?v=20261208";
+import { restaurarDocumento, OperacionCancelada, esCancelacion, textoAviso } from "./api.js?v=20261208";
 
 const controllers = new Map();
 const draftsByDocument = new Map();
@@ -304,7 +304,7 @@ async function request(path, method = "GET", body, { token = method !== "GET", r
   if (body) headers["Content-Type"] = "application/json";
   if (token) {
     const value = await requestSessionToken(reason || "Esta acción necesita la clave de Forja");
-    if (!value) throw new Error("Edición cancelada");
+    if (!value) throw new OperacionCancelada();
     headers["X-Forja-Token"] = value;
   }
   const response = await fetch(path, {
@@ -327,8 +327,14 @@ async function request(path, method = "GET", body, { token = method !== "GET", r
     error.status = response.status;
     throw error;
   }
-  return response.json();
+  const cuerpo = await response.json();
+  // Cualquier respuesta con `aviso` (operación sin efecto) lo deja para que `act` lo muestre.
+  const aviso = textoAviso(cuerpo);
+  if (aviso) avisoPendiente = aviso;
+  return cuerpo;
 }
+// Último `aviso` recibido por `request`; `act` lo recoge tras cada acción.
+let avisoPendiente = "";
 const docPath = (docId) => `/documentos/${encodeURIComponent(docId)}/design`;
 
 /** Crea una indicación: `{text, marks?, piece?, points?, images?}`. Devuelve el read() completo. */
@@ -559,20 +565,25 @@ class Workspace {
       return;
     }
     this.busy = true;
+    avisoPendiente = "";
     try {
       await task();
+      // El aviso sustituye al mensaje de éxito de la tarea: nunca se muestran los dos.
+      if (avisoPendiente) this.notify(avisoPendiente, false, true);
     } catch (error) {
-      this.notify(error.message, true);
+      if (esCancelacion(error)) this.notify(error.message, false, true);
+      else this.notify(error.message, true);
     } finally {
       this.busy = false;
     }
     await this.load();
   }
-  notify(text, error = false) {
-    this.notice = { text, error };
+  notify(text, error = false, aviso = false) {
+    this.notice = { text, error, aviso };
     if (this.message) {
       this.message.textContent = text;
       this.message.classList.toggle("is-error", error);
+      this.message.classList.toggle("is-aviso", aviso);
     }
   }
   async _query(query, background = false) {
@@ -656,7 +667,7 @@ class Workspace {
     root.classList.add("fj-design");
     root.append(el("h3", "Indicaciones"));
     this.message = el("p", this.notice?.text ?? "Lo que escribes o señalas queda guardado para el agente.", {
-      className: "fj-design__estado" + (this.notice?.error ? " is-error" : ""),
+      className: "fj-design__estado" + (this.notice?.error ? " is-error" : this.notice?.aviso ? " is-aviso" : ""),
     });
     this.message.setAttribute("aria-live", "polite");
     root.append(this.message);
@@ -1016,7 +1027,7 @@ class Workspace {
     return this.act(async () => {
       // La clave se pide aquí con su motivo; restaurarDocumento la reutiliza de la sesión.
       const token = await requestSessionToken("Volver atrás restaura el historial");
-      if (!token) throw new Error("Operación cancelada: no se proporcionó la clave");
+      if (!token) throw new OperacionCancelada();
       const record = await restaurarDocumento(this.entry.ficha.id, snapshot);
       this.previewId = null;
       await this.entry.alRestaurar?.(record);

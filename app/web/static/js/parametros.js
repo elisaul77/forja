@@ -4,7 +4,7 @@
 // para re-calcular. Cada cambio se agrupa 300 ms antes de enviarse; si llega
 // otro cambio mientras el servidor re-calcula, se envía uno solo al terminar
 // con los últimos valores.
-import { aplicarParametros, obtenerParametros } from "./api.js?v=20261208";
+import { aplicarParametros, obtenerParametros, esCancelacion, pintarEstado, textoAviso } from "./api.js?v=20261208";
 import { renderizarCotas } from "./cotas.js?v=20261208";
 
 const panelParametros = document.getElementById("fj-panel-parametros");
@@ -56,13 +56,13 @@ export class ForjaParametrosControlador {
     this._temporizador = setTimeout(() => this._enviar(), ESPERA_MS);
   }
 
-  _mostrarEstado(texto, error = false) {
+  /** `tipo`: true/"error" = fallo, "aviso" = neutro (no cambió nada / canceló), false = éxito. */
+  _mostrarEstado(texto, tipo = false) {
+    const clase = tipo === "aviso" ? "aviso" : tipo ? "error" : "";
     this.estado = texto;
-    this.error = error;
-    if (this._estadoEl) {
-      this._estadoEl.textContent = texto;
-      this._estadoEl.classList.toggle("is-error", error);
-    }
+    this.error = clase === "error";
+    this.tipoEstado = clase;
+    pintarEstado(this._estadoEl, texto, clase);
   }
 
   async _enviar() {
@@ -79,16 +79,18 @@ export class ForjaParametrosControlador {
       const msMalla = await this._alCambiar(respuesta);
       const total = performance.now() - inicio;
       if (!this._pendiente) this.valores = { ...respuesta.valores };
-      if (respuesta.aviso) {
-        // El servidor recalculó, pero el script ignora el valor: decirlo, no fingir un cambio.
-        this._mostrarEstado("La pieza no cambió: el script no usa este valor.", true);
+      const aviso = textoAviso(respuesta);
+      if (aviso) {
+        // El servidor recalculó, pero nada cambió: decirlo con su texto, no fingir un cambio.
+        this._mostrarEstado(aviso, "aviso");
       } else {
         this._mostrarEstado(
           `Servidor ${formatoMs(respuesta.ms)} · malla ${formatoMs(msMalla ?? 0)} · total ${formatoMs(total)}`
         );
       }
     } catch (err) {
-      this._mostrarEstado(`No se pudo recalcular: ${err.message}`, true);
+      if (esCancelacion(err)) this._mostrarEstado(err.message, "aviso");
+      else this._mostrarEstado(`No se pudo recalcular: ${err.message}`, true);
     } finally {
       this._enVuelo = false;
       if (this._pendiente) {

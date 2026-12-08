@@ -10,7 +10,7 @@ import {
   repartirGrupos, visibleEnCinta, pestanasConBotones, pistaDePestana,
 } from "./toolbar.js?v=20261208";
 import { buildDescargaUrl, buildDescargaPlanoUrl, buildOrcaLink, slugDescarga, AVISO_ORCA } from "./orca.js?v=20261208";
-import { obtenerEstadoDeshacer, deshacerDocumento, rehacerDocumento } from "./api.js?v=20261208";
+import { obtenerEstadoDeshacer, deshacerDocumento, rehacerDocumento, esCancelacion, textoAviso } from "./api.js?v=20261208";
 import { abrirRasgo } from "./features.js?v=20261208";
 import { prepararOperacion, pedirCambioPieza } from "./design.js?v=20261208";
 
@@ -79,7 +79,9 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
   function mostrar(texto, esError = false) {
     if (!feedback) return;
     feedback.hidden = false;
-    feedback.classList.toggle("is-error", esError);
+    // `esError`: true = fallo; "aviso" = neutro (operación sin efecto o cancelada); false = éxito.
+    feedback.classList.toggle("is-error", esError === true);
+    feedback.classList.toggle("is-aviso", esError === "aviso");
     feedback.textContent = texto;
   }
 
@@ -164,11 +166,14 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       const llamar = accion === "deshacer" ? api.deshacerDocumento : api.rehacerDocumento;
       const registro = await llamar(docId, cursor.cabeza);
       await tabs.recargarTrasRevision(docId, registro);
-      mostrar(accion === "deshacer"
+      const aviso = textoAviso(registro);
+      if (aviso) mostrar(aviso, "aviso");
+      else mostrar(accion === "deshacer"
         ? "Revisión anterior restaurada. El historial no se borra: se añadió una revisión nueva."
         : "Revisión rehecha.");
     } catch (error) {
-      if (error.status === 409) mostrar(error.detalle, true);
+      if (esCancelacion(error)) mostrar(error.message, "aviso");
+      else if (error.status === 409) mostrar(error.detalle, true);
       else mostrar(`No se pudo ${accion}: ${error.detalle ?? error.message}`, true);
     } finally {
       movimientoEnCurso = false;

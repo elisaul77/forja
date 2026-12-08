@@ -1,5 +1,5 @@
 // Forja — panel de historial (snapshots) de un documento (Fase 4).
-import { obtenerHistorial, restaurarDocumento } from "./api.js?v=20261208";
+import { obtenerHistorial, restaurarDocumento, esCancelacion, textoAviso } from "./api.js?v=20261208";
 
 // Historial 2.0: la lista clásica de instantáneas G1 vive en el cajón
 // «Instantáneas» de la vista Historial.
@@ -22,6 +22,7 @@ export class ForjaHistorialControlador {
     const registro = await restaurarDocumento(this.docId, snapshotId);
     this.entradas = await obtenerHistorial(this.docId);
     await this._alRestaurar(registro);
+    return registro;
   }
 }
 
@@ -60,8 +61,11 @@ export function renderizarPanelHistorial(controlador) {
     btnRestaurar.addEventListener("click", async () => {
       btnRestaurar.disabled = true;
       try {
-        await controlador.restaurar(entrada.id);
+        const registro = await controlador.restaurar(entrada.id);
+        const aviso = textoAviso(registro);
+        if (aviso) alert(aviso);
       } catch (err) {
+        if (esCancelacion(err)) { alert(err.message); return; }
         // token invalido/cancelado (401) u otro fallo: se avisa igual que
         // el resto del visor (ver app.js), nunca queda en silencio.
         alert(`No se pudo restaurar: ${err.message}`);
