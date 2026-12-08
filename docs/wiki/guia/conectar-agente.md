@@ -69,7 +69,7 @@ sequenceDiagram
 ## Qué puede salir mal
 
 - El MCP deja de responder tras reiniciar el contenedor: consulta `GET /salud`, espera al arranque y, si sigue caído, vuelve a registrarlo tú.
-- Nunca pegues el token en un chat ni lo pases por la línea de comandos de un agente; un agente no debe leerlo, imprimirlo ni copiarlo (ADR [0013](../../decisions/0013-sandbox-y-secretos.md)).
+- El token lo escribes tú, una sola vez, a mano, en el comando de registro de tu propia terminal. Un agente nunca lo lee, lo imprime, lo copia ni lo pone en un comando que ejecuta. Nadie lo pega en un chat ni lo deja en un log o en el repositorio (ADR [0013](../../decisions/0013-sandbox-y-secretos.md)).
 - Las acciones del visor que modifican algo y exigen token piden la clave en un cuadro de diálogo propio de Forja, no en el aviso del navegador; se conserva mientras dure la pestaña. Es la misma clave del registro. Otras acciones modifican sin pedirla (notas, trazos, indicaciones tuyas); la lista está en [API HTTP](../referencia/api-http.md#rutas-que-modifican-y-no-piden-token).
 
 ## Ver también

@@ -20,7 +20,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `GET /salud` | no | Estado y versiones del kernel |
 | `GET /eventos` | no | Flujo SSE en vivo (`documento_actualizado` y similares) |
 | `GET /` | no | El visor web |
-| `POST /mcp` | sí | Servidor MCP por HTTP; también acepta `Authorization: Bearer` ([Conectar un agente](../guia/conectar-agente.md)) |
+| `POST /mcp` | sí | Servidor MCP por HTTP. Exige el token en `X-Forja-Token` o en `Authorization: Bearer`; sin un token válido, 401 ([Conectar un agente](../guia/conectar-agente.md)) |
 | `GET /documentos`, `GET /documentos/{id}` | no | Lista y detalle |
 | `POST /documentos` | no | Sube un archivo desde el visor; 413 por encima de `FORJA_MAX_UPLOAD_MB` |
 | `POST /documentos/desde_ruta` | sí | Abre un archivo de una ruta permitida |
