@@ -22,6 +22,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 import auth
+import avisos as _avisos
 import documents
 import eventos
 import medidas
@@ -136,7 +137,8 @@ def conservar_documento(doc_id: str) -> dict[str, Any]:
             cambiado = papelera.quitar_borrador(_DIR, doc_id)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="estado de documento ilegible") from exc
-    return {"ok": True, "id": doc_id, "borrador": False, "cambiado": cambiado}
+    respuesta = {"ok": True, "id": doc_id, "borrador": False, "cambiado": cambiado}
+    return respuesta if cambiado else _avisos.sin_efecto(respuesta, _avisos.YA_PERMANENTE)
 
 
 @router.get("/papelera", dependencies=[Depends(auth.requiere_token)])

@@ -35,6 +35,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 import auth
+import avisos as _avisos
 import documents
 import fusion
 import git_store
@@ -306,7 +307,8 @@ def restaurar_pieza(doc_id: str, pieza: str, desde: str, forzar: bool = False,
         if estado == "igual":
             return {"resultado": "sin_cambios", "confirmada": False, "pieza": pieza, "desde": sha[:10],
                     "rama": git_store.rama_activa(doc_id), "cambios": [], "conflictos": [], "avisos": [],
-                    "verificacion": None, "modo": "piezas"}
+                    "verificacion": None, "modo": "piezas",
+                    "aviso": _avisos.PIEZA_YA_ASI}
     resultado = fusion.fusionar(doc_id, sha, [pieza], None, forzar, simular,
                                 mensaje=f"restaurar pieza {pieza} a {sha[:10]}")
     resultado["cambios"] = [c.replace("de la otra rama", f"del paso {sha[:10]}").replace(
@@ -332,7 +334,8 @@ def restaurar_paso(doc_id: str, desde: str) -> dict[str, Any]:
     activa = git_store.rama_activa(doc_id)
     tip = ramas.registrar(doc_id, "estado sin registrar", solo_si_cambia=True)
     if git_store.arbol_de(doc_id, tip) == git_store.arbol_de(doc_id, sha):
-        return {"resultado": "sin_cambios", "confirmada": False, "rama": activa, "desde": sha[:10]}
+        return {"resultado": "sin_cambios", "confirmada": False, "rama": activa, "desde": sha[:10],
+                "aviso": _avisos.DOCUMENTO_YA_EN_PASO}
     plan = {"archivos": archivos, "avisos": []}
     datos = fusion._confirmar(doc_id, ruta, activa, tip, sha, sha, plan, [],
                               f"restaurar todo el documento a {sha[:10]}")

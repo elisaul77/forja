@@ -11,6 +11,7 @@ from fastapi import HTTPException
 import design_state as state
 import design_geometry as geo
 import design_analysis as analysis
+import avisos as _avisos
 import documents, incorporar, mesh_parts, solids, parametros, ramas, versioning
 import design_features as features
 from kernel import b123d_kernel, mesh as km
@@ -342,7 +343,7 @@ def prepare(doc_id, body):
                 raise HTTPException(
                     409, "Identificador de petición reutilizado con otro contenido"
                 )
-            return previous
+            return _avisos.sin_efecto(previous, _avisos.PETICION_REPETIDA)
         expect(doc_id, body.revision, body.state_revision)
         if len(list(root.iterdir())) >= 64:
             raise ValueError(
@@ -472,7 +473,7 @@ def apply(doc_id, key):
     with parametros.bloqueo(doc_id):
         p, manifest = candidate(doc_id, key)
         if manifest["state"] == "applied":
-            return manifest
+            return _avisos.sin_efecto(manifest, _avisos.CANDIDATO_YA_APLICADO)
         if "constraints_revision" in manifest:
             # Intent conversation does not invalidate candidates; roles and
             # requirements do (the checks depend only on those).
@@ -567,6 +568,8 @@ def apply(doc_id, key):
             documents._registry[doc_id] = old_record
             documents.confirmar_revision(doc_id)
             raise
+        if manifest["applied_revision"] == manifest["revision"]:
+            return _avisos.sin_efecto(manifest, _avisos.CANDIDATO_SIN_CAMBIO)
         return manifest
 
 

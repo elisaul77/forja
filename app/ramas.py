@@ -42,6 +42,7 @@ from pydantic import BaseModel
 
 import assemblies
 import auth
+import avisos as _avisos
 import documents
 import design_state
 import eventos
@@ -368,7 +369,7 @@ def cambiar(doc_id: str, nombre: str) -> dict[str, Any]:
     if nombre == activa:
         aviso = documents.aviso_script_divergente(doc_id, parametros.cargar(doc_id)["script"])
         return {**documents._registry[doc_id], "revision": documents._revisiones.get(doc_id),
-                "rama": nombre, "sha_corto": destino[:10], "avisos": [aviso] if aviso else []}
+                "rama": nombre, "sha_corto": destino[:10], "avisos": [aviso] if aviso else [], "aviso": _avisos.RAMA_YA_ACTIVA}
     previo = registrar(doc_id, "estado sin registrar", solo_si_cambia=True)
     archivos = git_store.leer(doc_id, destino)
     if ruta.name not in archivos:

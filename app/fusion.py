@@ -42,6 +42,7 @@ from pydantic import BaseModel, Field
 
 import assemblies
 import auth
+import avisos as _avisos
 import documents
 import eventos
 import git_store
@@ -636,7 +637,8 @@ def fusionar(doc_id: str, desde: str, piezas: list[str] | None = None, estrategi
     base_info = {"rama": activa, "desde": sha_b[:10], "simulada": simular}
     if piezas is None and git_store.base_comun(doc_id, tip_a, sha_b) == sha_b:
         return {**base_info, "resultado": "ya_incluida", "confirmada": False, "base": sha_b[:10],
-                "conflictos": [], "cambios": [], "avisos": [], "verificacion": None, "modo": "completa"}
+                "conflictos": [], "cambios": [], "avisos": [], "verificacion": None, "modo": "completa",
+                "aviso": _avisos.RAMA_AL_DIA}
     plan = planificar(doc_id, archivos_a, fuente_a, tip_a, sha_b, piezas, estrategia)
     publico = {**base_info, "modo": plan["modo"], "base": plan["base"][:10] if plan["base"] else None,
                "conflictos": plan["conflictos"], "cambios": plan["cambios"], "avisos": plan["avisos"],

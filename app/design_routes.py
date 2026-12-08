@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query as ParametroURL, Up
 from fastapi.responses import Response, FileResponse
 from datetime import datetime, timezone
 import uuid
+import avisos as _avisos
 import auth, documents, parametros, papelera, ramas, versioning, eventos, notes
 import design_state as ds
 import design_geometry as geo
@@ -267,6 +268,7 @@ def save_design(doc_id: str, body: Save):
                     raise HTTPException(
                         409, "La nueva selección no pertenece a la revisión actual"
                     )
+        igual = ds.load(doc_id).model_dump() == body.design.model_dump()
         ramas.asegurar(doc_id)
         versioning.crear_snapshot(
             doc_id,
@@ -279,7 +281,8 @@ def save_design(doc_id: str, body: Save):
         eventos.publicar(
             "anotaciones_actualizadas", doc_id, body.revision, ["design", "historial"]
         )
-        return read(doc_id)
+        lectura = read(doc_id)
+        return _avisos.sin_efecto(lectura, _avisos.DISENO_IGUAL) if igual else lectura
 
 
 def run_query(doc_id, q, parts, design, progress):

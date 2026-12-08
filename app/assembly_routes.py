@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import assemblies
 import auth
+import avisos
 import documents
 import eventos
 import naming
@@ -550,10 +551,15 @@ def clear_assembly(doc_id: str):
     _path(doc_id)  # rejected before the lock (see `_path`)
     with parametros.bloqueo(doc_id):
         path = _path(doc_id)  # re-check under the lock: the document may be gone
+        try:
+            habia_ensamble = assemblies.load(doc_id) is not None
+        except assemblies.EstadoIncompatible:
+            habia_ensamble = True  # unreadable old state: clearing it IS the change
         versioning.crear_snapshot(doc_id, "antes de quitar articulaciones (conservar posición)", _files(doc_id, path))
         assemblies.clear(doc_id)
         eventos.publicar("ensamble_actualizado", doc_id, cambios=["ensamble", "historial"])
-        return _assembly_payload(doc_id)
+        payload = _assembly_payload(doc_id)
+        return payload if habia_ensamble else avisos.sin_efecto(payload, avisos.ENSAMBLE_VACIO)
 
 
 @router.post("/pose", dependencies=[Depends(auth.requiere_token)])
@@ -568,6 +574,9 @@ def apply_pose(doc_id: str, body: Pose):
             raise HTTPException(409, "la geometria cambio; revisar y redefinir las articulaciones")
         before = _files(doc_id, path)
         old_record = copy.deepcopy(documents._registry[doc_id])
+        estado_previo = _estado_actual(doc_id)
+        valores_previos = dict(estado_previo["valores"]) if estado_previo else {}
+        revision_previa = documents._revisiones.get(doc_id)
         try:
             named = assemblies.pose_shapes(doc_id, body.valores)
             shape = kernel.combinar_nombrados(named)
@@ -612,5 +621,14 @@ def apply_pose(doc_id: str, body: Pose):
             raise
         documents.confirmar_revision(doc_id)
         eventos.publicar("ensamble_actualizado", doc_id, cambios=["ensamble"])
-        return {**record, "revision": documents._revisiones.get(doc_id),
-                "valores": state["valores"], "ms": round(1000 * (time.perf_counter() - start))}
+        respuesta = {**record, "revision": documents._revisiones.get(doc_id),
+                     "valores": state["valores"], "ms": round(1000 * (time.perf_counter() - start))}
+        # (a) the request equals the stored pose: the rest pose is fixed, so the
+        # result is the same pose (a re-export is not byte-stable, hence the
+        # revision cannot be used for this case). (b) different values but the
+        # same revision: nothing visible moved.
+        if all(valores_previos.get(k) == v for k, v in body.valores.items()):
+            return avisos.sin_efecto(respuesta, avisos.POSE_YA_APLICADA)
+        if respuesta["revision"] == revision_previa:
+            return avisos.sin_efecto(respuesta, avisos.POSE_SIN_MOVIMIENTO)
+        return respuesta
