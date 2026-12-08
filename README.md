@@ -35,7 +35,7 @@ cp .env.example .env          # opcional: carpeta de modelos en solo lectura
 docker compose up -d --build
 ```
 
-Abre **http://localhost:8710**. Para que tu agente diseñe contigo, registra el servidor MCP una sola vez (`http://localhost:8710/mcp`, cabecera `X-Forja-Token`): [Conectar un agente](docs/wiki/guia/conectar-agente.md).
+Abre **http://localhost:8710**. Para que tu agente diseñe contigo, registra el servidor MCP una sola vez; HTTP es el único transporte (`http://localhost:8710/mcp`, cabecera `X-Forja-Token`): [Conectar un agente](docs/wiki/guia/conectar-agente.md).
 
 ## 📸 Capturas
 

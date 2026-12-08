@@ -13,24 +13,18 @@ Registrar Forja como servidor MCP en tu agente (por ejemplo Claude Code) para qu
 
 ## Antes de empezar
 
-Forja arriba (`docker compose up -d`). El servidor MCP corre dentro del contenedor `forja` y ofrece dos transportes con las mismas herramientas.
+Forja arriba (`docker compose up -d`). El servidor MCP lo sirve el propio contenedor `forja` en `/mcp`; HTTP es el único transporte ([ADR 0035](../../decisions/0035-mcp-solo-http.md)).
 
 ## Pasos
 
 1. Forja genera un token en el primer arranque y lo guarda como secreto del contenedor (volumen `secretos`, montado en `/run/secrets`). Eres tú quien lo registra, una sola vez, y tienes que tener la clave tú: el archivo es 0400 del uid 1000 del contenedor (`app/entrypoint.sh`, `app/auth.py`), el servidor MCP la usa por dentro y ninguna herramienta MCP la devuelve. La documentación de Forja y sus ADR no describen un comando ni una pantalla para mostrártela, así que esta guía no inventa uno: no se la pidas al agente ni le dejes leer el archivo ([ADR 0013](../../decisions/0013-sandbox-y-secretos.md)).
-2. Registra el transporte HTTP, el preferido: Streamable HTTP sin estado en `/mcp`, que sobrevive a `docker compose restart forja` sin reconectar ([ADR 0008](../../decisions/0008-mcp-http-transport.md)). El token viaja en la cabecera `X-Forja-Token` o como `Authorization: Bearer`; sin él, 401.
+2. Registra el transporte HTTP: Streamable HTTP sin estado en `/mcp`, que sobrevive a `docker compose restart forja` sin reconectar ([ADR 0008](../../decisions/0008-mcp-http-transport.md)). El token viaja en la cabecera `X-Forja-Token` o como `Authorization: Bearer`; sin él, 401.
 
    ```bash
    claude mcp add --transport http forja-http http://localhost:8710/mcp --header "X-Forja-Token: <token>"
    ```
 
-3. Respaldo: el transporte stdio lanza un proceso por sesión que muere con cada reinicio del contenedor ([ADR 0004](../../decisions/0004-mcp-process-model.md)).
-
-   ```bash
-   claude mcp add -s user forja -- docker exec -i forja python -m mcp_server.server
-   ```
-
-4. Pide al agente que empiece con `ponerse_al_dia`: una llamada que devuelve piezas, requisitos, indicaciones pendientes y últimos pasos.
+3. Pide al agente que empiece con `ponerse_al_dia`: una llamada que devuelve piezas, requisitos, indicaciones pendientes y últimos pasos.
 
 El flujo típico del agente: `ejecutar_script` construye la pieza en el sandbox, `percibir`, `check_colisiones` y `check_fdm` devuelven números en lugar de imágenes, tú la ves en vivo y dejas notas o indicaciones que el agente lee con `leer_notas`, y `exportar` devuelve el enlace para [abrir en OrcaSlicer](abrir-en-orca.md).
 
@@ -68,9 +62,14 @@ sequenceDiagram
 
 ## Qué puede salir mal
 
-- El MCP deja de responder tras reiniciar el contenedor: consulta `GET /salud`, espera al arranque y, si sigue caído, vuelve a registrarlo tú.
+- El MCP deja de responder tras reiniciar el contenedor: el HTTP no guarda sesión, así que una llamada durante el reinicio falla una vez (conexión rechazada o 502) y la siguiente funciona sin reconectar. Comprueba `GET /salud`, espera al arranque y reintenta; el agente nunca te pide la clave. Si sigue caído, vuelve a registrarlo tú.
+- Si registraste Forja por `docker exec`: ese registro ya no funciona; consulta la nota de abajo.
 - El token lo escribes tú, una sola vez, a mano, en el comando de registro de tu propia terminal. Un agente nunca lo lee, lo imprime, lo copia ni lo pone en un comando que ejecuta. Nadie lo pega en un chat ni lo deja en un log o en el repositorio (ADR [0013](../../decisions/0013-sandbox-y-secretos.md)).
 - Las acciones del visor que modifican algo y exigen token piden la clave en un cuadro de diálogo propio de Forja, no en el aviso del navegador; se conserva mientras dure la pestaña. Es la misma clave del registro. Otras acciones modifican sin pedirla (notas, trazos, indicaciones tuyas); la lista está en [API HTTP](../referencia/api-http.md#rutas-que-modifican-y-no-piden-token).
+
+## Si registraste Forja por `docker exec`
+
+El registro antiguo (`claude mcp add forja -- docker exec -i forja python -m mcp_server.server`) ya no funciona: `python -m mcp_server.server` sale con un error que apunta a esta guía. Se retiró porque moría en cada reinicio del contenedor, corría como root dentro del contenedor y actuaba con la clave sin que la presentara quien lo registró ([ADR 0035](../../decisions/0035-mcp-solo-http.md)). Quítalo tú, en tu propia terminal, con `claude mcp remove forja`, y registra `forja-http` como en el paso 2.
 
 ## Ver también
 
