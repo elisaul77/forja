@@ -16,6 +16,13 @@ services:
     # mapping it does not resolve inside the container. User scripts never
     # run here (F0.2): they go to forja-sandbox, which has no network.
     extra_hosts: ["host.docker.internal:host-gateway"]
+    # Limites (perfil "moderado", T5): el escritorio sigue usable aunque Forja
+    # este ocupado. ~0,3 GB en reposo; una importacion STEP grande + teselado +
+    # render + cache de formas + 40 hilos (ADR-0009) caben en 4 GB, y 4 CPU
+    # dejan 12 libres. memswap_limit = mem_limit: sin swap.
+    mem_limit: 4g
+    memswap_limit: 4g
+    cpus: 4.0
     volumes:
       - ./app:/app
       - ./mcp_server:/app/mcp_server
@@ -77,6 +84,12 @@ services:
     pids_limit: 128
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # Limites (perfil "moderado", T5): el hijo tiene RLIMIT_DATA 1,5 GB (con
+    # ~0,42 GB de imports medidos) + /tmp tmpfs 512 MB, que cuenta en el cgroup,
+    # + ejecutor ~90 MB. El hijo tiene un solo hilo: 2 CPU sobran. Sin swap.
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    cpus: 2.0
     volumes:
       - staging:/staging
     depends_on:
