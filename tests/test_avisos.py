@@ -170,3 +170,56 @@ def test_conservar_documento_ya_permanente_avisa_y_el_borrador_no(doc):
     assert primero["cambiado"] is True and "aviso" not in primero
     segundo = ok(client.post(f"/documentos/{doc}/conservar", headers=_h()))
     assert segundo["cambiado"] is False and "ya era permanente" in segundo["aviso"]
+
+
+# ------------------------------------------------------------ documents.py (E4 part 2)
+
+def test_parametros_mismos_valores_avisa_y_otros_no(doc):
+    url = f"/documentos/{doc}/parametros"
+    igual = ok(client.post(url, json={"valores": {"offset": 10}}, headers=_h()))
+    assert "ya eran esos" in igual["aviso"]
+    cambia = ok(client.post(url, json={"valores": {"offset": 20}}, headers=_h()))
+    assert "aviso" not in cambia
+    repetido = ok(client.post(url, json={"valores": {"offset": 20}}, headers=_h()))
+    assert "ya eran esos" in repetido["aviso"]
+
+
+def test_script_mismo_codigo_avisa_otro_no_y_ensayo_no(doc):
+    url = "/documentos/script"
+    igual = ok(client.post(url, json={"codigo": SCRIPT, "documento_id": doc}, headers=_h()))
+    assert "misma pieza" in igual["aviso"]
+    ensayo = ok(client.post(url, json={"codigo": SCRIPT, "documento_id": doc, "ensayo": True}, headers=_h()))
+    assert "aviso" not in ensayo
+    otro = SCRIPT.replace("Box(2, 2, 2)}", "Box(3, 2, 2)}")
+    assert otro != SCRIPT
+    cambia = ok(client.post(url, json={"codigo": otro, "documento_id": doc}, headers=_h()))
+    assert "aviso" not in cambia
+
+
+def _historial(doc_id):
+    return ok(client.get(f"/documentos/{doc_id}/historial"))
+
+
+def test_restaurar_paso_identico_avisa_y_distinto_no(doc):
+    mats = {"materiales": {"base": "PLA"}}
+    ok(client.post(f"/documentos/{doc}/materiales", json=mats, headers=_h()))
+    # same materials again: the snapshot it takes is identical to the live state
+    ok(client.post(f"/documentos/{doc}/materiales", json=mats, headers=_h()))
+    identico = [h for h in _historial(doc) if h["mensaje"].startswith("materiales")][-1]["id"]
+    r = ok(client.post(f"/documentos/{doc}/restaurar", json={"snapshot": identico}, headers=_h()))
+    assert "idéntico al estado actual" in r["aviso"]
+    ok(client.post(f"/documentos/{doc}/parametros", json={"valores": {"offset": 20}}, headers=_h()))
+    previo = next(h["id"] for h in _historial(doc) if h["mensaje"].startswith("offset") or "offset" in h["mensaje"])
+    r = ok(client.post(f"/documentos/{doc}/restaurar", json={"snapshot": previo}, headers=_h()))
+    assert "aviso" not in r
+
+
+def test_materiales_iguales_avisa_y_distintos_no(doc):
+    url = f"/documentos/{doc}/materiales"
+    primero = ok(client.post(url, json={"materiales": {"base": "PLA"}}, headers=_h()))
+    assert "aviso" not in primero
+    segundo = ok(client.post(url, json={"materiales": {"base": "PLA"}}, headers=_h()))
+    assert "ya estaban asignados" in segundo["aviso"]
+    assert segundo["materiales"] == primero["materiales"]
+    tercero = ok(client.post(url, json={"materiales": {"base": "PETG"}}, headers=_h()))
+    assert "aviso" not in tercero

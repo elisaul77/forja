@@ -41,6 +41,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0029 | [Rasgos de modificación (fase 24d)](../decisions/0029-rasgos-modificacion.md) | implemented in phase 24d (branch `phase-24d-modificar`) |
 | 0030 | [Vista explosionada: el `giro` se aleja perpendicular al eje](../decisions/0030-explosion-giro-perpendicular.md) | accepted |
 | 0031 | [Registro de errores del navegador](../decisions/0031-registro-errores-cliente.md) | Accepted |
+| 0032 | [Aviso cuando una operación no cambia nada](../decisions/0032-aviso-sin-efecto.md) | Accepted |
 
 ## Ver también
 

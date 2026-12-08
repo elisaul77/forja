@@ -10,6 +10,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 ### Added
 
 - Registro de errores del navegador: `POST /cliente/errores` (sin token, acotado y con ritmo limitado, ADR 0031) escribe una linea `cliente_error` en el log del servidor; el script `errores-cliente.js` reporta como mucho 5 errores por carga.
+- `formato` en el detalle del documento y en la respuesta de subida (R2).
+- `aviso` en las operaciones que terminan bien pero no cambian nada: pose, articulaciones, candidatos, diseño, ramas, `conservar_documento`, `parametros` (valores ya iguales), `ejecutar_script` sobre un documento (misma pieza), `restaurar`/`deshacer`/`rehacer` (paso idéntico al actual) y `materiales` (ya asignados). Solo aparece sin cambio real; `rama(accion="cambiar")` también lo deja pasar al agente (ADR 0032).
 
 ### Fixed
 

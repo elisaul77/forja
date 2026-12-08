@@ -183,6 +183,9 @@ def ejecutar_script(
     ...}` listo para `resultado` (agujeros compensados con holgura
     `eje_presion`; pasadores de pie al lado). Ej.:
     `resultado = partir_para_cama(caja - agujero_gota(8, 320), nombre="caja")`.
+
+    `aviso` aparece solo si al actualizar un documento (`documento_id`) el
+    script produjo la misma pieza (misma revision): no cambio la geometria.
     """
     return client.ejecutar_script(
         codigo=codigo,
@@ -398,6 +401,9 @@ def parametros(
       antes de ejecutar nada. Devuelve el resumen compacto + `valores` +
       `ms` (tiempo del re-calculo en el servidor), o `{error: true,
       mensaje}` (fuera de rango, nombre desconocido, documento sin script).
+      `aviso` aparece solo si la operacion no cambio nada (los valores ya
+      eran esos, o la pieza salio identica; tambien si `materiales` ya
+      estaban asignados).
 
     El script declara, a nivel de modulo, un dict LITERAL
     `PARAMETROS = {"alto": {"valor": 30, "min": 10, "max": 80, "paso": 1,
@@ -518,7 +524,8 @@ def restaurar(id: str, snapshot: str) -> dict[str, Any]:
     """Restaura un documento (archivo + notas) a un snapshot anterior de su
     `leer_historial`. El estado ACTUAL tambien queda guardado como un nuevo
     snapshot antes de restaurar, asi que restaurar nunca es un camino sin
-    vuelta atras. Devuelve el resumen actualizado del documento."""
+    vuelta atras. Devuelve el resumen actualizado del documento; `aviso`
+    aparece si ese paso era identico al estado actual (no cambio nada)."""
     return client.restaurar(id, snapshot)
 
 
@@ -673,6 +680,9 @@ def ensamble(
       pose del primer choque, solo el par, encuadrada en su punto de contacto;
       la respuesta trae `imagenes` (0 o 1) y `par`. Sin choque confirmado no hay
       imagen y `motivo` lo dice. Nunca una imagen por contacto.
+
+    `aviso` aparece solo si definir, posar o quitar no cambio nada (la pose o
+    las articulaciones ya eran esas, o no habia articulaciones que quitar).
 
     - Sin argumentos (leer): `{id, piezas, articulaciones, valores,
       obsoleto}`. `piezas` son los solidos CON NOMBRE del documento;

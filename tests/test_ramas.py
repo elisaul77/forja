@@ -298,6 +298,8 @@ def test_mcp_rama_sobre_el_cliente(doc, monkeypatch):
     cambio = tools.rama(doc, "cambiar", nombre="mcp")
     assert cambio["rama"] == "mcp" and set(cambio) == {"rama", "sha_corto", "revision", "volumen", "solidos", "valido", "avisos"}
     assert cambio["avisos"] == []
+    ya_activa = tools.rama(doc, "cambiar", nombre="mcp")
+    assert "ya estabas en esa rama" in ya_activa["aviso"]
     assert tools.rama(doc, "pasos")["rama"] == "mcp"
     assert tools.rama(doc, "comparar", desde="main")["geometria_identica"] is True
     assert tools.rama(doc, "renombrar", nombre="mcp", a="mcp2")["rama"] == "mcp2"

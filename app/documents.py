@@ -28,6 +28,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 import assemblies
+import avisos
 import auth
 import cotas
 import cotas_geometria
@@ -1110,13 +1111,17 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
         if body.documento_id not in _registry:
             raise HTTPException(status_code=404, detail="documento no encontrado")
         with parametros.bloqueo(body.documento_id), _construyendo(body.documento_id):
+            revision_antes = _revisiones.get(body.documento_id)
             registro_actualizado = _actualizar_documento_desde_script(
                 body.documento_id, codigo, timeout, variables,
                 **({"mensaje_snapshot": motivo} if motivo else {}),
             )
             _recordar_script(body.documento_id)
             confirmar_revision(body.documento_id)
-        return _con_ignorados({**registro_actualizado, "revision": _revisiones.get(body.documento_id)})
+        respuesta = {**registro_actualizado, "revision": _revisiones.get(body.documento_id)}
+        if not body.ensayo and respuesta["revision"] == revision_antes:
+            respuesta = avisos.sin_efecto(respuesta, avisos.SCRIPT_MISMA_PIEZA)
+        return _con_ignorados(respuesta)
 
     # Id chosen before the run (F11.1) so the viewer's "construyendo..."
     # event and the final `documento_creado` name the same document.
@@ -1379,8 +1384,11 @@ def _aplicar_parametros_bloqueado(
         parametros.quitar_geometria_editada(doc_id)  # G4: script rebuilt everything
         confirmar_revision(doc_id)
     respuesta = {**registro, "revision": _revisiones.get(doc_id), "valores": valores, "ms": ms}
-    if valores != valores_antes and respuesta["revision"] == revision_antes:
-        respuesta["aviso"] = PARAMETROS_SIN_EFECTO
+    if respuesta["revision"] == revision_antes:
+        if valores != valores_antes:
+            respuesta["aviso"] = PARAMETROS_SIN_EFECTO
+        else:
+            respuesta = avisos.sin_efecto(respuesta, avisos.VALORES_YA_ERAN_ESOS)
     return respuesta
 
 def _es_malla(doc_id: str) -> bool:
@@ -1699,6 +1707,7 @@ def cambiar_materiales(doc_id: str, body: _MaterialesBody) -> dict[str, Any]:
         if ruta_solidos_doc.exists():
             actuales["solidos.json"] = ruta_solidos_doc.read_bytes()
         actuales = _con_parametros_snapshot(actuales, doc_id)
+        materiales_antes = materiales.cargar(doc_id, nombres)
         versioning.crear_snapshot(
             doc_id, "materiales: " + ", ".join(list(body.materiales)[:5]),
             _con_ensamble_snapshot(actuales, doc_id),
@@ -1709,7 +1718,10 @@ def cambiar_materiales(doc_id: str, body: _MaterialesBody) -> dict[str, Any]:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     eventos.publicar("anotaciones_actualizadas", doc_id, _revisiones.get(doc_id),
                      ["materiales", "historial"])
-    return {"materiales": resultado, "piezas": nombres}
+    respuesta = {"materiales": resultado, "piezas": nombres}
+    if resultado == materiales_antes:
+        respuesta = avisos.sin_efecto(respuesta, avisos.MATERIALES_YA_ASIGNADOS)
+    return respuesta
 
 
 @router.get("/documentos/{doc_id}/fdm")
@@ -2913,6 +2925,12 @@ def _restaurar_documento_bloqueado(doc_id: str, ruta: Path, snapshot: str,
     if ruta_solidos_doc.exists():
         actuales["solidos.json"] = ruta_solidos_doc.read_bytes()
     actuales = _con_parametros_snapshot(actuales, doc_id)
+    estado_actual = _con_ensamble_snapshot(actuales, doc_id)
+    # Same keys, same sizes first (cheap), then the bytes: a snapshot equal to
+    # the live state restores nothing. A missing key on either side is "differs".
+    identico = (archivos.keys() == estado_actual.keys()
+                and all(len(archivos[n]) == len(estado_actual[n]) for n in archivos)
+                and all(archivos[n] == estado_actual[n] for n in archivos))
     # Trailers (ADR-0022): el cursor de deshacer distingue estos commits de
     # una edición normal. Los restaurar sin trailer son anteriores y cuentan
     # como edición.
@@ -2983,7 +3001,10 @@ def _restaurar_documento_bloqueado(doc_id: str, ruta: Path, snapshot: str,
     if _revisiones.get(doc_id) == previa:
         eventos.publicar("anotaciones_actualizadas", doc_id, previa,
                         ["notas", "historial", "parametros", "ensamble", "materiales"])
-    return {**registro, "revision": _revisiones.get(doc_id)}
+    respuesta = {**registro, "revision": _revisiones.get(doc_id)}
+    if identico:
+        respuesta = avisos.sin_efecto(respuesta, avisos.PASO_IDENTICO)
+    return respuesta
 
 
 @router.delete("/documentos/{doc_id}", dependencies=[Depends(auth.requiere_token)])

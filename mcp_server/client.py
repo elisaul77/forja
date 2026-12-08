@@ -405,6 +405,7 @@ def parametros(
     if cotas is not None and valores is not None:
         return {"error": True, "mensaje": "usa `valores` o `cotas`, no ambos"}
     resultado_materiales: dict[str, Any] | None = None
+    aviso_materiales: str | None = None
     if materiales is not None:
         with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=_TIMEOUT) as c:
             resp = c.post(
@@ -414,13 +415,18 @@ def parametros(
             )
         if resp.status_code >= 400:
             return {"error": True, **_detalle_estructurado(resp)}
-        resultado_materiales = resp.json()["materiales"]
+        cuerpo_materiales = resp.json()
+        resultado_materiales = cuerpo_materiales["materiales"]
+        aviso_materiales = cuerpo_materiales.get("aviso")  # E4: same materials as before
     if cotas is not None:
         respuesta = _aplicar_cotas(doc_id, cotas, revision, confirmar_script)
     else:
         respuesta = _parametros(doc_id, valores, confirmar_script, motivo)
     if resultado_materiales is not None and not respuesta.get("error"):
         respuesta["materiales"] = resultado_materiales
+        if aviso_materiales:
+            respuesta["aviso"] = (f"{respuesta['aviso']} · {aviso_materiales}"
+                                  if respuesta.get("aviso") else aviso_materiales)
     return respuesta
 
 
@@ -657,7 +663,10 @@ def rama(doc_id: str, accion: str, nombre: str | None = None, desde: str | None 
         return {"error": True, "mensaje": _detalle(resp)}
     datos = resp.json()
     if accion == "cambiar":
-        return {k: datos.get(k) for k in ("rama", "sha_corto", "revision", "volumen", "solidos", "valido", "avisos")}
+        compacto = {k: datos.get(k) for k in ("rama", "sha_corto", "revision", "volumen", "solidos", "valido", "avisos")}
+        if "aviso" in datos:  # E4: only when the switch changed nothing
+            compacto["aviso"] = datos["aviso"]
+        return compacto
     return datos
 
 

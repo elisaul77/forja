@@ -18,6 +18,10 @@ PIEZA_YA_ASI = "esa pieza ya estaba así en ese paso; no cambió nada"
 DOCUMENTO_YA_EN_PASO = "el documento ya estaba en ese paso; no cambió nada"
 RAMA_AL_DIA = "la rama ya estaba al día; no hubo nada que fusionar"
 RAMA_YA_ACTIVA = "ya estabas en esa rama; no cambió nada"
+VALORES_YA_ERAN_ESOS = "los valores ya eran esos: no hay nada que regenerar"
+SCRIPT_MISMA_PIEZA = "el script produjo la misma pieza; no cambió la geometría"
+PASO_IDENTICO = "ese paso es idéntico al estado actual; no cambió nada"
+MATERIALES_YA_ASIGNADOS = "esos materiales ya estaban asignados; no cambió nada"
 YA_PERMANENTE = "el documento ya era permanente; no cambió nada"
 
 
