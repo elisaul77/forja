@@ -1,0 +1,115 @@
+---
+tipo: referencia
+titulo: API HTTP de Forja
+estado: vigente
+revisado: 2026-12-08
+fuentes: app/main.py, app/documents.py, app/ramas.py, app/fusion.py, app/historial_grafo.py, app/assembly_routes.py, app/design_routes.py, app/notes.py, app/perfiles.py, app/cupon.py, app/bridges.py, app/papelera_routes.py, app/galeria_ejemplos.py, app/agente.py, app/incorporar.py
+---
+# API HTTP
+
+## Qué es
+
+Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el puerto 8710. La columna **Token** indica si la ruta exige la cabecera `X-Forja-Token` (las rutas que modifican, sí; las lecturas, no). Para las herramientas MCP equivalentes, mira [Herramientas MCP](mcp-herramientas.md).
+
+## Contrato
+
+### Documentos y geometría
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `GET /salud` | no | Estado y versiones del kernel |
+| `GET /eventos` | no | Flujo SSE en vivo (`documento_actualizado` y similares) |
+| `GET /documentos`, `GET /documentos/{id}` | no | Lista y detalle |
+| `POST /documentos` | no | Sube un archivo desde el visor; 413 por encima de `FORJA_MAX_UPLOAD_MB` |
+| `POST /documentos/desde_ruta` | sí | Abre un archivo de una ruta permitida |
+| `POST /documentos/script` | sí | Ejecuta un script build123d en el sandbox |
+| `DELETE /documentos/{id}` | sí | Elimina el documento |
+| `GET\|POST /documentos/{id}/parametros` | POST sí | Lee o cambia los parámetros |
+| `GET /documentos/{id}/cotas`, `POST .../cotas/aplicar` | POST sí | Cotas editables |
+| `GET\|POST /documentos/{id}/materiales` | POST sí | Material, color y extrusor por pieza (`null` quita) |
+| `GET /documentos/{id}/fdm` | no | Comprobación de imprimibilidad |
+| `GET /documentos/{id}/malla` | no | Malla para el visor, cacheada por revisión |
+| `GET /documentos/{id}/descarga/{nombre}.{stl\|3mf}` | no | Descarga para Orca ([guía](../guia/abrir-en-orca.md)); 400 sin geometría, 404 desconocido, 413 por encima de 1 000 000 de triángulos |
+| `GET /documentos/{id}/exportar` | no | Exportación a `stl`, `step`, `3mf`, `svg`, `pdf` y `dxf` |
+| `GET /documentos/{id}/colisiones`, `.../percibir`, `.../medidas` | no | Colisiones, percepción espacial en texto y pares más cercanos |
+| `GET /documentos/{id}/captura` | no | PNG; admite `explosion` (0 a 1), `foco` y `radio` |
+| `GET /documentos/{id}/caras`, `.../caras_triangulos` | no | Caras para selección en el visor |
+| `POST /documentos/{id}/cupon` | sí | Cupón de prueba ([guía](../guia/ciclo-fdm.md)) |
+| `POST /documentos/{id}/incorporar`, `.../incorporar_archivo` | sí | Mete la geometría de otro documento (`{desde, piezas?}`) o de un archivo |
+| `GET /documentos/{id}/resistencia`, `.../montaje`, `.../rasgos`, `.../desviacion` | no | Análisis de resistencia, montaje, rasgos de malla y desviación |
+
+### Historial, ramas y fusión
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `GET /documentos/{id}/historial` | no | Instantáneas de `main` |
+| `POST .../restaurar` | sí | Restaura una instantánea |
+| `GET .../deshacer`; `POST .../deshacer`, `.../rehacer` | POST sí | Cursor de deshacer (`puede_deshacer`, `puede_rehacer`, `cabeza`, `destino_*`); el `POST` lleva `{esperado}` y responde 409 si el historial cambió |
+| `GET\|POST /documentos/{id}/ramas` | POST sí | Lista (`{activa, ramas}`) y crea (`{nombre, desde?}`) |
+| `POST .../ramas/{rama}/activar`, `.../renombrar`; `DELETE .../ramas/{rama}` | sí | Cambiar, renombrar y borrar (ni `main` ni la activa) |
+| `GET .../ramas/{rama}/pasos?limite=` | no | Pasos: `sha_corto`, fecha, autor, mensaje, revisión |
+| `GET .../comparar?a=&b=` | no | Diferencias por pieza, Δvolumen, Δbbox, parámetros y materiales |
+| `GET .../comparar/malla?ref=` | no | Malla de un paso para la vista superpuesta |
+| `POST .../ramas/fusionar` | sí | `{desde, piezas?, estrategia?, forzar?, simular?}` |
+| `GET\|POST .../hitos`; `DELETE .../hitos/{nombre}` | POST y DELETE sí | Hitos con nombre sobre pasos |
+| `GET .../ramas/{rama}/pasos_curados?vista=hitos\|visibles\|todos`; `POST .../pasos/ocultar` | POST sí | Vista curada sin reescribir la historia |
+| `GET .../grafo?limite=&pieza=` | no | Todos los pasos de todas las ramas en orden topológico, con `padres`, `ramas`, `puntas`, `hitos` y `cambios` |
+| `GET .../pasos/{sha}/miniatura.png?pieza=` | no | Miniatura de 256×192 cacheada |
+| `POST .../piezas/{pieza}/restaurar` | sí | `{desde, forzar?, simular?}`: devuelve una pieza a ese paso |
+| `POST .../pasos/{sha}/restaurar` | sí | El documento completo a ese paso, como paso nuevo |
+
+### Ensamble y puentes
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `GET /documentos/{id}/ensamble` | no | Piezas, articulaciones y valores |
+| `POST`, `DELETE /documentos/{id}/ensamble` | sí | Definir y quitar articulaciones |
+| `POST .../ensamble/pose` | sí | Aplicar una pose |
+| `GET .../ensamble/escenas`, `.../comprobar-posicion`, `.../captura-choque`; `POST .../comprobar-escena`, `.../comprobar-recorrido`, `.../barrido` | no | Comprobaciones de movimiento |
+| `GET /puentes`, `GET /puentes/suspension/config`, `.../blender/escena`, `.../kybercore/salud` | no | Estado de los puentes de solo lectura |
+| `POST /puentes/suspension/pose`, `.../punto` | sí | Consultas de cálculo al simulador de suspensión |
+
+### Indicaciones (diseño)
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `GET /design/capabilities` | no | Métodos y límites |
+| `GET\|PUT /documentos/{id}/design` | PUT sí | Estado de diseño |
+| `POST .../design/query` | sí | Lote de consultas |
+| `GET .../design/referencias?pieza=&tipo=` | no | Referencias de aristas o caras con su huella |
+| `GET .../design/candidates`, `.../candidates/{key}/preview`; `POST .../design/candidates`, `.../candidates/{key}/apply`; `DELETE .../candidates/{key}` | POST y DELETE sí | Candidatos |
+| `GET /design/jobs/{key}`; `POST /design/jobs/{key}/cancel` | cancelar sí | Trabajos en segundo plano |
+| `GET .../design/export/{fmt}` | no | Exportación por roles y postura |
+| `POST .../design/images`; `GET .../design/images/{key}` | subir sí | Fotos de referencia |
+| `POST .../design/intents`, `.../intents/{iid}/user`, `.../intents/{iid}/agent` | `agent` sí | Indicaciones y mensajes |
+
+### Notas, perfiles, galería y agente
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `GET\|POST .../notas`; `DELETE\|PATCH .../notas/{id}` | no | Notas con pin |
+| `POST .../trazos`; `DELETE\|PATCH .../trazos/{id}` | no | Trazos de pizarra |
+| `GET /perfiles`, `GET /perfiles/{nombre}`; `POST /perfiles`, `POST /perfiles/probeta` | POST sí | Perfil de tolerancias y probeta |
+| `GET /ejemplos`, `.../{id}/codigo`; `POST /ejemplos/{id}/abrir` | abrir sí | Galería de ejemplos |
+| `POST .../papelera`, `.../conservar`; `GET /papelera`; `POST /papelera/{id}/restaurar`; `DELETE /papelera/{id}` | sí | Papelera y borradores |
+| `GET\|POST /agente/presencia`; `GET\|POST /agente/senal` | `POST senal` sí | Qué mira la persona y qué le señala al agente |
+| `GET\|POST /taller`; `DELETE /taller/{id}` | POST y DELETE sí | Memoria de taller |
+
+## Límites
+
+- Las rutas de lectura están abiertas en la red local: no pongas Forja en una red no confiable ([Configuración](configuracion.md)).
+- Una edición que no se puede verificar responde 422 y no escribe nada; un cambio concurrente responde 409.
+- `POST /cliente/errores` es interno del visor y no forma parte del contrato.
+
+## Ejemplo
+
+```bash
+curl -s http://localhost:8710/salud
+curl -s "http://localhost:8710/documentos/<id>/captura?explosion=0.5" -o explosion.png
+```
+
+## Ver también
+
+- [Herramientas MCP](mcp-herramientas.md)
+- [Formatos de datos](formatos-de-datos.md)
+- [Historial y ramas](../guia/historial-y-ramas.md)

@@ -1,0 +1,42 @@
+---
+tipo: guia
+titulo: Primeros pasos: levantar Forja y abrir tu primera pieza
+estado: vigente
+revisado: 2026-12-08
+fuentes: docker-compose.yml, .env.example, app/main.py, app/web/index.html
+---
+# Primeros pasos
+
+## Para qué sirve
+
+Dejar Forja corriendo en tu equipo y ver una pieza en el visor. Forja es un taller de diseño 3D pensado para que un agente de IA diseñe contigo: el agente escribe la pieza en Python con build123d, Forja la construye con un kernel CAD real (OpenCascade), la verifica y la muestra en vivo en el navegador.
+
+## Antes de empezar
+
+Necesitas Docker con `docker compose`. Forja no se instala fuera de Docker.
+
+## Pasos
+
+1. Clona el repositorio y entra en la carpeta: `git clone https://github.com/elisaul77/forja.git && cd forja`.
+2. Opcional: `cp .env.example .env` y ajusta `FORJA_FUENTES`, la carpeta de modelos que Forja puede abrir en solo lectura (`./fuentes` por defecto).
+3. Levanta el servicio: `docker compose up -d --build`.
+4. Abre `http://localhost:8710`.
+5. En la galería, la sección **Ejemplos para empezar** crea un documento nuevo a partir de cada ejemplo: ábrelo para ver cómo está construida la pieza ([Ejemplos](ejemplos.md)).
+6. Conecta a tu agente para que diseñe contigo: [Conectar un agente](conectar-agente.md).
+
+Con un documento abierto, el botón **Piezas** muestra el árbol de piezas: puedes buscar por nombre, seleccionar una pieza en la lista o en la vista 3D, cambiar su visibilidad y encuadrarla. **Aislar selección** muestra solo esa pieza, **Salir de aislamiento** recupera la visibilidad anterior y **Mostrar todas** vuelve a mostrar el conjunto. La selección y la visibilidad se conservan por pestaña y solo cambian la vista. En un STEP con sólidos identificados se ven sus nombres; si no se pueden confirmar, Forja avisa y usa identificadores genéricos. Un STL se presenta como una malla completa.
+
+En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejilla** muestra u oculta la cuadrícula del suelo, **Alambre** deja solo las aristas y **Explosionar** separa las piezas con un deslizador de 0 a 100 %.
+
+El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)).
+
+## Qué puede salir mal
+
+- `http://localhost:8710` no responde: comprueba `GET /salud` y `docker compose ps`. Mira [Configuración](../referencia/configuracion.md).
+- El puerto 8710 está ocupado: cambia el mapeo `ports` del servicio `forja` en `docker-compose.yml`.
+
+## Ver también
+
+- [Conectar un agente](conectar-agente.md)
+- [Árbol de piezas y ensambles](ensambles.md)
+- [Configuración](../referencia/configuracion.md)

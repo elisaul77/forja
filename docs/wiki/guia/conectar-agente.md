@@ -1,0 +1,79 @@
+---
+tipo: guia
+titulo: Conectar un agente a Forja por MCP
+estado: vigente
+revisado: 2026-12-08
+fuentes: mcp_server/server.py, mcp_server/client.py, app/auth.py, docker-compose.yml
+---
+# Conectar un agente a Forja
+
+## Para qué sirve
+
+Registrar Forja como servidor MCP en tu agente (por ejemplo Claude Code) para que cree y modifique piezas con las [47 herramientas](../referencia/mcp-herramientas.md).
+
+## Antes de empezar
+
+Forja arriba (`docker compose up -d`). El servidor MCP corre dentro del contenedor `forja` y ofrece dos transportes con las mismas herramientas.
+
+## Pasos
+
+1. Forja genera un token en el primer arranque y lo guarda como secreto del contenedor (volumen `secretos`, montado en `/run/secrets`). Eres tú quien lo registra, una sola vez.
+2. Registra el transporte HTTP, el preferido: Streamable HTTP sin estado en `/mcp`, que sobrevive a `docker compose restart forja` sin reconectar ([ADR 0008](../../decisions/0008-mcp-http-transport.md)). El token viaja en la cabecera `X-Forja-Token` o como `Authorization: Bearer`; sin él, 401.
+
+   ```bash
+   claude mcp add --transport http forja-http http://localhost:8710/mcp --header "X-Forja-Token: <token>"
+   ```
+
+3. Respaldo: el transporte stdio lanza un proceso por sesión que muere con cada reinicio del contenedor ([ADR 0004](../../decisions/0004-mcp-process-model.md)).
+
+   ```bash
+   claude mcp add -s user forja -- docker exec -i forja python -m mcp_server.server
+   ```
+
+4. Pide al agente que empiece con `ponerse_al_dia`: una llamada que devuelve piezas, requisitos, indicaciones pendientes y últimos pasos.
+
+El flujo típico del agente: `ejecutar_script` construye la pieza en el sandbox, `percibir`, `check_colisiones` y `check_fdm` devuelven números en lugar de imágenes, tú la ves en vivo y dejas notas o indicaciones que el agente lee con `leer_notas`, y `exportar` devuelve el enlace para [abrir en OrcaSlicer](abrir-en-orca.md).
+
+### Del pedido a la impresora
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Tú
+    participant C as Claude (agente)
+    participant F as Forja (API + MCP)
+    participant S as Sandbox (sin red)
+    participant V as Visor (navegador)
+    participant O as OrcaSlicer
+
+    U->>C: "Hazme una caja con tapa para este circuito"
+    C->>F: ejecutar_script(codigo, nombre)
+    F->>S: corre el script build123d aislado
+    S-->>F: STEP + sólidos con nombre
+    F->>F: valida, versiona y calcula la revisión
+    F-->>V: evento SSE documento_actualizado
+    V->>F: GET /malla (caché por revisión)
+    F-->>V: malla nueva (la cámara no se mueve)
+    F-->>C: {id, volumen, bbox, sólidos} (respuesta compacta)
+    C->>F: check_fdm / check_colisiones / percibir
+    F-->>C: solo los problemas, con números
+    U->>V: dibuja una indicación sobre un plano con corte
+    C->>F: leer_notas
+    C->>F: ejecutar_script(documento_id) — corrige en el mismo documento
+    F-->>V: el visor se actualiza solo
+    U->>V: selecciona una pieza → "Abrir en Orca"
+    V->>O: orcaslicer://open?file=…/descarga/pieza/x.3mf
+    O->>F: descarga el 3MF (solo esa pieza)
+```
+
+## Qué puede salir mal
+
+- El MCP deja de responder tras reiniciar el contenedor: consulta `GET /salud`, espera al arranque y, si sigue caído, vuelve a registrarlo tú.
+- Nunca pegues el token en un chat ni lo pases por la línea de comandos de un agente; un agente no debe leerlo, imprimirlo ni copiarlo (ADR [0013](../../decisions/0013-sandbox-y-secretos.md)).
+- Las acciones del visor que modifican algo piden la clave en un cuadro de diálogo propio de Forja, no en el aviso del navegador; se conserva mientras dure la pestaña.
+
+## Ver también
+
+- [Herramientas MCP](../referencia/mcp-herramientas.md)
+- [Indicaciones y candidatos](indicaciones.md)
+- [Configuración](../referencia/configuracion.md)
