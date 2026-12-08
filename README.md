@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![build123d](https://img.shields.io/badge/kernel-build123d%20%2F%20OpenCascade-f26b21.svg)](https://github.com/gumyr/build123d)
-[![MCP](https://img.shields.io/badge/MCP-21%20herramientas-6f42c1.svg)](https://modelcontextprotocol.io/)
+[![MCP](https://img.shields.io/badge/MCP-47%20herramientas-6f42c1.svg)](https://modelcontextprotocol.io/)
 [![Docker](https://img.shields.io/badge/runtime-Docker-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 [![three.js](https://img.shields.io/badge/visor-three.js-000000.svg?logo=threedotjs)](https://threejs.org/)
 
@@ -21,7 +21,7 @@
 
 ## ✨ Qué puedes hacer
 
-- 🤖 **Diseñar hablando con Claude** — el agente crea y modifica piezas paramétricas por MCP (21 herramientas, respuestas compactas para gastar pocos tokens).
+- 🤖 **Diseñar hablando con Claude** — el agente crea y modifica piezas paramétricas por MCP (47 herramientas, respuestas compactas para gastar pocos tokens).
 - 👀 **Ver el diseño en vivo** — cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara.
 - 🧩 **Ensambles con piezas con nombre** — árbol de piezas, aislar, encuadrar; articulaciones `fijo` / `giro` / `deslizamiento` con poses por números.
 - ✏️ **Indicarle al agente qué cambiar** — notas y pizarra sobre la geometría: dibuja sobre lo que ves, sobre una cara o sobre un **plano XY/XZ/YZ movible con corte en vivo**.
