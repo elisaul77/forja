@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 from collections.abc import AsyncIterator
 from importlib import metadata
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.routing import Route
@@ -155,7 +156,20 @@ async def eventos_en_vivo() -> StreamingResponse:
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
-app.mount("/static", StaticFiles(directory=str(WEB_DIR / "static")), name="static")
+class _RevalidatedStaticFiles(StaticFiles):
+    """Static files that the browser must revalidate on every use (ADR-0033).
+
+    `no-cache` is not "do not store": the browser keeps the copy but asks with
+    If-None-Match / If-Modified-Since, and the unchanged file answers 304.
+    """
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/static", _RevalidatedStaticFiles(directory=str(WEB_DIR / "static")), name="static")
 # A plain Route (not a Mount) so `POST /mcp` is served as-is, without
 # Starlette's `/mcp` -> `/mcp/` redirect. POST only (Phase 5C, ADR-0009):
 # stateless mode offers no standalone GET SSE stream nor a session to
@@ -165,8 +179,17 @@ app.router.routes.append(Route("/mcp", endpoint=app_mcp_http, methods=["POST"]))
 
 
 @app.get("/")
-def index() -> FileResponse:
-    return FileResponse(str(WEB_DIR / "index.html"))
+def index(request: Request) -> Response:
+    ruta = WEB_DIR / "index.html"
+    response = FileResponse(str(ruta), stat_result=os.stat(ruta), headers={"Cache-Control": "no-cache"})
+    # FileResponse never answers conditional requests (StaticFiles does that
+    # itself), so reuse Starlette's own check to return 304 for index.html.
+    if _RevalidatedStaticFiles.is_not_modified(None, response.headers, request.headers):
+        return Response(status_code=304, headers={
+            k: v for k, v in response.headers.items()
+            if k in ("cache-control", "etag", "last-modified")
+        })
+    return response
 
 
 def _version(package: str) -> str | None:

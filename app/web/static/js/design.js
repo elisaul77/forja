@@ -2,8 +2,8 @@
 // trazos, fotos, propuestas del agente y la preparación para imprimir.
 // Nada de lo que aquí se guarda se envía a una IA: queda disponible para el
 // agente cuando el usuario le pide revisar Forja (contexto_diseno).
-import { requestSessionToken, forgetSessionToken } from "./auth.js";
-import { restaurarDocumento } from "./api.js?v=17";
+import { requestSessionToken, forgetSessionToken } from "./auth.js?v=20261208";
+import { restaurarDocumento } from "./api.js?v=20261208";
 
 const controllers = new Map();
 const draftsByDocument = new Map();

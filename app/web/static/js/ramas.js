@@ -1,7 +1,7 @@
 // Forja — panel «Ramas» (Plan G · G2) y modo «Comparar» (G3).
 // Las mutaciones llevan el token de sesión, igual que restaurar.
-import { obtenerTokenSesion } from "./api.js?v=17";
-import { requestText } from "./auth.js";
+import { obtenerTokenSesion } from "./api.js?v=20261208";
+import { requestText } from "./auth.js?v=20261208";
 
 const panelRamas = document.getElementById("fj-panel-ramas");
 const enc = encodeURIComponent;

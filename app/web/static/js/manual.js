@@ -5,11 +5,11 @@
 // imágenes se renderizan aquí y quedan como <img> para que impriman bien.
 
 import * as THREE from "three";
-import { cargarPaquete, cajaDe, colorDePieza, crearEstudio, VISTA_ISO } from "./escena-piezas.js";
+import { cargarPaquete, cajaDe, colorDePieza, crearEstudio, VISTA_ISO } from "./escena-piezas.js?v=20261208";
 import {
   agruparIguales, agruparPasos, direccionDeEntrada, esTornilleria, familiaDeMaterial,
   medidas, ordenDeMontaje, pesoMacizo, textoPaso,
-} from "./manual-core.js";
+} from "./manual-core.js?v=20261208";
 
 const docId = new URLSearchParams(location.search).get("doc");
 const raiz = document.getElementById("manual");

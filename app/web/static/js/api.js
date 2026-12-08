@@ -1,7 +1,7 @@
 // Forja — cliente HTTP mínimo contra el backend FastAPI.
 // Contrato: la malla siempre viaja binaria (STL), nunca como arreglo JSON.
 
-import { requestSessionToken } from "./auth.js";
+import { requestSessionToken } from "./auth.js?v=20261208";
 
 const BASE = "";
 

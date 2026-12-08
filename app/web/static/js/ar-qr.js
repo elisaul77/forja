@@ -7,7 +7,7 @@
 // puede llegar: se pide una vez la dirección del PC en la red y se recuerda
 // en este navegador (nunca viaja al servidor ni queda en el repo).
 
-import { enlaceEspacio, esHostLocal, normalizarHost } from "./ar-core.js";
+import { enlaceEspacio, esHostLocal, normalizarHost } from "./ar-core.js?v=20261208";
 
 const CLAVE_HOST = "forja.ar.host";
 const SVG = "http://www.w3.org/2000/svg";

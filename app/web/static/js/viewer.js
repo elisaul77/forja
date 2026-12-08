@@ -4,9 +4,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
-import { decodePieceBundle, nombreIdentificado } from "./piece-data.js?v=9";
-import { calcularEncuadre, aplicarMarcosOrtograficos, alturaAlRedimensionar, liberarAristas, liberarMalla } from "./viewer-geometria.js?v=2";
-import { aplicarExplosion } from "./explosion.js?v=1";
+import { decodePieceBundle, nombreIdentificado } from "./piece-data.js?v=20261208";
+import { calcularEncuadre, aplicarMarcosOrtograficos, alturaAlRedimensionar, liberarAristas, liberarMalla } from "./viewer-geometria.js?v=20261208";
+import { aplicarExplosion } from "./explosion.js?v=20261208";
 
 const loader = new STLLoader();
 

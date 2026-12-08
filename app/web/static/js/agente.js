@@ -1,7 +1,7 @@
 // Forja — colaboración con el agente: el visor informa de lo que hay delante
 // (presencia) y aplica lo que el agente quiere enseñar (señal). Todo texto que
 // llega del servidor se pinta con textContent.
-import { presenciaDe, tocaInformar, planDeSenal } from "./agente-core.js?v=1";
+import { presenciaDe, tocaInformar, planDeSenal } from "./agente-core.js?v=20261208";
 
 const CADA_MS = 3000;
 

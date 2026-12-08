@@ -12,7 +12,7 @@
 
 import * as THREE from "three";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
-import { alturaDeCorte, anguloPlano, envolverGrados, etiquetaAltura, etiquetaMedidas, filtrarDocumentos, MM_A_M } from "./ar-core.js";
+import { alturaDeCorte, anguloPlano, envolverGrados, etiquetaAltura, etiquetaMedidas, filtrarDocumentos, MM_A_M } from "./ar-core.js?v=20261208";
 
 const $ = (id) => document.getElementById(id);
 const ui = {

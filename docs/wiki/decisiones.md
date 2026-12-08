@@ -42,6 +42,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0030 | [Vista explosionada: el `giro` se aleja perpendicular al eje](../decisions/0030-explosion-giro-perpendicular.md) | accepted |
 | 0031 | [Registro de errores del navegador](../decisions/0031-registro-errores-cliente.md) | Accepted |
 | 0032 | [Aviso cuando una operación no cambia nada](../decisions/0032-aviso-sin-efecto.md) | Accepted |
+| 0033 | [El visor se revalida siempre y cada módulo tiene una sola URL](../decisions/0033-revalidar-archivos-del-visor.md) | Accepted |
 
 ## Ver también
 

@@ -13,15 +13,15 @@ import {
   borrarTrazo,
   actualizarVisibilidadTrazo,
   obtenerDisenoDocumento,
-} from "./api.js?v=17";
+} from "./api.js?v=20261208";
 import {
   createIntent,
   sendIntentAction,
   designPiecesOf,
   resolveDesignPiece,
   subsamplePoints,
-} from "./design.js?v=12";
-import { BorradorIndicacion, MAX_TRAZOS_INDICACION, resolverRegionIndicacion } from "./dibujo-indicacion.js?v=3";
+} from "./design.js?v=20261208";
+import { BorradorIndicacion, MAX_TRAZOS_INDICACION, resolverRegionIndicacion } from "./dibujo-indicacion.js?v=20261208";
 
 // ---------------- Diálogos compartidos (uno solo puede estar abierto a la vez) ----------------
 

@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
-import { decodePieceBundle } from "./piece-data.js";
+import { decodePieceBundle } from "./piece-data.js?v=20261208";
 
 /** Descarga `url` y devuelve `{ piezas: [{nombre, geometria, caja, volumen, triangulos}], revision }`. */
 export async function cargarPaquete(url) {

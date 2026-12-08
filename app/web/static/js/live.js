@@ -1,5 +1,5 @@
-import { parseLiveEvent } from "./live-core.js?v=12";
-import { listarDocumentos } from "./api.js?v=17";
+import { parseLiveEvent } from "./live-core.js?v=20261208";
+import { listarDocumentos } from "./api.js?v=20261208";
 
 /** Owns the one SSE connection for this page and reconciles after every hello. */
 export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = () => {} }) {

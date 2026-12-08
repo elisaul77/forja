@@ -1,4 +1,4 @@
-import { listarDocumentos, conservarDocumento, enviarDocumentoAPapelera, listarPapelera, restaurarDePapelera, purgarDePapelera } from "./api.js?v=17";
+import { listarDocumentos, conservarDocumento, enviarDocumentoAPapelera, listarPapelera, restaurarDePapelera, purgarDePapelera } from "./api.js?v=20261208";
 
 export function latestStep(documents) {
   return documents.filter(doc => /^(step|stp)$/i.test(doc.formato ?? doc.nombre.split('.').pop()))
@@ -231,7 +231,7 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
       preview.hidden = true;
       card.loadPreview = async () => {
         try {
-          const { previewUrl } = await import('./library-preview.js?v=9');
+          const { previewUrl } = await import('./library-preview.js?v=20261208');
           const url = await previewUrl(doc);
           if (!card.isConnected) return;
           preview.src = url;

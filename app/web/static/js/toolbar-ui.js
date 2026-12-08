@@ -2,20 +2,20 @@
 // fijo a la derecha, tooltips propios, paleta de comandos (Ctrl+K) y hoja de
 // atajos (?). Todo sale de ACCIONES (toolbar-actions.js) y la lógica de
 // toolbar.js. Los textos se escriben solo con textContent.
-import { abrirDialogoEspacio } from "./ar-qr.js";
-import { dejarEncargo } from "./agente.js?v=1";
-import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=16";
+import { abrirDialogoEspacio } from "./ar-qr.js?v=20261208";
+import { dejarEncargo } from "./agente.js?v=20261208";
+import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=20261208";
 import {
   estadoAccion, tooltipLineas, filtrarPaleta, claveDesdeEvento, debeIgnorarAtajo, buscarPorAtajo,
   repartirGrupos, visibleEnCinta, pestanasConBotones, pistaDePestana,
-} from "./toolbar.js?v=6";
-import { buildDescargaUrl, buildDescargaPlanoUrl, buildOrcaLink, slugDescarga, AVISO_ORCA } from "./orca.js?v=4";
-import { obtenerEstadoDeshacer, deshacerDocumento, rehacerDocumento } from "./api.js?v=17";
-import { abrirRasgo } from "./features.js?v=1";
-import { prepararOperacion, pedirCambioPieza } from "./design.js?v=12";
+} from "./toolbar.js?v=20261208";
+import { buildDescargaUrl, buildDescargaPlanoUrl, buildOrcaLink, slugDescarga, AVISO_ORCA } from "./orca.js?v=20261208";
+import { obtenerEstadoDeshacer, deshacerDocumento, rehacerDocumento } from "./api.js?v=20261208";
+import { abrirRasgo } from "./features.js?v=20261208";
+import { prepararOperacion, pedirCambioPieza } from "./design.js?v=20261208";
 
 const NS = "http://www.w3.org/2000/svg";
-const SPRITE = "/static/icons/forja-icons.svg?v=4";
+const SPRITE = "/static/icons/forja-icons.svg?v=20261208";
 const RETRASO_TOOLTIP_MS = 350;
 // Reserva del botón «más» al repartir la fila (igual que su min-width en forja-toolbar.css).
 const ANCHO_MAS_PX = 64;

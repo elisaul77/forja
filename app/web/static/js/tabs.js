@@ -1,24 +1,24 @@
-import { renderDesign, designHit, disposeDesign, refreshDesign, panelSectionFor } from "./design.js?v=12";
+import { renderDesign, designHit, disposeDesign, refreshDesign, panelSectionFor } from "./design.js?v=20261208";
 // Forja — gestor de pestañas: cada pestaña posee su propio contenedor de
 // visor y su propia instancia de ForjaViewer (cámara/selección independientes
 // por pestaña, ver ADR-0002 / plan Fase 2).
-import { ForjaViewer } from "./viewer.js?v=design1-23";
-import { ForjaNotasControlador } from "./notes.js?v=31";
-import { claseModo } from "./dibujo-indicacion.js?v=3";
-import { ForjaHistorialControlador, renderizarPanelHistorial } from "./historial.js?v=5";
-import { ForjaHistorial2Controlador, renderizarHistorial2 } from "./historial2.js?v=6";
-import { ForjaParametrosControlador, renderizarPanelParametros } from "./parametros.js?v=17";
-import { obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion } from "./api.js?v=17";
-import { crearBotonCupon } from "./cupon.js?v=4";
-import { ForjaEnsambleControlador, renderizarPanelEnsamble } from "./ensamble.js?v=5";
-import { AnimationView } from "./animation.js?v=7";
-import { renderPiecesPanel } from "./pieces.js?v=10";
-import { coloresDePiezas, guardarMateriales, obtenerMateriales } from "./materiales.js?v=3";
-import { construirAnclas } from "./orca.js?v=4";
-import { abrirDialogoEspacio } from "./ar-qr.js";
-import { createRefreshScheduler } from "./live-core.js?v=11";
-import { ForjaRamasControlador, renderizarPanelRamas, textoResumen } from "./ramas.js?v=5";
-import { ForjaMedidasControlador } from "./medidas.js?v=1";
+import { ForjaViewer } from "./viewer.js?v=20261208";
+import { ForjaNotasControlador } from "./notes.js?v=20261208";
+import { claseModo } from "./dibujo-indicacion.js?v=20261208";
+import { ForjaHistorialControlador, renderizarPanelHistorial } from "./historial.js?v=20261208";
+import { ForjaHistorial2Controlador, renderizarHistorial2 } from "./historial2.js?v=20261208";
+import { ForjaParametrosControlador, renderizarPanelParametros } from "./parametros.js?v=20261208";
+import { obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion } from "./api.js?v=20261208";
+import { crearBotonCupon } from "./cupon.js?v=20261208";
+import { ForjaEnsambleControlador, renderizarPanelEnsamble } from "./ensamble.js?v=20261208";
+import { AnimationView } from "./animation.js?v=20261208";
+import { renderPiecesPanel } from "./pieces.js?v=20261208";
+import { coloresDePiezas, guardarMateriales, obtenerMateriales } from "./materiales.js?v=20261208";
+import { construirAnclas } from "./orca.js?v=20261208";
+import { abrirDialogoEspacio } from "./ar-qr.js?v=20261208";
+import { createRefreshScheduler } from "./live-core.js?v=20261208";
+import { ForjaRamasControlador, renderizarPanelRamas, textoResumen } from "./ramas.js?v=20261208";
+import { ForjaMedidasControlador } from "./medidas.js?v=20261208";
 
 /** `formato` no cambia en la vida de un documento: lo conserva si la ficha nueva no lo trae. */
 export function conFormato(nueva, anterior) {

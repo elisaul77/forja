@@ -6,8 +6,8 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { cargarPaquete, luces, VISTA_ISO } from "./escena-piezas.js";
-import { analizarViga, direccionPorNombre, KG_A_N, MATERIALES, orientaciones, volumenDeMalla } from "./resistencia-core.js";
+import { cargarPaquete, luces, VISTA_ISO } from "./escena-piezas.js?v=20261208";
+import { analizarViga, direccionPorNombre, KG_A_N, MATERIALES, orientaciones, volumenDeMalla } from "./resistencia-core.js?v=20261208";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

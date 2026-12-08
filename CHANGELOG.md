@@ -7,6 +7,10 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Fixed
+
+- El visor ya no sirve archivos viejos: `/static/**` y `/` responden `Cache-Control: no-cache` (con 304 si no cambian) y todos los módulos propios usan una única URL `?v=20261208`; ya no hay que subir `?v=` a mano (ADR 0033).
+
 ### Added
 
 - Registro de errores del navegador: `POST /cliente/errores` (sin token, acotado y con ritmo limitado, ADR 0031) escribe una linea `cliente_error` en el log del servidor; el script `errores-cliente.js` reporta como mucho 5 errores por carga.

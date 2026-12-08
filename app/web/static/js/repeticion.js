@@ -6,8 +6,8 @@
 // `?t=<n>` abre parado en el fotograma n (para capturas).
 
 import * as THREE from "three";
-import { cargarPaquete, cajaDe, colorDePieza, luces } from "./escena-piezas.js";
-import { describirCambio, fotogramas, partirLineas, porque } from "./repeticion-core.js";
+import { cargarPaquete, cajaDe, colorDePieza, luces } from "./escena-piezas.js?v=20261208";
+import { describirCambio, fotogramas, partirLineas, porque } from "./repeticion-core.js?v=20261208";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

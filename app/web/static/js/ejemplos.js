@@ -1,6 +1,6 @@
 // Forja — galería de ejemplos: tarjetas de GET /ejemplos y apertura con
 // POST /ejemplos/{id}/abrir (token, como el resto de rutas que crean o mutan).
-import { obtenerTokenSesion } from "./api.js?v=17";
+import { obtenerTokenSesion } from "./api.js?v=20261208";
 
 // Misma clave que api.js (no exportada allí): se limpia cuando el token no sirve.
 const CLAVE_TOKEN_SESION = "fj_token";

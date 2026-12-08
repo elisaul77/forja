@@ -1,7 +1,7 @@
-import { poseDeltas, validateMotionAssembly } from "./assembly-motion.js?v=1";
-import { overlapPairs, transformedBounds } from "./motion-overlaps.js?v=1";
-import { springForce } from "./motion-physics.js?v=1";
-import { interpolateTracks } from "./motion-tracks.js?v=1";
+import { poseDeltas, validateMotionAssembly } from "./assembly-motion.js?v=20261208";
+import { overlapPairs, transformedBounds } from "./motion-overlaps.js?v=20261208";
+import { springForce } from "./motion-physics.js?v=20261208";
+import { interpolateTracks } from "./motion-tracks.js?v=20261208";
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
