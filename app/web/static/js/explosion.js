@@ -1,6 +1,7 @@
 // Forja — vista explosionada (F19, ADR-0027). Desplazamientos de display por
 // pieza. Espejo de app/explosion.py: mismo algoritmo y mismas validaciones; la
-// tabla tests/fixtures/explosion_offsets.json fija la paridad. Sin three.js:
+// tabla tests/fixtures/explosion_offsets.json fija la paridad. El `giro` se
+// aleja perpendicular al eje (ADR-0030); el `deslizamiento`, por el eje. Sin three.js:
 // solo lee `mesh.geometry.boundingBox` y escribe `mesh.position`.
 
 export const FACTOR_MIN = 0;
@@ -46,6 +47,29 @@ function unitario(eje) {
   return [eje[0] / norma, eje[1] / norma, eje[2] / norma];
 }
 
+/** Dirección del `giro` (ADR-0030): espejo de `_perpendicular` en explosion.py. */
+function perpendicular(eje, vector) {
+  const p = punto(vector, eje);
+  const q = [vector[0] - p * eje[0], vector[1] - p * eje[1], vector[2] - p * eje[2]];
+  const normaQ = Math.sqrt(punto(q, q));
+  const normaV = Math.sqrt(punto(vector, vector));
+  if (normaQ >= 1e-6 * Math.max(normaV, 1)) return [q[0] / normaQ, q[1] / normaQ, q[2] / normaQ];
+  let k = 0;
+  for (const i of [1, 2]) if (Math.abs(eje[i]) < Math.abs(eje[k])) k = i;
+  const base = [0, 0, 0];
+  base[k] = 1;
+  let u = [eje[1] * base[2] - eje[2] * base[1], eje[2] * base[0] - eje[0] * base[2], eje[0] * base[1] - eje[1] * base[0]];
+  const normaU = Math.sqrt(punto(u, u));
+  u = [u[0] / normaU, u[1] / normaU, u[2] / normaU];
+  for (const c of u) {
+    if (Math.abs(c) > EPS) {
+      if (c < 0) u = [-u[0], -u[1], -u[2]];
+      break;
+    }
+  }
+  return [u[0] + 0, u[1] + 0, u[2] + 0];
+}
+
 /** Desplazamiento `[dx, dy, dz]` en mm por pieza (ver app/explosion.py). */
 export function desplazamientosExplosion(cajasEntrada, articulaciones, factorEntrada) {
   const factor = validarFactor(factorEntrada);
@@ -69,16 +93,21 @@ export function desplazamientosExplosion(cajasEntrada, articulaciones, factorEnt
   const ejeDeHijo = {};
   for (const art of articulaciones ?? []) {
     if (TIPOS_CON_EJE.includes(art.tipo) && art.padre in cajas && art.hijo in cajas) {
-      ejeDeHijo[art.hijo] = { padre: art.padre, eje: unitario(art.eje) };
+      ejeDeHijo[art.hijo] = { tipo: art.tipo, padre: art.padre, eje: unitario(art.eje) };
     }
   }
 
   const direcciones = {};
   for (const n of nombres) {
     if (n in ejeDeHijo) {
-      const { padre, eje } = ejeDeHijo[n];
-      const signo = punto(eje, resta(centros[n], centros[padre])) < 0 ? -1 : 1;
-      direcciones[n] = [eje[0] * signo, eje[1] * signo, eje[2] * signo];
+      const { tipo, padre, eje } = ejeDeHijo[n];
+      const relativo = resta(centros[n], centros[padre]);
+      if (tipo === 'giro') {
+        direcciones[n] = perpendicular(eje, relativo);
+      } else {
+        const signo = punto(eje, relativo) < 0 ? -1 : 1;
+        direcciones[n] = [eje[0] * signo, eje[1] * signo, eje[2] * signo];
+      }
     } else {
       const relativo = resta(centros[n], centroConjunto);
       const norma = Math.sqrt(punto(relativo, relativo));

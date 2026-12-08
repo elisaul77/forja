@@ -7,6 +7,10 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Fixed
+
+- Vista explosionada: la pieza hija de un `giro` se aleja perpendicular al eje en vez de deslizarse por él (ADR 0030, sustituye solo esa regla del ADR 0027).
+
 ## [0.2.1] - 2026-12-08
 
 ### Fixed

@@ -79,3 +79,26 @@ test('una pieza sin triángulos (caja vacía) queda en su sitio y no rompe a las
   assert.deepEqual([vacia.mesh.position.x, vacia.mesh.position.y, vacia.mesh.position.z], [0, 0, 0]);
   assert.notDeepEqual([piezas.get('A').mesh.position.x, piezas.get('B').mesh.position.x], [0, 0]);
 });
+
+test('giro: sin NaN con el hijo sobre el eje, perpendicular al eje y igual con eje y -eje', () => {
+  const cajas = { P: [0, 10, 0, 10, 0, 10], Q: [0, 10, 20, 30, 0, 10] };
+  const giro = (eje) => [{ tipo: 'giro', padre: 'P', hijo: 'Q', eje }];
+  const a = desplazamientosExplosion(cajas, giro([0, 1, 0]), 1);
+  const b = desplazamientosExplosion(cajas, giro([0, -1, 0]), 1);
+  for (const [n, vector] of Object.entries(a)) {
+    vector.forEach((v, k) => {
+      assert.ok(Number.isFinite(v));
+      assert.ok(Math.abs(v - b[n][k]) <= 1e-12);
+    });
+  }
+  assert.ok(a.Q[2] > 0 && a.Q[0] === 0 && a.Q[1] === 0);
+  for (const eje of [[1, 0, 0], [0, 0, 1], [1, 1, 1]]) {
+    const norma = Math.hypot(...eje);
+    const q = [0, 1, 2].map((k) => 5 + 20 * eje[k] / norma);
+    const caja = { P: [0, 10, 0, 10, 0, 10], Q: [q[0] - 5, q[0] + 5, q[1] - 5, q[1] + 5, q[2] - 5, q[2] + 5] };
+    const d = desplazamientosExplosion(caja, giro(eje), 1);
+    for (const vector of Object.values(d)) for (const v of vector) assert.ok(Number.isFinite(v));
+    const dot = d.Q.reduce((s, v, k) => s + v * eje[k] / norma, 0);
+    assert.ok(Math.abs(dot) <= 1e-9);
+  }
+});

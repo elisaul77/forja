@@ -343,7 +343,7 @@ headless real), `check_colisiones`, `percibir`, `parametros`, `check_fdm`,
 
 ### Vista explosionada (F19)
 
-`captura(id, explosion=0.5)` (MCP) o `GET /documentos/{id}/captura?explosion=0.5` separa las piezas con nombre a lo largo de sus articulaciones o alejándolas del centro del conjunto, para ver las piezas ocultas. Es solo de visualización: no cambia la geometría ni el documento, y `explosion=0` (por defecto) es el render de siempre. Solo documentos STEP. En el visor, el botón «Explosionar» (también en la cinta, grupo Vista) abre un deslizador de separación de 0 a 100 %. La animación de un ensamblaje manda sobre la explosión mientras corre. Ver `docs/decisions/0027-vista-explosionada.md`.
+`captura(id, explosion=0.5)` (MCP) o `GET /documentos/{id}/captura?explosion=0.5` separa las piezas con nombre (el `giro` se aleja de su padre perpendicular al eje; el `deslizamiento` va por el eje) o alejándolas del centro del conjunto, para ver las piezas ocultas. Es solo de visualización: no cambia la geometría ni el documento, y `explosion=0` (por defecto) es el render de siempre. Solo documentos STEP. En el visor, el botón «Explosionar» (también en la cinta, grupo Vista) abre un deslizador de separación de 0 a 100 %. La animación de un ensamblaje manda sobre la explosión mientras corre. Ver `docs/decisions/0027-vista-explosionada.md` y ADR 0030.
 
 ### Rasgos de modificación (fase 24d)
 

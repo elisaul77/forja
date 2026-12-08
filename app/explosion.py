@@ -4,9 +4,13 @@ es el oráculo, y `web/static/js/explosion.js` debe dar lo mismo sobre la
 tabla compartida `tests/fixtures/explosion_offsets.json`.
 
 Reglas (las mismas en JS):
-- Dirección. Una pieza hija de una articulación `giro`/`deslizamiento` se
-  aleja de su padre por el signo del eje (eje * signo, signo = -1 si el eje
-  apunta hacia el padre; con producto punto 0 gana +). Las demás se alejan
+- Dirección. Una pieza hija de una articulación `deslizamiento` se aleja de
+  su padre por el signo del eje (eje * signo, signo = -1 si el eje apunta
+  hacia el padre; con producto punto 0 gana +). Una hija de un `giro` se
+  aleja del padre perpendicular al eje (ADR-0030, que sustituye esta regla
+  del ADR-0027 solo para el `giro`): v = centro hijo - centro padre, se le
+  quita su componente sobre el eje y se normaliza; si queda casi nulo (hijo
+  sobre el eje), perpendicular canónica al eje con signo determinista. Las demás se alejan
   del centro del conjunto; una pieza con el centro en ese punto va a +Z.
   «Centro» = centro de la caja delimitadora (las entradas de `solidos` no
   traen centroide).
@@ -97,6 +101,36 @@ def _unitario(eje: Any) -> tuple[float, float, float]:
     return (vector[0] / norma, vector[1] / norma, vector[2] / norma)
 
 
+def _perpendicular(eje: tuple[float, float, float],
+                   vector: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Dirección del `giro` (ADR-0030): `vector` sin su componente sobre `eje`,
+    normalizado; si es casi nulo, la perpendicular canónica al eje (igual para
+    `eje` y `-eje`, nunca NaN)."""
+    p = _punto(vector, eje)
+    q = (vector[0] - p * eje[0], vector[1] - p * eje[1], vector[2] - p * eje[2])
+    norma_q = math.sqrt(_punto(q, q))
+    norma_v = math.sqrt(_punto(vector, vector))
+    if norma_q >= 1e-6 * max(norma_v, 1.0):
+        return (q[0] / norma_q, q[1] / norma_q, q[2] / norma_q)
+    k = 0
+    for i in (1, 2):
+        if abs(eje[i]) < abs(eje[k]):
+            k = i
+    base = [0.0, 0.0, 0.0]
+    base[k] = 1.0
+    u = (eje[1] * base[2] - eje[2] * base[1],
+         eje[2] * base[0] - eje[0] * base[2],
+         eje[0] * base[1] - eje[1] * base[0])
+    norma_u = math.sqrt(_punto(u, u))
+    u = (u[0] / norma_u, u[1] / norma_u, u[2] / norma_u)
+    for componente in u:
+        if abs(componente) > _EPS:
+            if componente < 0:
+                u = (-u[0], -u[1], -u[2])
+            break
+    return (u[0] + 0.0, u[1] + 0.0, u[2] + 0.0)
+
+
 def desplazamientos(cajas: dict[str, list[float]], articulaciones: list[dict[str, Any]] | None,
                     factor: Any) -> dict[str, list[float]]:
     """Desplazamiento `[dx, dy, dz]` en mm por pieza (ver el docstring del
@@ -117,17 +151,21 @@ def desplazamientos(cajas: dict[str, list[float]], articulaciones: list[dict[str
     diagonal = math.sqrt((xmax - xmin) ** 2 + (ymax - ymin) ** 2 + (zmax - zmin) ** 2)
 
     centros = {n: _centro(c) for n, c in cajas.items()}
-    eje_de_hijo: dict[str, tuple[str, tuple[float, float, float]]] = {}
+    eje_de_hijo: dict[str, tuple[str, str, tuple[float, float, float]]] = {}
     for art in articulaciones or []:
         if art.get("tipo") in _TIPOS_CON_EJE and art.get("padre") in cajas and art.get("hijo") in cajas:
-            eje_de_hijo[art["hijo"]] = (art["padre"], _unitario(art.get("eje")))
+            eje_de_hijo[art["hijo"]] = (art["tipo"], art["padre"], _unitario(art.get("eje")))
 
     direcciones: dict[str, tuple[float, float, float]] = {}
     for nombre in cajas:
         if nombre in eje_de_hijo:
-            padre, eje = eje_de_hijo[nombre]
-            signo = -1.0 if _punto(eje, _resta(centros[nombre], centros[padre])) < 0 else 1.0
-            direcciones[nombre] = (eje[0] * signo, eje[1] * signo, eje[2] * signo)
+            tipo, padre, eje = eje_de_hijo[nombre]
+            relativo = _resta(centros[nombre], centros[padre])
+            if tipo == "giro":
+                direcciones[nombre] = _perpendicular(eje, relativo)
+            else:
+                signo = -1.0 if _punto(eje, relativo) < 0 else 1.0
+                direcciones[nombre] = (eje[0] * signo, eje[1] * signo, eje[2] * signo)
         else:
             relativo = _resta(centros[nombre], centro_conjunto)
             norma = math.sqrt(_punto(relativo, relativo))

@@ -78,13 +78,53 @@ def test_eje_de_articulacion_fija_el_sentido_alejandose_del_padre():
     assert d["P"][0] < 0
 
 
-def test_eje_perpendicular_usa_el_signo_positivo_del_eje():
-    # Eje +Y, perpendicular a la separación: producto punto 0 -> sentido +Y,
-    # no el de la regla por centro (que daría +X).
+def _giro(eje, padre="P", hijo="Q"):
+    return [{"tipo": "giro", "padre": padre, "hijo": hijo, "eje": eje}]
+
+
+def test_giro_se_aleja_perpendicular_al_eje():
+    # ADR-0030: el giro se aleja del padre quitando la componente sobre el eje.
     cajas = {"P": _caja(0, 10), "Q": _caja(20, 30)}
-    art = [{"tipo": "giro", "padre": "P", "hijo": "Q", "eje": [0.0, 1.0, 0.0]}]
-    d = explosion.desplazamientos(cajas, art, 1.0)
-    assert d["Q"][1] > 0 and d["Q"][0] == 0.0 and d["Q"][2] == 0.0
+    d = explosion.desplazamientos(cajas, _giro([0.0, 1.0, 0.0]), 1.0)
+    assert d["Q"][0] > 0 and d["Q"][1] == 0.0 and d["Q"][2] == 0.0
+    assert d["P"][0] < 0
+
+
+def test_giro_tapa_encima_no_se_desliza_por_el_pasador():
+    cajas = {"P": _caja(0, 10, 0, 10, 0, 10), "Q": _caja(0, 10, 0, 10, 10, 12)}
+    d = explosion.desplazamientos(cajas, _giro([0.0, 1.0, 0.0]), 1.0)
+    assert d["Q"][2] > 0 and d["Q"][0] == 0.0 and d["Q"][1] == 0.0
+
+
+def test_giro_hijo_sobre_el_eje_usa_perpendicular_canonica():
+    cajas = {"P": _caja(0, 10, 0, 10, 0, 10), "Q": _caja(0, 10, 20, 30, 0, 10)}
+    d = explosion.desplazamientos(cajas, _giro([0.0, 1.0, 0.0]), 1.0)
+    assert all(math.isfinite(x) for v in d.values() for x in v)
+    assert d["Q"][2] > 0 and d["Q"][0] == 0.0 and d["Q"][1] == 0.0
+
+
+def test_giro_no_depende_del_signo_del_eje():
+    cajas = {"P": _caja(0, 10), "Q": _caja(20, 30)}
+    a = explosion.desplazamientos(cajas, _giro([0.0, 1.0, 0.0]), 1.0)
+    b = explosion.desplazamientos(cajas, _giro([0.0, -1.0, 0.0]), 1.0)
+    assert all(_cerca(a[n], b[n], tol=1e-12) for n in a)
+    cajas = {"P": _caja(0, 10, 0, 10, 0, 10), "Q": _caja(0, 10, 20, 30, 0, 10)}
+    a = explosion.desplazamientos(cajas, _giro([0.0, 1.0, 0.0]), 1.0)
+    b = explosion.desplazamientos(cajas, _giro([0.0, -1.0, 0.0]), 1.0)
+    assert all(_cerca(a[n], b[n], tol=1e-12) for n in a)
+
+
+@pytest.mark.parametrize("eje", [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [1.0, 1.0, 1.0]])
+def test_giro_hijo_exactamente_sobre_el_eje_sin_nan(eje):
+    # Centros P (5,5,5) y Q = P + 20*eje_unitario: v paralelo al eje.
+    n = math.sqrt(sum(x * x for x in eje))
+    desp = [20.0 * x / n for x in eje]
+    cajas = {"P": _caja(0, 10, 0, 10, 0, 10),
+             "Q": [0 + desp[0], 10 + desp[0], 0 + desp[1], 10 + desp[1], 0 + desp[2], 10 + desp[2]]}
+    d = explosion.desplazamientos(cajas, _giro(eje), 1.0)
+    assert all(math.isfinite(x) for v in d.values() for x in v)
+    unit = [x / n for x in eje]
+    assert abs(sum(a * b for a, b in zip(d["Q"], unit))) <= 1e-9
 
 
 def test_articulacion_fija_no_dirige_la_pieza():

@@ -45,7 +45,7 @@
     }
   },
   {
-    "nombre": "giro_eje_perpendicular_signo_positivo",
+    "nombre": "giro_se_aleja_perpendicular_al_eje",
     "cajas": {
       "P": [0, 10, 0, 10, 0, 10],
       "Q": [20, 30, 0, 10, 0, 10]
@@ -55,8 +55,38 @@
     ],
     "factor": 1.0,
     "esperado": {
-      "P": [-16.583123951777, 0.0, 0.0],
-      "Q": [0.0, 5.527707983925667, 0.0]
+      "P": [-5.527707983925667, 0.0, 0.0],
+      "Q": [16.583123951777, 0.0, 0.0]
+    }
+  },
+  {
+    "nombre": "giro_tapa_encima_eje_y",
+    "cajas": {
+      "P": [0, 10, 0, 10, 0, 10],
+      "Q": [0, 10, 0, 10, 10, 12]
+    },
+    "articulaciones": [
+      {"id": "hinge", "tipo": "giro", "padre": "P", "hijo": "Q", "eje": [0, 1, 0]}
+    ],
+    "factor": 1.0,
+    "esperado": {
+      "P": [0.0, 0.0, -4.215281134316229],
+      "Q": [0.0, 0.0, 9.273618495495704]
+    }
+  },
+  {
+    "nombre": "giro_hijo_sobre_el_eje_cae_en_mas_z",
+    "cajas": {
+      "P": [0, 10, 0, 10, 0, 10],
+      "Q": [0, 10, 20, 30, 0, 10]
+    },
+    "articulaciones": [
+      {"id": "hinge", "tipo": "giro", "padre": "P", "hijo": "Q", "eje": [0, 1, 0]}
+    ],
+    "factor": 1.0,
+    "esperado": {
+      "P": [0.0, -16.583123951777, 0.0],
+      "Q": [0.0, 0.0, 5.527707983925667]
     }
   },
   {
