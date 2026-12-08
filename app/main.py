@@ -20,6 +20,7 @@ import assembly_routes
 import bridges
 import cupon
 import documents
+import errores_cliente
 import design_routes
 import eventos
 import notes
@@ -84,6 +85,7 @@ app.include_router(incorporar.router)
 app.include_router(papelera_routes.router)
 app.include_router(galeria_ejemplos.router)
 app.include_router(agente.router)
+app.include_router(errores_cliente.router)
 
 
 class _OrigenDelCambio:

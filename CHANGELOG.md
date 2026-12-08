@@ -7,6 +7,10 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Added
+
+- Registro de errores del navegador: `POST /cliente/errores` (sin token, acotado y con ritmo limitado, ADR 0031) escribe una linea `cliente_error` en el log del servidor; el script `errores-cliente.js` reporta como mucho 5 errores por carga.
+
 ### Fixed
 
 - Vista explosionada: la pieza hija de un `giro` se aleja perpendicular al eje en vez de deslizarse por él (ADR 0030, sustituye solo esa regla del ADR 0027).
