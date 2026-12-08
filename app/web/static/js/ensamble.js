@@ -1,8 +1,8 @@
 // Articulaciones y puente de suspensión: comparte la API utilizada por MCP.
-import { obtenerTokenSesion } from "./api.js?v=20261208";
+import { cabecerasConClave, esCancelacion, textoAviso, pintarEstado } from "./api.js?v=20261208";
 
 async function request(path, method = "GET", data, withRevision = false) {
-  const headers = method === "GET" ? {} : { "Content-Type": "application/json", "X-Forja-Token": await obtenerTokenSesion() };
+  const headers = method === "GET" ? {} : await cabecerasConClave("", { "Content-Type": "application/json" });
   const response = await fetch(path, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) });
   const result = await response.json();
   if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : JSON.stringify(result.detail));
@@ -36,6 +36,8 @@ function select(parent, title, choices, value) {
   return input;
 }
 
+export { request as solicitarEnsamble };
+
 export class ForjaEnsambleControlador {
   constructor(docId, onChange, onPreviewChange = () => {}, formato = undefined) {
     this.formato = formato;
@@ -43,6 +45,7 @@ export class ForjaEnsambleControlador {
     this.data = { piezas: [], articulaciones: [], valores: {} };
     this.revision = null;
     this.error = ""; this.busy = false;
+    this.aviso = ""; // `aviso` del servidor tras la última acción (operación sin efecto)
   }
   async cargarInicial() {
     // Solo un STEP tiene sólidos con nombre: para una malla no se pide (el servidor respondería 400).
@@ -58,9 +61,9 @@ export class ForjaEnsambleControlador {
   }
   async run(action, status) {
     if (this.busy) return;
-    this.busy = true; status.textContent = "Procesando…";
+    this.busy = true; this.aviso = ""; pintarEstado(status, "Procesando…");
     try { await action(); }
-    catch (error) { status.textContent = error.message; }
+    catch (error) { pintarEstado(status, error.message, esCancelacion(error) ? "aviso" : "error"); }
     finally { this.busy = false; }
   }
 }
@@ -70,7 +73,11 @@ export function renderizarPanelEnsamble(controller) {
   panel.replaceChildren(); panel.dataset.documentId = controller.docId;
   const refresh = () => { if (panel.dataset.documentId === controller.docId) renderizarPanelEnsamble(controller); };
   panel.append(element("h3", "Ensamble"));
-  const status = element("p", controller.error, "fj-ensamble-status");
+  const status = element("p", undefined, "fj-ensamble-status");
+  status.setAttribute("role", "status");
+  // Un error pesa más que un aviso; el aviso nunca convive con un texto de éxito.
+  if (controller.error) pintarEstado(status, controller.error, "error");
+  else if (controller.aviso) pintarEstado(status, controller.aviso, "aviso");
   panel.append(status);
   const data = controller.data;
   if (!data.piezas.length) return;
@@ -100,11 +107,14 @@ export function renderizarPanelEnsamble(controller) {
     apply.onclick = () => controller.run(async () => {
       const valores = Object.fromEntries([...inputs].map(([id, input]) => [id, Number(input.value)]));
       const result = await request(`/documentos/${controller.docId}/ensamble/pose`, "POST", { valores });
+      controller.aviso = textoAviso(result);
       await controller.onChange(result); await controller.cargarInicial(); refresh();
     }, status);
     const clear = element("button", "Quitar articulaciones; conservar posición", "fj-btn");
     clear.onclick = () => controller.run(async () => {
-      controller.data = await request(`/documentos/${controller.docId}/ensamble`, "DELETE");
+      const quitado = await request(`/documentos/${controller.docId}/ensamble`, "DELETE");
+      controller.aviso = textoAviso(quitado);
+      controller.data = quitado;
       await controller.cargarInicial(); controller.onPreviewChange(); refresh();
     }, status);
     panel.append(apply, clear);
@@ -139,7 +149,9 @@ export function renderizarPanelEnsamble(controller) {
         const articulaciones = rows.map(r => ({ id: r.name.value, padre: r.parent.value, hijo: r.child.value,
           tipo: r.type.value, origen: vector(r.origin), eje: vector(r.axis),
           limites: r.type.value === "fijo" ? [0, 0] : [Number(r.minimum.value), Number(r.maximum.value)], valor: 0 }));
-        controller.data = await request(`/documentos/${controller.docId}/ensamble`, "POST", { articulaciones });
+        const guardado = await request(`/documentos/${controller.docId}/ensamble`, "POST", { articulaciones });
+        controller.aviso = textoAviso(guardado);
+        controller.data = guardado;
         await controller.cargarInicial(); controller.onPreviewChange(); refresh();
       }, status);
     };

@@ -140,3 +140,21 @@ test("7. un error no capturado se reporta con POST /cliente/errores y recibe 204
   assert.equal(r.status, 204);
   assert.ok(pagina.excepciones.some((e) => /e2e-error-forzado/.test(e)), "la excepcion forzada debe verse en CDP");
 });
+
+test("8. cancelar la clave en una accion de la interfaz no envia la peticion ni da 401", async () => {
+  await pagina.navegar(`${BASE}/?abrir=`);
+  await pagina.evaluar(`sessionStorage.removeItem('fj_token')`);
+  const ABRIR = `[...document.querySelectorAll('#fj-ejemplos-lista button')].find(b => (b.getAttribute('aria-label') || '').startsWith('Abrir ejemplo'))`;
+  await pagina.esperar(`!!(${ABRIR})`, 15000, "boton Abrir de un ejemplo");
+  pagina.peticiones.length = 0;
+  const errores = pagina.respuestasError.length;
+  await pagina.evaluar(`(${ABRIR}.click(), true)`);
+  await pagina.esperar(`document.querySelector('dialog.fj-pregunta')?.open === true`, 8000, "dialog.fj-pregunta");
+  await pagina.evaluar(`[...document.querySelectorAll('dialog.fj-pregunta button')].find(b => b.textContent === 'Cancelar').click()`);
+  await pagina.esperar(`/no escribiste la clave/.test(document.getElementById('fj-feedback')?.textContent || '')`, 8000, "mensaje neutro de cancelacion");
+  // Neutro: sin clase de error. Sin peticion de escritura (la que llevaria X-Forja-Token) y sin 401.
+  assert.equal(await pagina.evaluar(`document.getElementById('fj-feedback').classList.contains('is-error')`), false);
+  assert.deepEqual(pagina.peticiones.filter((p) => /^(POST|PUT|DELETE|PATCH) /.test(p)), []);
+  assert.deepEqual(pagina.respuestasError.slice(errores), []);
+  assert.deepEqual(pagina.dialogosNativos, []);
+});

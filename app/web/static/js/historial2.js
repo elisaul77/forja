@@ -2,7 +2,7 @@
 // detalle por paso, historial por pieza y restaurar una pieza o todo.
 // La lógica pura (carriles, filtros, fechas, chips) vive en
 // `historial-grafo.js`; aquí solo DOM y peticiones.
-import { obtenerTokenSesion } from "./api.js?v=20261208";
+import { cabecerasConClave, esCancelacion, textoAviso } from "./api.js?v=20261208";
 import { requestText } from "./auth.js?v=20261208";
 import {
   calcularCarriles, trazoArista, filtrarNodos, predicadoFiltros, fechaRelativa, fechaAbsoluta,
@@ -27,10 +27,7 @@ async function pedir(url, opciones = {}) {
 }
 
 async function conToken(cuerpo) {
-  const token = (await obtenerTokenSesion()).trim();
-  if (!token) throw new Error("operación cancelada: falta el token de Forja");
-  const headers = { "X-Forja-Token": token };
-  if (cuerpo !== undefined) headers["Content-Type"] = "application/json";
+  const headers = await cabecerasConClave("", cuerpo !== undefined ? { "Content-Type": "application/json" } : {});
   return { method: "POST", headers, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) };
 }
 
@@ -118,7 +115,9 @@ export class ForjaHistorial2Controlador {
   nodo(sha) { return this.datos?.nodos.find(x => x.sha_corto === sha) ?? null; }
 
   async _tras(registro, texto) {
-    this.aviso = { tipo: "ok", texto };
+    // El `aviso` del servidor (no cambió nada) gana al texto de éxito local: nunca se contradicen.
+    const delServidor = textoAviso(registro);
+    this.aviso = delServidor ? { tipo: "info", texto: delServidor } : { tipo: "ok", texto };
     this.sucio = true;
     await this._alCambiar?.(registro);
     await this.cargar();
@@ -126,7 +125,7 @@ export class ForjaHistorial2Controlador {
 
   async restaurarPieza(pieza, sha) {
     const r = await pedir(`/documentos/${enc(this.docId)}/piezas/${enc(pieza)}/restaurar`, await conToken({ desde: sha }));
-    if (r.resultado === "sin_cambios") { this.aviso = { tipo: "info", texto: `«${pieza}» ya está como en ${sha}.` }; this._notificar(); return r; }
+    if (r.resultado === "sin_cambios") { this.aviso = { tipo: "info", texto: textoAviso(r) || `«${pieza}» ya está como en ${sha}.` }; this._notificar(); return r; }
     if (r.resultado === "conflicto_geometrico") {
       const choques = (r.verificacion?.choques_nuevos || []).map(([a, b]) => `${a} ↔ ${b}`).join(", ");
       if (!window.confirm(`Restaurar «${pieza}» deja choques nuevos (${choques}). ¿Restaurar igualmente?`)) return r;
@@ -141,7 +140,7 @@ export class ForjaHistorial2Controlador {
 
   async restaurarTodo(sha) {
     const r = await pedir(`/documentos/${enc(this.docId)}/pasos/${enc(sha)}/restaurar`, await conToken());
-    if (r.resultado === "sin_cambios") { this.aviso = { tipo: "info", texto: "El documento ya está en ese estado." }; this._notificar(); return r; }
+    if (r.resultado === "sin_cambios") { this.aviso = { tipo: "info", texto: textoAviso(r) || "El documento ya está en ese estado." }; this._notificar(); return r; }
     await this._tras(r, `Documento restaurado a ${sha} (paso nuevo, nada se pierde).`);
     return r;
   }
@@ -210,8 +209,9 @@ function accion(texto, alClic, { clase = "fj-btn fj-btn--ghost", titulo = null, 
 let _vistaActual = null;
 function mostrarError(_origen, err) {
   const ctl = _vistaActual?.ctl;
-  if (ctl) { ctl.aviso = { tipo: "error", texto: `No se pudo completar: ${err.message}` }; ctl._notificar(); }
-  else alert(`No se pudo completar: ${err.message}`);
+  const cancelado = esCancelacion(err);
+  if (ctl) { ctl.aviso = cancelado ? { tipo: "info", texto: err.message } : { tipo: "error", texto: `No se pudo completar: ${err.message}` }; ctl._notificar(); }
+  else alert(cancelado ? err.message : `No se pudo completar: ${err.message}`);
 }
 
 function chip(c) {

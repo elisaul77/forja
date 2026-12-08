@@ -17,11 +17,51 @@ export function obtenerTokenSesion(motivo = "") {
   return requestSessionToken(motivo);
 }
 
+/** Texto único cuando la persona cierra el diálogo de la clave sin escribirla. */
+export const MENSAJE_CANCELADO = "Operación cancelada: no escribiste la clave";
+
+/** Error silencioso: la persona canceló; no es un fallo y no debe pintarse de rojo. */
+export class OperacionCancelada extends Error {
+  constructor() {
+    super(MENSAJE_CANCELADO);
+    this.name = "OperacionCancelada";
+    this.cancelado = true;
+  }
+}
+
+export const esCancelacion = (error) => Boolean(error && error.cancelado === true);
+
+/**
+ * Cabeceras de una petición que muta: pide la clave (diálogo propio) y, si se
+ * cancela, lanza `OperacionCancelada` ANTES de que salga ninguna petición.
+ */
+export async function cabecerasConClave(motivo = "", extra = {}) {
+  const token = ((await obtenerTokenSesion(motivo)) || "").trim();
+  if (!token) throw new OperacionCancelada();
+  return { ...extra, "X-Forja-Token": token };
+}
+
+/** `aviso` del servidor (frase corta: la operación salió bien pero no cambió nada) o "". */
+export function textoAviso(respuesta) {
+  const texto = respuesta && typeof respuesta.aviso === "string" ? respuesta.aviso.trim() : "";
+  return texto;
+}
+
+/**
+ * Pinta un texto de estado: tipo "aviso" (neutro, tokens --fj-info), "error" o "" (éxito).
+ * `aviso` y `error` son excluyentes, así nunca se contradicen con un éxito.
+ */
+export function pintarEstado(nodo, texto, tipo = "") {
+  if (!nodo) return;
+  nodo.textContent = texto;
+  nodo.classList.toggle("is-error", tipo === "error");
+  nodo.classList.toggle("is-aviso", tipo === "aviso");
+}
+
 export async function eliminarDocumento(id) {
-  const token = (await obtenerTokenSesion()).trim();
-  if (!token) throw new Error("Operación cancelada: no se proporcionó la clave de edición");
+  const headers = await cabecerasConClave();
   const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}`, {
-    method: "DELETE", headers: { "X-Forja-Token": token },
+    method: "DELETE", headers,
   });
   if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
   if (!resp.ok) throw await parseError(resp);
@@ -30,9 +70,8 @@ export async function eliminarDocumento(id) {
 
 /** Papelera de la galería (fase 1): mover, listar, restaurar y purgar; todas piden el token. */
 async function pedirConToken(metodo, ruta) {
-  const token = (await obtenerTokenSesion()).trim();
-  if (!token) throw new Error("Operación cancelada: no se proporcionó la clave de edición");
-  const resp = await fetch(`${BASE}${ruta}`, { method: metodo, headers: { "X-Forja-Token": token } });
+  const headers = await cabecerasConClave();
+  const resp = await fetch(`${BASE}${ruta}`, { method: metodo, headers });
   if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
   if (!resp.ok) throw await parseError(resp);
   return resp.json();
@@ -206,10 +245,7 @@ export async function obtenerParametros(id) {
 export async function aplicarParametros(id, valores) {
   const resp = await fetch(`${BASE}/documentos/${id}/parametros`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Forja-Token": await obtenerTokenSesion(),
-    },
+    headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify({ valores }),
   });
   if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
@@ -220,10 +256,7 @@ export async function aplicarParametros(id, valores) {
 export async function restaurarDocumento(id, snapshot) {
   const resp = await fetch(`${BASE}/documentos/${id}/restaurar`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Forja-Token": await obtenerTokenSesion(),
-    },
+    headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify({ snapshot }),
   });
   if (resp.status === 401) {
@@ -255,10 +288,7 @@ export function rehacerDocumento(id, esperado) {
 async function moverHistoria(id, accion, esperado) {
   const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/${accion}`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Forja-Token": await obtenerTokenSesion(),
-    },
+    headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify({ esperado }),
   });
   if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
@@ -287,10 +317,7 @@ export async function obtenerReferenciasDiseno(id, pieza, tipo) {
 export async function prepararCandidatoDiseno(id, cuerpo) {
   const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/design/candidates`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Forja-Token": await obtenerTokenSesion(),
-    },
+    headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify(cuerpo),
   });
   if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);

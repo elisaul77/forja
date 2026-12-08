@@ -3,7 +3,7 @@
 // o una característica reconocida en un documento importado) se edita con su
 // número y muestra qué hará la edición; las demás muestran su razón. Mismo
 // endpoint que la herramienta MCP `parametros(cotas=...)`. Todo texto va por textContent.
-import { obtenerTokenSesion } from "./api.js?v=20261208";
+import { cabecerasConClave, esCancelacion, pintarEstado } from "./api.js?v=20261208";
 
 const ETIQUETAS_TIPO = { tamano_total: "Tamaño", diametro: "Diámetro", posicion: "Posición" };
 const ETIQUETAS_EJE = { x: "X", y: "Y", z: "Z" };
@@ -120,10 +120,7 @@ export async function obtenerCotas(id) {
 export async function aplicarCotas(id, revision, cambios) {
   const resp = await fetch(`/documentos/${id}/cotas/aplicar`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Forja-Token": await obtenerTokenSesion(),
-    },
+    headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify({ revision, cotas: cambios }),
   });
   if (resp.status === 401) sessionStorage.removeItem("fj_token");
@@ -224,8 +221,7 @@ export async function renderizarCotas(contenedor, docId, alAplicar, alListar = n
         estado.classList.add("is-error");
         return;
       }
-      estado.classList.remove("is-error");
-      estado.textContent = "Aplicando…";
+      pintarEstado(estado, "Aplicando…");
       try {
         const respuesta = await aplicarCotas(docId, datos.revision, { [dimension.id]: valor });
         if (!esGeneracionVigente(generacionPropia, generacion)) return;
@@ -237,8 +233,8 @@ export async function renderizarCotas(contenedor, docId, alAplicar, alListar = n
           await renderizarCotas(contenedor, docId, alAplicar);
           return;
         }
-        estado.textContent = `No se pudo aplicar: ${err.message}`;
-        estado.classList.add("is-error");
+        if (esCancelacion(err)) { pintarEstado(estado, err.message, "aviso"); return; }
+        pintarEstado(estado, `No se pudo aplicar: ${err.message}`, "error");
       }
     }));
   }

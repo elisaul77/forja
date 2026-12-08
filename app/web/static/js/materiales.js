@@ -1,6 +1,6 @@
 // Forja — material/filamento por pieza (fdm-D). Funciones puras arriba
 // (probadas con node), acceso HTTP abajo.
-import { obtenerTokenSesion } from "./api.js?v=20261208";
+import { cabecerasConClave } from "./api.js?v=20261208";
 
 const RE_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
@@ -51,7 +51,7 @@ export async function obtenerMateriales(id) {
 export async function guardarMateriales(id, cambios) {
   const resp = await fetch(`/documentos/${encodeURIComponent(id)}/materiales`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Forja-Token": await obtenerTokenSesion() },
+    headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify({ materiales: cambios }),
   });
   if (resp.status === 401) sessionStorage.removeItem("fj_token");

@@ -55,5 +55,6 @@ test('sin token no llama al servidor', async () => {
   });
   await b.click();
   assert.equal(llamado, false);
-  assert.deepEqual(mensajes, [true]);
+  // Cancelar la clave es neutro ("aviso"), no un fallo.
+  assert.deepEqual(mensajes, ['aviso']);
 });

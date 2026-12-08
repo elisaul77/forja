@@ -38,7 +38,7 @@ export function crearBotonCupon(doc, opciones) {
   boton.title = "Crear un documento nuevo solo con las zonas donde las piezas encajan (usa la pieza seleccionada si hay)";
   boton.addEventListener("click", async () => {
     const token = ((await obtenerToken()) || "").trim();
-    if (!token) { mostrar("Operación cancelada: no se proporcionó la clave de edición", true); return; }
+    if (!token) { mostrar("Operación cancelada: no escribiste la clave", "aviso"); return; }
     boton.disabled = true;
     mostrar("Generando cupón de prueba… puede tardar (hasta ~2 min en ensambles grandes).", false);
     try {

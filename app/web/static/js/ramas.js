@@ -1,6 +1,6 @@
 // Forja — panel «Ramas» (Plan G · G2) y modo «Comparar» (G3).
 // Las mutaciones llevan el token de sesión, igual que restaurar.
-import { obtenerTokenSesion } from "./api.js?v=20261208";
+import { cabecerasConClave, esCancelacion, textoAviso, MENSAJE_CANCELADO } from "./api.js?v=20261208";
 import { requestText } from "./auth.js?v=20261208";
 
 const panelRamas = document.getElementById("fj-panel-ramas");
@@ -18,8 +18,7 @@ async function pedir(url, opciones = {}) {
 }
 
 async function conToken(metodo, cuerpo) {
-  const headers = { "X-Forja-Token": await obtenerTokenSesion() };
-  if (cuerpo !== undefined) headers["Content-Type"] = "application/json";
+  const headers = await cabecerasConClave("", cuerpo !== undefined ? { "Content-Type": "application/json" } : {});
   return { method: metodo, headers, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) };
 }
 
@@ -51,6 +50,7 @@ export class ForjaRamasControlador {
     this.pasos = [];
     this.vista = null; // rama cuyos pasos se listan (por defecto la activa)
     this.comparando = null;
+    this.aviso = ""; // `aviso` del servidor: la operación salió bien pero no cambió nada
     this.avisos = []; // p. ej. «script_divergente: ...» tras cambiar de rama
     this._alCambiar = alCambiar;
     this._alComparar = alComparar;
@@ -85,6 +85,7 @@ export class ForjaRamasControlador {
 
   async previsualizarFusion(desde, piezas = null, estrategia = null) {
     const plan = await fusionarRama(this.docId, { desde, piezas, estrategia, simular: true });
+    this.aviso = textoAviso(plan);
     this.fusion = { desde, piezas, estrategia, plan };
     this.eligiendo = null;
     await this.comparar(this.datos.activa, desde);
@@ -93,6 +94,7 @@ export class ForjaRamasControlador {
   async confirmarFusion(forzar = false) {
     const { desde, piezas, estrategia } = this.fusion;
     const plan = await fusionarRama(this.docId, { desde, piezas, estrategia, forzar });
+    this.aviso = textoAviso(plan);
     if (!plan.confirmada) { this.fusion = { ...this.fusion, plan }; return; }
     this.fusion = null;
     this.avisos = Array.isArray(plan.avisos) ? plan.avisos : [];
@@ -100,17 +102,18 @@ export class ForjaRamasControlador {
     await this._alCambiar(plan);
   }
 
-  async crear(nombre, desde = null) { await crearRama(this.docId, nombre, desde); await this.cargarInicial(); }
+  async crear(nombre, desde = null) { this.aviso = ""; await crearRama(this.docId, nombre, desde); await this.cargarInicial(); }
 
   async cambiar(nombre) {
     const registro = await activarRama(this.docId, nombre);
+    this.aviso = textoAviso(registro);
     this.avisos = Array.isArray(registro.avisos) ? registro.avisos : [];
     this.vista = nombre;
     await this.cargarInicial();
     await this._alCambiar(registro);
   }
 
-  async borrar(nombre) { await borrarRama(this.docId, nombre); await this.cargarInicial(); }
+  async borrar(nombre) { this.aviso = ""; await borrarRama(this.docId, nombre); await this.cargarInicial(); }
 
   async comparar(a, b) {
     const resumen = await compararEstados(this.docId, a, b);
@@ -125,7 +128,7 @@ function boton(texto, alClic, clase = "fj-btn fj-btn--ghost") {
   b.type = "button"; b.className = clase; b.textContent = texto;
   b.addEventListener("click", async () => {
     b.disabled = true;
-    try { await alClic(); } catch (err) { alert(`No se pudo completar: ${err.message}`); } finally { b.disabled = false; }
+    try { await alClic(); } catch (err) { alert(esCancelacion(err) ? MENSAJE_CANCELADO : `No se pudo completar: ${err.message}`); } finally { b.disabled = false; }
   });
   return b;
 }
@@ -148,6 +151,14 @@ export function renderizarPanelRamas(ctl) {
   panelRamas.textContent = "";
   const { activa, ramas } = ctl.datos;
 
+  if (ctl.aviso) {
+    // Mismo estilo informativo que el historial; texto plano, tal como llega.
+    const info = document.createElement("div");
+    info.className = "fj-h2__aviso fj-h2__aviso--info";
+    info.setAttribute("role", "status");
+    info.textContent = ctl.aviso;
+    panelRamas.append(info);
+  }
   for (const texto of ctl.avisos) {
     const aviso = document.createElement("div");
     aviso.className = "fj-ramas__aviso";
@@ -170,7 +181,7 @@ export function renderizarPanelRamas(ctl) {
   }
   selector.addEventListener("change", async () => {
     selector.disabled = true;
-    try { await ctl.cambiar(selector.value); } catch (err) { alert(`No se pudo cambiar de rama: ${err.message}`); }
+    try { await ctl.cambiar(selector.value); } catch (err) { alert(esCancelacion(err) ? MENSAJE_CANCELADO : `No se pudo cambiar de rama: ${err.message}`); }
     finally { selector.disabled = false; renderizarPanelRamas(ctl); }
   });
   etiqueta.appendChild(selector);

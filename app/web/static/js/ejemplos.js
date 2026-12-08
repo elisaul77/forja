@@ -1,6 +1,6 @@
 // Forja — galería de ejemplos: tarjetas de GET /ejemplos y apertura con
 // POST /ejemplos/{id}/abrir (token, como el resto de rutas que crean o mutan).
-import { obtenerTokenSesion } from "./api.js?v=20261208";
+import { cabecerasConClave } from "./api.js?v=20261208";
 
 // Misma clave que api.js (no exportada allí): se limpia cuando el token no sirve.
 const CLAVE_TOKEN_SESION = "fj_token";
@@ -23,10 +23,9 @@ export async function listarEjemplos() {
 
 /** Crea el documento «Ejemplo — …» en el servidor y devuelve su ficha. */
 export async function abrirEjemplo(id) {
-  const token = (await obtenerTokenSesion()).trim();
-  if (!token) throw new Error("Operación cancelada: no se proporcionó la clave de edición");
+  const headers = await cabecerasConClave();
   const resp = await fetch(`/ejemplos/${encodeURIComponent(id)}/abrir`, {
-    method: "POST", headers: { "X-Forja-Token": token },
+    method: "POST", headers,
   });
   if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
   if (!resp.ok) throw await errorDe(resp);
