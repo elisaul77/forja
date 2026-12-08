@@ -14,6 +14,7 @@ Para añadir una entrada, copia la plantilla `docs/wiki/plantillas/bitacora.md` 
 
 Estas reglas viven solo aquí. Convertirlas en una prueba, una guarda de script o una línea de `AGENTS.md` es trabajo pendiente.
 
+- [servidor sin reiniciar tras un cambio de dos mitades](2026-12-08-servidor-sin-reiniciar-tras-cambio-de-dos-mitades.md): el visor usó el JS nuevo mientras el servidor seguía con el código antiguo.
 - [pkill mató la shell propia](2026-12-08-pkill-mato-su-propia-shell.md): `pkill -f` coincidió con la línea de comandos de la shell del agente.
 - [tail perdió el resumen](2026-12-08-tail-perdio-el-resumen.md): una ejecución larga canalizada a `tail` no dejó nada que releer.
 - [Premisa falsa sobre el volumen](2026-10-01-premisa-falsa-aviso-volumen.md): un plan dio por medido un dato que se medía después.
@@ -22,12 +23,12 @@ Estas reglas viven solo aquí. Convertirlas en una prueba, una guarda de script 
 
 ## Por agente
 
-- `conductor`: [botón ◇ descrito sin leer su etiqueta](2026-12-08-boton-malla-no-es-explosionar.md), [pkill mató la shell propia](2026-12-08-pkill-mato-su-propia-shell.md), [tail perdió el resumen](2026-12-08-tail-perdio-el-resumen.md), [evidencia de otra generación](2026-10-02-evidencia-de-otra-generacion.md).
+- `conductor`: [servidor sin reiniciar tras un cambio de dos mitades](2026-12-08-servidor-sin-reiniciar-tras-cambio-de-dos-mitades.md), [botón ◇ descrito sin leer su etiqueta](2026-12-08-boton-malla-no-es-explosionar.md), [pkill mató la shell propia](2026-12-08-pkill-mato-su-propia-shell.md), [tail perdió el resumen](2026-12-08-tail-perdio-el-resumen.md), [evidencia de otra generación](2026-10-02-evidencia-de-otra-generacion.md).
 - `implement`: [script asignó el resultado](2026-12-08-script-asignaba-resultado.md), [formato rompió las claves compactas](2026-12-08-formato-rompio-claves-compactas.md), [distancia denormal como hueco](2026-09-28-distancia-denormal-como-hueco.md), [pruebas contra el backend vivo](2026-10-24-pruebas-contra-backend-vivo.md), [node test sin glob](2026-10-02-node-test-sin-glob.md), [módulo importado con tres versiones](2026-10-17-modulo-importado-con-tres-versiones.md).
 - `planning`: [premisa falsa sobre el volumen](2026-10-01-premisa-falsa-aviso-volumen.md).
 
 ## Por severidad
 
 - `riesgo-datos`: [pruebas contra el backend vivo](2026-10-24-pruebas-contra-backend-vivo.md).
-- `retrabajo`: [tail perdió el resumen](2026-12-08-tail-perdio-el-resumen.md), [script asignó el resultado](2026-12-08-script-asignaba-resultado.md), [formato rompió las claves compactas](2026-12-08-formato-rompio-claves-compactas.md), [premisa falsa sobre el volumen](2026-10-01-premisa-falsa-aviso-volumen.md), [distancia denormal como hueco](2026-09-28-distancia-denormal-como-hueco.md), [evidencia de otra generación](2026-10-02-evidencia-de-otra-generacion.md), [módulo importado con tres versiones](2026-10-17-modulo-importado-con-tres-versiones.md).
+- `retrabajo`: [servidor sin reiniciar tras un cambio de dos mitades](2026-12-08-servidor-sin-reiniciar-tras-cambio-de-dos-mitades.md), [tail perdió el resumen](2026-12-08-tail-perdio-el-resumen.md), [script asignó el resultado](2026-12-08-script-asignaba-resultado.md), [formato rompió las claves compactas](2026-12-08-formato-rompio-claves-compactas.md), [premisa falsa sobre el volumen](2026-10-01-premisa-falsa-aviso-volumen.md), [distancia denormal como hueco](2026-09-28-distancia-denormal-como-hueco.md), [evidencia de otra generación](2026-10-02-evidencia-de-otra-generacion.md), [módulo importado con tres versiones](2026-10-17-modulo-importado-con-tres-versiones.md).
 - `molestia`: [botón ◇ descrito sin leer su etiqueta](2026-12-08-boton-malla-no-es-explosionar.md), [pkill mató la shell propia](2026-12-08-pkill-mato-su-propia-shell.md), [node test sin glob](2026-10-02-node-test-sin-glob.md).
