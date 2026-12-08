@@ -650,6 +650,8 @@ a.fj-btn { text-decoration: none; }
 
 .fj-param__estado.is-error { color: var(--fj-err); }
 /* `aviso` del servidor (la operación salió bien pero no cambió nada) y cancelaciones: tono neutro, no error. */
+/* Selector doblado a propósito: sube la especificidad a (0,2,0) para ganar a reglas de color de una sola clase
+   (`.fj-ensamble-status`, `.fj-param__estado`, …) declaradas más abajo o en otras hojas, sin recurrir a !important. */
 .is-aviso.is-aviso { color: var(--fj-info); }
 .fj-feedback.is-aviso { background: var(--fj-info-soft); color: var(--fj-ink-1); }
 /* Ensamble: controles mecánicos compactos, compartidos por cada pestaña. */

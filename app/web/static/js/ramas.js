@@ -71,27 +71,30 @@ export class ForjaRamasControlador {
     await this._cargarPasos();
   }
 
-  async verRama(nombre) { this.vista = nombre; await this._cargarPasos(); }
+  async verRama(nombre) { this.aviso = ""; this.vista = nombre; await this._cargarPasos(); }
 
-  async alternarHitos() { this.soloHitos = !this.soloHitos; await this._cargarPasos(); }
+  async alternarHitos() { this.aviso = ""; this.soloHitos = !this.soloHitos; await this._cargarPasos(); }
 
-  async ponerHito(nombre, paso) { await crearHito(this.docId, nombre, paso); await this._cargarPasos(); }
+  async ponerHito(nombre, paso) { this.aviso = ""; await crearHito(this.docId, nombre, paso); await this._cargarPasos(); }
 
   async elegirPiezas(desde) {
+    this.aviso = "";
     const r = await compararEstados(this.docId, this.datos.activa, desde);
     this.eligiendo = { desde, piezas: r.piezas };
     this.fusion = null;
   }
 
   async previsualizarFusion(desde, piezas = null, estrategia = null) {
+    this.aviso = "";
     const plan = await fusionarRama(this.docId, { desde, piezas, estrategia, simular: true });
     this.aviso = textoAviso(plan);
     this.fusion = { desde, piezas, estrategia, plan };
     this.eligiendo = null;
-    await this.comparar(this.datos.activa, desde);
+    await this._comparar(this.datos.activa, desde); // sin limpiar: conserva el aviso de la fusión
   }
 
   async confirmarFusion(forzar = false) {
+    this.aviso = "";
     const { desde, piezas, estrategia } = this.fusion;
     const plan = await fusionarRama(this.docId, { desde, piezas, estrategia, forzar });
     this.aviso = textoAviso(plan);
@@ -105,6 +108,7 @@ export class ForjaRamasControlador {
   async crear(nombre, desde = null) { this.aviso = ""; await crearRama(this.docId, nombre, desde); await this.cargarInicial(); }
 
   async cambiar(nombre) {
+    this.aviso = "";
     const registro = await activarRama(this.docId, nombre);
     this.aviso = textoAviso(registro);
     this.avisos = Array.isArray(registro.avisos) ? registro.avisos : [];
@@ -116,6 +120,11 @@ export class ForjaRamasControlador {
   async borrar(nombre) { this.aviso = ""; await borrarRama(this.docId, nombre); await this.cargarInicial(); }
 
   async comparar(a, b) {
+    this.aviso = "";
+    await this._comparar(a, b);
+  }
+
+  async _comparar(a, b) {
     const resumen = await compararEstados(this.docId, a, b);
     const [mallaA, mallaB] = await Promise.all([mallaDeEstado(this.docId, a), mallaDeEstado(this.docId, b)]);
     this.comparando = { a, b, resumen };

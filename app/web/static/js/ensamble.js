@@ -1,9 +1,12 @@
 // Articulaciones y puente de suspensión: comparte la API utilizada por MCP.
 import { cabecerasConClave, esCancelacion, textoAviso, pintarEstado } from "./api.js?v=20261208";
+import { forgetSessionToken } from "./auth.js?v=20261208";
 
 async function request(path, method = "GET", data, withRevision = false) {
   const headers = method === "GET" ? {} : await cabecerasConClave("", { "Content-Type": "application/json" });
   const response = await fetch(path, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) });
+  // Una clave incorrecta se olvida para que la próxima vez se pida de nuevo (auth.js avisa de ello).
+  if (response.status === 401) forgetSessionToken();
   const result = await response.json();
   if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : JSON.stringify(result.detail));
   return withRevision ? { data: result, revision: response.headers.get("X-Forja-Revision") } : result;

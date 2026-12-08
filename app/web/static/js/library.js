@@ -1,4 +1,4 @@
-import { textoAviso, pintarEstado, listarDocumentos, conservarDocumento, enviarDocumentoAPapelera, listarPapelera, restaurarDePapelera, purgarDePapelera } from "./api.js?v=20261208";
+import { esCancelacion, describirFallo, textoAviso, pintarEstado, listarDocumentos, conservarDocumento, enviarDocumentoAPapelera, listarPapelera, restaurarDePapelera, purgarDePapelera } from "./api.js?v=20261208";
 
 export function latestStep(documents) {
   return documents.filter(doc => /^(step|stp)$/i.test(doc.formato ?? doc.nombre.split('.').pop()))
@@ -85,6 +85,11 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
   document.body.append(dialog);
   const grid = dialog.querySelector('.fj-gallery-grid');
   const status = dialog.querySelector('[role=status]');
+  // Una cancelación muestra siempre MENSAJE_CANCELADO en tono neutro, nunca como fallo.
+  const fallo = (prefijo, error) => {
+    const { texto, tipo } = describirFallo(prefijo, error);
+    pintarEstado(status, texto, tipo === "aviso" ? "aviso" : "");
+  };
   const search = dialog.querySelector('input[type=search]');
   const subtitle = dialog.querySelector('header p');
   const papeleraToggle = dialog.querySelector('[data-papelera]');
@@ -157,8 +162,8 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
       if (!card) render();
       status.textContent = `Se movió «${doc.nombre}» a la papelera. Puedes restaurarla.`;
     } catch (error) {
-      status.textContent = `No se movió el documento: ${error.message}`;
-      if (!dialog.open) window.alert(status.textContent);
+      fallo(`No se movió el documento`, error);
+      if (!dialog.open && !esCancelacion(error)) window.alert(status.textContent);
     } finally { deleting = false; }
   }
 
@@ -168,7 +173,7 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
     try {
       respuesta = await conservarDocumento(doc.id);
     } catch (error) {
-      status.textContent = `No se conservó «${doc.nombre}»: ${error.message}`;
+      fallo(`No se conservó «${doc.nombre}»`, error);
       return;
     }
     await refresh();
@@ -188,7 +193,7 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
       renderTrash();
       status.textContent = `Se restauró «${doc.nombre}» en la galería.`;
     } catch (error) {
-      status.textContent = `No se restauró el documento: ${error.message}`;
+      fallo(`No se restauró el documento`, error);
     } finally { deleting = false; }
   }
 
@@ -202,7 +207,7 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
       renderTrash();
       status.textContent = `Se eliminó «${doc.nombre}» para siempre. No se puede recuperar desde Forja.`;
     } catch (error) {
-      status.textContent = `No se eliminó el documento: ${error.message}`;
+      fallo(`No se eliminó el documento`, error);
     } finally { deleting = false; }
   }
 

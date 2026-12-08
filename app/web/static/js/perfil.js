@@ -1,7 +1,7 @@
 // Forja — panel «Perfil de impresora» (fdm-A): ver el perfil de tolerancias
 // activo, generar la probeta de calibración y capturar las mediciones.
 // Las funciones puras (compensar, construirMediciones) no tocan el DOM.
-import { obtenerTokenSesion } from "./api.js?v=20261208";
+import { cabecerasConClave, describirFallo } from "./api.js?v=20261208";
 
 const CLAVE_TOKEN_SESION = "fj_token";
 
@@ -53,12 +53,11 @@ async function pedir(url, opciones = {}) {
   return resp.json();
 }
 
-async function postConToken(url, cuerpo) {
-  const token = (await obtenerTokenSesion()).trim();
-  if (!token) throw new Error("Operación cancelada: no se proporcionó la clave de edición");
+export async function postConToken(url, cuerpo) {
+  const headers = await cabecerasConClave("", { "Content-Type": "application/json" });
   return pedir(url, {
     method: "POST",
-    headers: { "X-Forja-Token": token, "Content-Type": "application/json" },
+    headers,
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
 }
@@ -97,7 +96,8 @@ export function iniciarPanelPerfil({ boton, dialogo, abrirDocumento }) {
   const estado = dialogo.querySelector("#fj-perfil-estado");
   const avisar = (texto, error = false) => {
     estado.textContent = texto;
-    estado.classList.toggle("is-error", error);
+    estado.classList.toggle("is-error", error === true || error === "error");
+    estado.classList.toggle("is-aviso", error === "aviso");
   };
 
   async function pintar() {
@@ -167,7 +167,8 @@ export function iniciarPanelPerfil({ boton, dialogo, abrirDocumento }) {
         dialogo.close();
         await abrirDocumento(doc.id);
       } catch (err) {
-        avisar(`No se pudo generar la probeta: ${err.message}`, true);
+        const f = describirFallo("No se pudo generar la probeta", err);
+        avisar(f.texto, f.tipo);
       } finally {
         btnProbeta.disabled = false;
       }
@@ -195,7 +196,8 @@ export function iniciarPanelPerfil({ boton, dialogo, abrirDocumento }) {
         await pintar();
         avisar("Perfil guardado y activo: los scripts nuevos ya lo usan.");
       } catch (err) {
-        avisar(`No se pudo guardar: ${err.message}`, true);
+        const f = describirFallo("No se pudo guardar", err);
+        avisar(f.texto, f.tipo);
       } finally {
         btnGuardar.disabled = false;
       }

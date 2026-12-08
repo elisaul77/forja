@@ -3,7 +3,7 @@
 // Nada de lo que aquí se guarda se envía a una IA: queda disponible para el
 // agente cuando el usuario le pide revisar Forja (contexto_diseno).
 import { requestSessionToken, forgetSessionToken } from "./auth.js?v=20261208";
-import { restaurarDocumento, OperacionCancelada, esCancelacion, textoAviso } from "./api.js?v=20261208";
+import { restaurarDocumento, OperacionCancelada, esCancelacion, textoAviso, crearRecolectorAviso } from "./api.js?v=20261208";
 
 const controllers = new Map();
 const draftsByDocument = new Map();
@@ -299,7 +299,7 @@ function el(tag, text, attrs = {}) {
 /** `token` por defecto solo en métodos que no son GET (ADR-0005). Las
  * indicaciones del usuario pasan `{ token: false }`: explicar algo no cambia
  * la geometría ni el estado protegido. */
-async function request(path, method = "GET", body, { token = method !== "GET", reason = "" } = {}) {
+export async function request(path, method = "GET", body, { token = method !== "GET", reason = "", alAviso } = {}) {
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
   if (token) {
@@ -328,26 +328,25 @@ async function request(path, method = "GET", body, { token = method !== "GET", r
     throw error;
   }
   const cuerpo = await response.json();
-  // Cualquier respuesta con `aviso` (operación sin efecto) lo deja para que `act` lo muestre.
+  // El `aviso` (operación sin efecto) solo se entrega a quien lo pidió con `alAviso`: la tarea
+  // de `act` que hizo esta petición. Las lecturas y las consultas de fondo no pasan `alAviso`.
   const aviso = textoAviso(cuerpo);
-  if (aviso) avisoPendiente = aviso;
+  if (aviso && alAviso) alAviso(aviso);
   return cuerpo;
 }
-// Último `aviso` recibido por `request`; `act` lo recoge tras cada acción.
-let avisoPendiente = "";
 const docPath = (docId) => `/documentos/${encodeURIComponent(docId)}/design`;
 
 /** Crea una indicación: `{text, marks?, piece?, points?, images?}`. Devuelve el read() completo. */
-export function createIntent(docId, body) {
-  return request(`${docPath(docId)}/intents`, "POST", body, { token: false });
+export function createIntent(docId, body, alAviso) {
+  return request(`${docPath(docId)}/intents`, "POST", body, { token: false, alAviso });
 }
 /** Acción del usuario sobre una indicación: reply | attach | resolve | reopen | dismiss | edit. */
-export function sendIntentAction(docId, intentId, body) {
+export function sendIntentAction(docId, intentId, body, alAviso) {
   return request(
     `${docPath(docId)}/intents/${encodeURIComponent(intentId)}/user`,
     "POST",
     body,
-    { token: false },
+    { token: false, alAviso },
   );
 }
 /** Piezas del documento abierto (vacío hasta que el panel se haya cargado). */
@@ -465,6 +464,7 @@ class Workspace {
     this.base = docPath(entry.ficha.id);
     this.drafts = draftsFor(entry.ficha.id);
     this.busy = false;
+    this.recolector = null; // solo existe mientras corre una acción (`act`)
     this.pending = false;
     this.data = null;
     this.candidates = [];
@@ -552,7 +552,7 @@ class Workspace {
   }
   /** Guarda el bloque `design` completo (PUT con revisiones). */
   async saveDesign(reason = "Guardar cambios en el diseño") {
-    this.data = await request(this.base, "PUT", {
+    this.data = await this._pedir(this.base, "PUT", {
       revision: this.data.revision,
       state_revision: this.data.state_revision,
       design: this.data.design,
@@ -565,18 +565,26 @@ class Workspace {
       return;
     }
     this.busy = true;
-    avisoPendiente = "";
+    // Recolector de ESTA acción: solo recoge el aviso de las peticiones que la propia tarea hace.
+    const recolector = crearRecolectorAviso();
+    this.recolector = recolector;
     try {
       await task();
       // El aviso sustituye al mensaje de éxito de la tarea: nunca se muestran los dos.
-      if (avisoPendiente) this.notify(avisoPendiente, false, true);
+      if (recolector.texto) this.notify(recolector.texto, false, true);
     } catch (error) {
       if (esCancelacion(error)) this.notify(error.message, false, true);
       else this.notify(error.message, true);
     } finally {
       this.busy = false;
+      this.recolector = null;
     }
     await this.load();
+  }
+  /** Petición que cambia algo, hecha por una tarea de `act`: su `aviso` va al recolector de la acción. */
+  _pedir(path, method, body, opciones = {}) {
+    const recoge = method !== "GET" && !body?.background;
+    return request(path, method, body, { ...opciones, alAviso: recoge ? this.recolector?.registrar : undefined });
   }
   notify(text, error = false, aviso = false) {
     this.notice = { text, error, aviso };
@@ -587,7 +595,7 @@ class Workspace {
     }
   }
   async _query(query, background = false) {
-    const result = await request(this.base + "/query", "POST", {
+    const result = await this._pedir(this.base + "/query", "POST", {
       revision: this.data.revision,
       queries: [query],
       background,
@@ -624,7 +632,7 @@ class Workspace {
   }
   _intentAction(intentId, body, message) {
     return this.act(async () => {
-      await sendIntentAction(this.entry.ficha.id, intentId, body);
+      await sendIntentAction(this.entry.ficha.id, intentId, body, this.recolector?.registrar);
       this.notify(message);
     });
   }
@@ -787,7 +795,7 @@ class Workspace {
           text: value,
           ...(pieza ? { piece: pieza } : {}),
           ...(this.photos.length ? { images: [...this.photos] } : {}),
-        });
+        }, this.recolector?.registrar);
         const pendiente = pendientes.get(this.entry.ficha.id);
         if (pendiente) pendiente.pieza = null;
         this.photos = [];
@@ -893,7 +901,7 @@ class Workspace {
         this.act(async () => {
           const value = reply.value.trim();
           if (!value) throw new Error("Escribe la respuesta");
-          await sendIntentAction(this.entry.ficha.id, intent.id, { action: "reply", text: value });
+          await sendIntentAction(this.entry.ficha.id, intent.id, { action: "reply", text: value }, this.recolector?.registrar);
           this.drafts.forget(replyKey);
           this.notify("Respuesta guardada para el agente.");
         }),
@@ -915,7 +923,7 @@ class Workspace {
           this.act(async () => {
             if ((intent.images ?? []).length >= MAX_PHOTOS) throw new Error("Máximo seis fotos por indicación");
             const image = await this._uploadPhoto(file);
-            await sendIntentAction(this.entry.ficha.id, intent.id, { action: "attach", images: [image] });
+            await sendIntentAction(this.entry.ficha.id, intent.id, { action: "attach", images: [image] }, this.recolector?.registrar);
             this.notify("Foto añadida a la indicación.");
           }),
         ),
@@ -1010,14 +1018,14 @@ class Workspace {
   }
   _applyCandidate(id) {
     return this.act(async () => {
-      await request(`${this.base}/candidates/${encodeURIComponent(id)}/apply`, "POST", undefined, { reason: "Aceptar una propuesta cambia la geometría" });
+      await this._pedir(`${this.base}/candidates/${encodeURIComponent(id)}/apply`, "POST", undefined, { reason: "Aceptar una propuesta cambia la geometría" });
       this._clearPreview();
       this.notify("Propuesta aplicada. Revisa el modelo y confirma si queda bien.");
     });
   }
   _discardCandidate(id) {
     return this.act(async () => {
-      await request(`${this.base}/candidates/${encodeURIComponent(id)}`, "DELETE", undefined, { reason: "Descartar una propuesta preparada" });
+      await this._pedir(`${this.base}/candidates/${encodeURIComponent(id)}`, "DELETE", undefined, { reason: "Descartar una propuesta preparada" });
       if (this.previewId === id) this._clearPreview();
       this.notify("Propuesta descartada.");
     });
@@ -1057,7 +1065,7 @@ class Workspace {
           await createIntent(this.entry.ficha.id, {
             text: mark.comentario || "(sin texto)",
             marks: [mark.n],
-          });
+          }, this.recolector?.registrar);
           this.notify("Marca convertida en indicación.");
         }),
       );
@@ -1194,7 +1202,7 @@ class Workspace {
     if (["queued", "running"].includes(job.state))
       button(zone, "Cancelar análisis", () =>
         this.act(async () => {
-          this.outputs.print = { type: "job", data: await request(`/design/jobs/${encodeURIComponent(job.id)}/cancel`, "POST") };
+          this.outputs.print = { type: "job", data: await this._pedir(`/design/jobs/${encodeURIComponent(job.id)}/cancel`, "POST") };
           this.notify("Cancelación solicitada; terminará al salir del cálculo actual.");
         }),
       );
@@ -1471,7 +1479,7 @@ class Workspace {
     );
   }
   async _prepare(operation, extra = {}) {
-    await request(this.base + "/candidates", "POST", {
+    await this._pedir(this.base + "/candidates", "POST", {
       revision: this.data.revision,
       state_revision: this.data.state_revision,
       request_id: crypto.randomUUID(),

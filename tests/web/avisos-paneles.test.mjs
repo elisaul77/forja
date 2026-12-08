@@ -162,3 +162,39 @@ test('materiales: el aviso de guardar aparece una vez en el estado del panel de 
   const otro = buscar(globalThis.document.getElementById('fj-panel-piezas'), (n) => n.getAttribute?.('role') === 'status');
   assert.equal(otro.classList.contains('is-aviso'), false);
 });
+
+test('crearRecolectorAviso: solo guarda lo que se le registra, ignora vacíos', () => {
+  const c = api.crearRecolectorAviso();
+  assert.equal(c.texto, '');
+  c.registrar('');
+  c.registrar(undefined);
+  assert.equal(c.texto, '');
+  c.registrar('  sin efecto ');
+  assert.equal(c.texto, 'sin efecto');
+});
+
+test('design.request: el aviso solo llega a quien lo pide con alAviso (una lectura o consulta de fondo no lo registra)', async () => {
+  const { request } = await import('../../app/web/static/js/design.js');
+  globalThis.sessionStorage = memoriaSesion('dummy-clave');
+  globalThis.fetch = async () => respuestaJson({ aviso: 'ajeno', ok: true });
+  const propio = api.crearRecolectorAviso();
+  const ajeno = api.crearRecolectorAviso();
+  // Una petición que no pasa alAviso (lectura / fondo) no toca a nadie.
+  await request('/documentos/d/design');
+  assert.equal(propio.texto, '');
+  // Solo la petición de la tarea entrega su aviso a su recolector.
+  await request('/documentos/d/design', 'PUT', {}, { alAviso: propio.registrar });
+  assert.equal(propio.texto, 'ajeno');
+  assert.equal(ajeno.texto, '');
+});
+
+test('ramas: cada acción del panel borra el aviso anterior', async () => {
+  tokenYFetch((url) => (url.includes('/pasos') ? { pasos: [] } : { ramas: [], activa: 'main' }));
+  const ctl = new ForjaRamasControlador('d', async () => {}, async () => {});
+  ctl.datos = { ramas: [{ nombre: 'main' }], activa: 'main' };
+  for (const accion of [() => ctl.verRama('main'), () => ctl.alternarHitos(), () => ctl.cambiar('main')]) {
+    ctl.aviso = 'viejo';
+    await accion().catch(() => {});
+    assert.equal(ctl.aviso, '', 'el aviso viejo no sobrevive a la acción');
+  }
+});

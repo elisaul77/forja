@@ -41,10 +41,33 @@ export async function cabecerasConClave(motivo = "", extra = {}) {
   return { ...extra, "X-Forja-Token": token };
 }
 
+/**
+ * Texto y tono de un fallo para pintarlo: una cancelación es siempre `MENSAJE_CANCELADO` en tono
+ * neutro ("aviso"), sin el prefijo de fallo; cualquier otro error lleva `prefijo` y tono "error".
+ */
+export function describirFallo(prefijo, error) {
+  if (esCancelacion(error)) return { texto: MENSAJE_CANCELADO, tipo: "aviso" };
+  return { texto: `${prefijo}: ${error.message}`, tipo: "error" };
+}
+
 /** `aviso` del servidor (frase corta: la operación salió bien pero no cambió nada) o "". */
 export function textoAviso(respuesta) {
   const texto = respuesta && typeof respuesta.aviso === "string" ? respuesta.aviso.trim() : "";
   return texto;
+}
+
+/**
+ * Recolector del `aviso` de UNA acción: solo guarda lo que le entregan las peticiones de esa
+ * acción (`registrar`), así un aviso de otra petición (lectura, consulta de fondo) no lo pisa.
+ */
+export function crearRecolectorAviso() {
+  const recolector = {
+    texto: "",
+    registrar(texto) {
+      if (typeof texto === "string" && texto.trim()) recolector.texto = texto.trim();
+    },
+  };
+  return recolector;
 }
 
 /**
