@@ -2,14 +2,13 @@
 
 Mounted by `app/main.py` as a plain route at `/mcp` on the existing port
 (container 8000 -> host 8710), so the Forja tools survive a container
-restart: there is no long-lived per-session process to lose (the stdio
-transport, `docker exec -i forja python -m mcp_server.server`, remains as a
-fallback).
+restart: there is no long-lived per-session process to lose. This is the
+only transport; stdio was retired (ADR-0035).
 
 Design points (see ADR-0008 for the full reasoning):
 
 - **Single source of truth**: the server is built with
-  `mcp_server.server.crear_servidor()`, the same function stdio uses.
+  `mcp_server.server.crear_servidor()`, the same function the module-level `mcp` uses.
 - **Lifespan**: a `StreamableHTTPSessionManager` can only `run()` once, so
   `ciclo_de_vida()` builds a *fresh* server + manager each time the
   FastAPI lifespan starts (uvicorn start, or each `with TestClient(app)`

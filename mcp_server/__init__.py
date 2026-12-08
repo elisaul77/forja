@@ -1,18 +1,15 @@
 """Forja MCP server package.
 
-Runs as `python -m mcp_server.server` **inside** the `forja` Docker
-container (ADR-0004), registered with Claude Code over stdio:
+The MCP server is served by the `forja` container itself over Streamable
+HTTP at `/mcp` (ADR-0008, ADR-0035); see `mcp_server/http_app.py`. Register
+it with:
 
-    claude mcp add forja -- docker exec -i forja python -m mcp_server.server
+    claude mcp add --transport http forja-http http://localhost:8710/mcp --header "X-Forja-Token: <token>"
 
-Process-model note (documented here rather than editing the immutable
-ADR-0004): `docker exec -i` starts a *new* OS process for the MCP server,
-separate from the `uvicorn` process already running as the container's
-entrypoint. The document registry in `app/documents.py` is an in-memory
-dict local to that uvicorn process, so the two processes do **not** share
-Python state even though they share a container. To keep the MCP-created
-documents visible in the web viewer (and vice versa), `mcp_server.client`
-talks to the FastAPI backend over `http://localhost:8000` (the loopback
-interface inside the container) instead of importing `app/documents.py`
-in-process. See `mcp_server/client.py` and DEVIATIONS in the Phase 3 report.
+The stdio transport (`docker exec -i forja python -m mcp_server.server`) is
+retired: `python -m mcp_server.server` exits with an error (ADR-0035).
+
+`mcp_server.client` talks to the FastAPI backend over `http://localhost:8000`
+(loopback inside the container); the tools never import `app/documents.py`
+in-process. See `mcp_server/client.py`.
 """

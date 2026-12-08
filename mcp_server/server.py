@@ -1,16 +1,14 @@
-"""Forja MCP server: one tool registry, two transports (ADR-0004/0005/0008).
+"""Forja MCP server: one tool registry, served only over HTTP (ADR-0035).
 
 `crear_servidor()` is the single source of truth for the server metadata and
-the tool registrations (47 since the collaboration tools). Both transports build from it:
+the tool registrations (47 since the collaboration tools). The only transport
+is **Streamable HTTP** (ADR-0008): `mcp_server/http_app.py` builds a fresh
+instance with `crear_servidor()` inside the FastAPI lifespan and serves it at
+`POST /mcp` on the existing port (8710 on the host), stateless, so a container
+restart is invisible to the client beyond one failed request.
 
-- **stdio** (fallback): `python -m mcp_server.server`, launched by Claude
-  Code via `docker exec -i forja python -m mcp_server.server` -- a
-  per-session process that dies with the container.
-- **Streamable HTTP** (preferred since Phase 5D, ADR-0008):
-  `mcp_server/http_app.py` builds a fresh instance with `crear_servidor()`
-  inside the FastAPI lifespan and serves it at `POST /mcp` on the existing
-  port (8710 on the host), stateless, so a container restart is invisible
-  to the client beyond one failed request.
+The stdio transport (`python -m mcp_server.server` via `docker exec -i`) is
+retired: `main()` starts nothing and exits with an error (ADR-0035).
 
 The tool table registered below MUST stay in sync with the tool table in
 `~/.claude/skills/forja/SKILL.md` (Phase 3 contract: no drift). `captura`
@@ -23,6 +21,8 @@ expose assemblies and the read-only local-service bridges.
 """
 from __future__ import annotations
 
+import sys
+
 from mcp.server.mcpserver import MCPServer
 
 from mcp_server import tools
@@ -30,7 +30,7 @@ from mcp_server import tools
 
 def crear_servidor() -> MCPServer:
     """Build a new `MCPServer` with Forja's metadata and all its tools
-    registered. Called once per process for stdio (module-level `mcp`) and
+    registered. Used for the module-level `mcp` (imported by tests) and
     once per FastAPI lifespan for HTTP (a `StreamableHTTPSessionManager`
     can only `run()` once, so each lifespan needs its own instance)."""
     servidor = MCPServer(
@@ -134,8 +134,18 @@ def crear_servidor() -> MCPServer:
 mcp = crear_servidor()
 
 
+MENSAJE_STDIO_RETIRADO = (
+    "transporte stdio retirado: registra forja-http "
+    "(ver guia docs/wiki/guia/conectar-agente.md). "
+    "Si lo registraste con `docker exec`, quita ese registro en tu terminal: "
+    "`claude mcp remove forja`."
+)
+
+
 def main() -> None:
-    mcp.run(transport="stdio")
+    """Stdio is retired (ADR-0035): start no transport, read no secret, fail."""
+    print(MENSAJE_STDIO_RETIRADO, file=sys.stderr)
+    raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -1,14 +1,11 @@
 """Phase 3 MCP tests.
 
 These exercise `mcp_server.tools`/`mcp_server.client` against the **live**
-`uvicorn` process already running as the container's entrypoint (PID 1) —
-that is the whole point of ADR-0004's process model as clarified for MCP:
-`docker exec -i forja python -m mcp_server.server` starts a separate OS
-process from the web server, so the only way MCP-created documents show up
-in `GET /documentos`/the web viewer is by talking to that same live process
-over `http://localhost:8000` (see `mcp_server/__init__.py`). Running
-`pytest tests/ -q` via `docker compose exec forja ...` satisfies this: the
-container's CMD (uvicorn) is already up.
+`uvicorn` process (the container's entrypoint, or the hermetic backend that
+`scripts/test.sh` starts): the tools talk to that live process over
+`http://localhost:8000` so MCP-created documents show up in
+`GET /documentos`/the web viewer (see `mcp_server/__init__.py`). MCP is
+served only over HTTP (ADR-0035).
 """
 from __future__ import annotations
 
