@@ -7,6 +7,7 @@ import contextlib
 import logging
 import os
 from collections.abc import AsyncIterator
+from email.utils import parsedate
 from importlib import metadata
 from pathlib import Path
 
@@ -178,13 +179,27 @@ app.mount("/static", _RevalidatedStaticFiles(directory=str(WEB_DIR / "static")),
 app.router.routes.append(Route("/mcp", endpoint=app_mcp_http, methods=["POST"]))
 
 
+def _no_modificado(response_headers, request_headers) -> bool:
+    """True when the request's validators match the response's (same semantics
+    as Starlette's `StaticFiles.is_not_modified`): `If-None-Match` against the
+    ETag, else `If-Modified-Since` against Last-Modified."""
+    if if_none_match := request_headers.get("if-none-match"):
+        return response_headers["etag"] in [tag.strip(" W/") for tag in if_none_match.split(",")]
+    try:
+        desde = parsedate(request_headers["if-modified-since"])
+        modificado = parsedate(response_headers["last-modified"])
+    except KeyError:
+        return False
+    return desde is not None and modificado is not None and desde >= modificado
+
+
 @app.get("/")
 def index(request: Request) -> Response:
     ruta = WEB_DIR / "index.html"
     response = FileResponse(str(ruta), stat_result=os.stat(ruta), headers={"Cache-Control": "no-cache"})
     # FileResponse never answers conditional requests (StaticFiles does that
-    # itself), so reuse Starlette's own check to return 304 for index.html.
-    if _RevalidatedStaticFiles.is_not_modified(None, response.headers, request.headers):
+    # itself), so answer 304 for index.html with the same check.
+    if _no_modificado(response.headers, request.headers):
         return Response(status_code=304, headers={
             k: v for k, v in response.headers.items()
             if k in ("cache-control", "etag", "last-modified")

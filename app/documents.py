@@ -1119,7 +1119,9 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
             _recordar_script(body.documento_id)
             confirmar_revision(body.documento_id)
         respuesta = {**registro_actualizado, "revision": _revisiones.get(body.documento_id)}
-        if not body.ensayo and respuesta["revision"] == revision_antes:
+        # None on either side means "unknown", never "unchanged".
+        if (not body.ensayo and respuesta["revision"] is not None
+                and revision_antes is not None and respuesta["revision"] == revision_antes):
             respuesta = avisos.sin_efecto(respuesta, avisos.SCRIPT_MISMA_PIEZA)
         return _con_ignorados(respuesta)
 
@@ -1384,7 +1386,9 @@ def _aplicar_parametros_bloqueado(
         parametros.quitar_geometria_editada(doc_id)  # G4: script rebuilt everything
         confirmar_revision(doc_id)
     respuesta = {**registro, "revision": _revisiones.get(doc_id), "valores": valores, "ms": ms}
-    if respuesta["revision"] == revision_antes:
+    # None on either side means "unknown", never "unchanged".
+    if (respuesta["revision"] is not None and revision_antes is not None
+            and respuesta["revision"] == revision_antes):
         if valores != valores_antes:
             respuesta["aviso"] = PARAMETROS_SIN_EFECTO
         else:

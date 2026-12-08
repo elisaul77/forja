@@ -127,7 +127,7 @@ def test_mcp_http_token_incorrecto_401(cliente):
 
 
 @pytest.mark.parametrize("estilo", ["x-forja-token", "bearer"])
-def test_mcp_http_initialize_y_lista_20_herramientas(cliente, estilo):
+def test_mcp_http_initialize_y_lista_todas_las_herramientas(cliente, estilo):
     token = auth.obtener_token()
     cabecera = {"X-Forja-Token": token} if estilo == "x-forja-token" else {"Authorization": f"Bearer {token}"}
     headers = {"Accept": _ACCEPT, **cabecera}

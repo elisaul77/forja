@@ -690,3 +690,36 @@ def test_puentes_y_ensamble_degrada_sin_backend(monkeypatch):
     for resultado in (tools.puentes(), tools.ensamble("cualquiera"), tools.suspension()):
         assert resultado["error"] is True
         assert "Traceback" not in resultado["mensaje"] and resultado["mensaje"]
+
+
+class _RespuestaFalsa:
+    def __init__(self, cuerpo):
+        self.status_code, self._cuerpo = 200, cuerpo
+
+    def json(self):
+        return self._cuerpo
+
+
+def _parametros_con_avisos(monkeypatch, aviso_valores, aviso_materiales):
+    """`client.parametros` with both HTTP legs faked (no backend, no token)."""
+    class _Cliente:
+        def __init__(self, *a, **k): ...
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def post(self, ruta, **k):
+            return _RespuestaFalsa({"materiales": {"a": "pla"}, **({"aviso": aviso_materiales} if aviso_materiales else {})})
+
+    monkeypatch.setattr(client.httpx, "Client", _Cliente)
+    monkeypatch.setattr(client, "_headers_con_token", lambda: {})
+    monkeypatch.setattr(client, "_parametros", lambda *a, **k: {"id": "x", **({"aviso": aviso_valores} if aviso_valores else {})})
+    return client.parametros("x", {"alto": 1}, materiales={"a": "pla"})
+
+
+def test_parametros_une_avisos_de_valores_y_materiales(monkeypatch):
+    r = _parametros_con_avisos(monkeypatch, "aviso valores", "aviso materiales")
+    assert r["aviso"] == "aviso valores · aviso materiales"
+
+
+def test_parametros_solo_aviso_de_materiales(monkeypatch):
+    r = _parametros_con_avisos(monkeypatch, None, "aviso materiales")
+    assert r["aviso"] == "aviso materiales"
