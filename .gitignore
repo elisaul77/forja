@@ -28,4 +28,5 @@ plans/evidencia/
 # Local configuration and private working notes
 .env
 plans/
-.claude/
+.claude/*
+!.claude/agents/
