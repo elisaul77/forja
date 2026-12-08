@@ -30,6 +30,7 @@ import papelera
 import papelera_routes
 import perfiles
 import ramas
+import rutas_analisis
 import fusion
 import galeria_ejemplos
 import historial_grafo
@@ -74,6 +75,7 @@ async def _ciclo_de_vida(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Forja", lifespan=_ciclo_de_vida)
 app.include_router(documents.router)
+app.include_router(rutas_analisis.router)
 app.include_router(design_routes.router)
 app.include_router(notes.router)
 app.include_router(assembly_routes.router)
