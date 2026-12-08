@@ -21,11 +21,14 @@ Para una ejecución larga, redirige la salida a un archivo (`> archivo 2>&1`) y 
 
 ## La suite hermética
 
-`scripts/test.sh` levanta el servicio `test` del `docker-compose.yml` (perfil `test`, que `docker compose up` no arranca) con `--build`. Ese contenedor:
+`scripts/test.sh` crea, en cada ejecución, un proyecto de compose propio (`forja-test-<pid>`) con el perfil `test`, que `docker compose up` no arranca. Construye la imagen (`--build`), recrea su sandbox con ella y lanza el servicio `test`. Al terminar, con éxito, con fallo o con Ctrl-C, borra contenedores, red y volumen de esa ejecución. Dos ejecuciones a la vez no se pisan, y ninguna toca `forja` ni `forja-sandbox` vivos ni su volumen `staging`.
+
+El contenedor `test`:
 
 - **No monta** `documentos_data` ni el volumen de secretos.
 - Ejecuta `tests/hermetico.sh`, que levanta **su propio** backend `uvicorn` en `127.0.0.1:8001` con datos temporales (`/work/datos-backend`) y un token desechable generado al vuelo.
-- Comparte el volumen `staging` con el sandbox vivo (`forja-sandbox`) y no arranca otro ejecutor.
+- Usa el volumen `staging_pruebas`, propio de la ejecución, y un sandbox propio (`forja-sandbox-t1`) con el mismo endurecimiento que el vivo (usuario 65534, sin red, raíz de solo lectura, sin capacidades), construido con el código del árbol actual. Reiniciar `forja` en vivo a mitad de una ejecución ya no destruye los trabajos de la prueba.
+- Si falta el sandbox de pruebas, `hermetico.sh` falla (código 9) en lugar de saltar tests.
 - Si algo falla, imprime las últimas líneas del log de su backend.
 
 ## La guarda de `tests/conftest.py`

@@ -1,3 +1,19 @@
+# Endurecimiento comun del sandbox (ADR-0013): lo comparten el sandbox vivo y
+# los sandboxes de las pruebas (perfil `test`), para que no se separen.
+x-sandbox: &sandbox
+  image: forja-forja:latest
+  pull_policy: never
+  entrypoint: ["python", "-P", "-m", "sandbox.ejecutor"]
+  working_dir: /app
+  user: "65534:65534"
+  network_mode: none
+  read_only: true
+  tmpfs:
+    - /tmp:size=512m,mode=1777
+  pids_limit: 128
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   forja:
     build:
@@ -46,8 +62,9 @@ services:
   # Suite de tests (AGENTS.md: `scripts/test.sh`). Solo con el perfil `test`:
   # `docker compose up` no lo arranca. Contenedor propio: NO monta
   # documentos_data ni los secretos, y su backend de prueba (tests/hermetico.sh)
-  # escucha en su propio 127.0.0.1 con datos temporales. Comparte el sandbox
-  # vivo por el volumen staging.
+  # escucha en su propio 127.0.0.1 con datos temporales. Habla con sandboxes
+  # PROPIOS (forja-sandbox-tK, abajo) por el volumen staging_pruebas: nunca con
+  # el sandbox vivo ni su volumen `staging` (ADR-0036).
   test:
     profiles: ["test"]
     build:
@@ -56,6 +73,9 @@ services:
     image: forja-forja:latest
     pull_policy: never
     entrypoint: ["sh", "/tests/hermetico.sh"]
+    # Red `bridge` por defecto de docker, no una red por proyecto: cada ejecucion
+    # tiene su proyecto y las redes por proyecto agotan los rangos de direcciones.
+    network_mode: bridge
     working_dir: /tests
     volumes:
       - ./app:/app
@@ -64,26 +84,19 @@ services:
       # Galería de ejemplos: el bind de ./app oculta /app/ejemplos de la imagen.
       - ./ejemplos:/app/ejemplos:ro
       - ${FORJA_FUENTES:-./fuentes}:/data/fuentes:ro
-      - staging:/staging
+      - staging_pruebas:/staging
     extra_hosts: ["host.docker.internal:host-gateway"]
+    # Perfil "moderado" (T5): 0,6 GB al arrancar; TestClient en proceso + su uvicorn.
+    mem_limit: 4g
+    memswap_limit: 4g
+    cpus: 4.0
 
   # Untrusted user scripts (F0.2, ADR-0013): same image, its own /app (the
   # image's, not the bind mount: rebuild after changing app/sandbox/), no
   # network, read-only root, no data/fonts/secret, only the staging volume.
   forja-sandbox:
-    image: forja-forja:latest
-    pull_policy: never
+    <<: *sandbox
     container_name: forja-sandbox
-    entrypoint: ["python", "-P", "-m", "sandbox.ejecutor"]
-    working_dir: /app
-    user: "65534:65534"
-    network_mode: none
-    read_only: true
-    tmpfs:
-      - /tmp:size=512m,mode=1777
-    pids_limit: 128
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
     # Limites (perfil "moderado", T5): el hijo tiene RLIMIT_DATA 1,5 GB (con
     # ~0,42 GB de imports medidos) + /tmp tmpfs 512 MB, que cuenta en el cgroup,
     # + ejecutor ~90 MB. El hijo tiene un solo hilo: 2 CPU sobran. Sin swap.
@@ -102,6 +115,55 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # Sandboxes de las pruebas (T3a, ADR-0036): el mismo endurecimiento que
+  # forja-sandbox (ancla x-sandbox), sin container_name (un proyecto de compose
+  # por ejecucion), con SU volumen staging_pruebas y su propio socket. Los crea
+  # y los borra scripts/test.sh con la imagen recien construida; hermetico.sh
+  # prepara /staging/ejecutor-tK. Un trabajo a la vez por contenedor, como el vivo.
+  forja-sandbox-t1:
+    <<: *sandbox
+    profiles: ["test"]
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    cpus: 1.5
+    volumes:
+      - staging_pruebas:/staging
+    environment:
+      FORJA_SANDBOX_SOCKET: /staging/ejecutor-t1/ejecutor.sock
+
+  forja-sandbox-t2:
+    <<: *sandbox
+    profiles: ["test"]
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    cpus: 1.5
+    volumes:
+      - staging_pruebas:/staging
+    environment:
+      FORJA_SANDBOX_SOCKET: /staging/ejecutor-t2/ejecutor.sock
+
+  forja-sandbox-t3:
+    <<: *sandbox
+    profiles: ["test"]
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    cpus: 1.5
+    volumes:
+      - staging_pruebas:/staging
+    environment:
+      FORJA_SANDBOX_SOCKET: /staging/ejecutor-t3/ejecutor.sock
+
+  forja-sandbox-t4:
+    <<: *sandbox
+    profiles: ["test"]
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    cpus: 1.5
+    volumes:
+      - staging_pruebas:/staging
+    environment:
+      FORJA_SANDBOX_SOCKET: /staging/ejecutor-t4/ejecutor.sock
+
   # HTTPS para la realidad aumentada del teléfono («En mi espacio»): WebXR
   # solo funciona en contexto seguro. Proxy puro hacia forja, sin datos.
   forja-https:
@@ -117,5 +179,6 @@ services:
 
 volumes:
   staging:
+  staging_pruebas:
   secretos:
   caddy_data:

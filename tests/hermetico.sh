@@ -5,8 +5,10 @@
 #
 # Levanta SU backend uvicorn en 127.0.0.1:8001 con datos temporales. Los tests
 # en vivo (MCP/HTTP) hablan con ese backend, y la guarda de tests/conftest.py
-# se niega a correr contra cualquier otro. El sandbox es el forja-sandbox vivo,
-# via el volumen forja_staging (no se arranca otro ejecutor).
+# se niega a correr contra cualquier otro. Los scripts de usuario corren en los
+# sandboxes PROPIOS de la ejecucion (forja-sandbox-tK, volumen staging_pruebas,
+# creados por scripts/test.sh con la imagen recien construida): nunca en el
+# sandbox vivo.
 #
 # Argumentos: rutas y opciones de pytest, relativas a /tests
 # (p. ej. `scripts/test.sh test_papelera.py -k algo`). Sin argumentos, toda la suite.
@@ -21,6 +23,37 @@ export FORJA_HTTP_BASE_URL="http://127.0.0.1:$PUERTO"
 export FORJA_DATA_DIR="$DATOS" FORJA_SECRET_FILE=/work/sin-secreto/forja_token
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app
 mkdir -p "$DATOS" /work/sin-secreto
+
+# Sandbox de pruebas: /staging/ejecutor-t1 es suyo (65534, 0755) y hay que ver su
+# ping antes de empezar; sin sandbox no hay prueba (nunca un skip silencioso).
+SOCKET=/staging/ejecutor-t1/ejecutor.sock
+mkdir -p /staging/ejecutor-t1
+chown 65534:65534 /staging/ejecutor-t1
+chmod 0755 /staging/ejecutor-t1
+export FORJA_SANDBOX_SOCKET="$SOCKET"
+
+esperar_sandbox() {
+    python - "$1" <<'PY'
+import socket, sys, time
+ruta = sys.argv[1]
+fin = time.time() + 60
+while True:
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(3)
+            s.connect(ruta)
+            s.sendall(b'{"op": "ping"}\n')
+            if b"true" in s.recv(64):
+                break
+    except OSError:
+        pass
+    if time.time() > fin:
+        print(f"hermetico: el sandbox de pruebas no responde en {ruta}", file=sys.stderr)
+        sys.exit(9)
+    time.sleep(0.5)
+PY
+}
+esperar_sandbox "$SOCKET"
 
 cd /app
 uvicorn main:app --host 127.0.0.1 --port "$PUERTO" >/work/uvicorn.log 2>&1 &
