@@ -147,6 +147,9 @@ def test_actualizar_documento_por_script_kernel_invalido_no_corrompe_estado():
     # La respuesta de creacion trae ademas los campos de borrador (fase 2); el
     # registro publico no los lleva, asi que se comparan sin ellos.
     registro_despues = client.get(f"/documentos/{doc_id}").json()
+    # El detalle lleva ademas `formato` (lo da solo el detalle, no la respuesta
+    # de creacion por script): se comprueba aparte y se compara el resto.
+    assert registro_despues.pop("formato") == "step"
     campos_de_borrador = {"borrador", "expira", "mensaje"}
     assert registro_despues == {k: v for k, v in creado.items() if k not in campos_de_borrador}
 
