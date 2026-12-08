@@ -34,11 +34,14 @@ async function crearDocumento(nombre, bytes) {
   return JSON.parse(cuerpo).id;
 }
 
-let pagina, idStep, idStl, stlPath;
+let pagina, idStep, idStl, stlPath, stepPath;
 before(async () => {
   assert.ok(BASE && CDP && TMP, "faltan E2E_BASE / E2E_CDP_PORT / E2E_TMP (usa scripts/e2e-ui.sh)");
   idStep = await crearDocumento("tuerca.step", readFileSync(STEP));
   idStl = await crearDocumento("cubo.stl", cuboStl());
+  // Chrome (Flatpak) solo lee lo que se le comparte: los archivos a subir van en el directorio temporal.
+  stepPath = `${TMP}/tuerca-subida.step`;
+  writeFileSync(stepPath, readFileSync(STEP));
   stlPath = `${TMP}/cubo-subida.stl`;
   writeFileSync(stlPath, cuboStl());
   pagina = await abrirPagina(CDP);
@@ -49,7 +52,8 @@ test("1. ?abrir=<STEP> muestra Explosionar", async () => {
   pagina.reiniciarRegistros();
   await pagina.navegar(`${BASE}/?abrir=${idStep}`);
   await pagina.esperar(ESTADO_BTN, 30000, "boton Explosionar");
-  await pagina.esperar(`${BTN}.some(b => !b.hidden)`, 10000, "Explosionar visible (STEP)");
+  // `formato` viene en el detalle: el boton nace ya visible, sin parpadeo oculto -> visible.
+  assert.equal((await pagina.evaluar(ESTADO_BTN)).hidden, false, "Explosionar debe nacer visible para un STEP");
   const listados = pagina.peticiones.filter((p) => /GET .*\/documentos\?.*borradores=true/.test(p));
   assert.deepEqual(listados, [], "no debe pedir el listado completo (RF-R2-6; rojo hasta que R2 aterrice)");
 });
@@ -76,18 +80,26 @@ test("3. subir STEP por el selector muestra Explosionar; subir STL lo oculta", a
       }
     }
   };
-  await subir(STEP, `${BTN}.some(b => !b.hidden)`, "Explosionar tras subir STEP");
-  const antes = await pagina.evaluar(`${BTN}.length`);
-  await subir(stlPath, `${BTN}.length > ${antes} || (${BTN}.length > 0 && ${BTN}.every(b => b.hidden))`, "pestana del STL");
-  const estados = await pagina.evaluar(`${BTN}.map(b => b.hidden)`);
-  assert.equal(estados.at(-1), true, `la pestana del STL debe tener Explosionar oculto: ${JSON.stringify(estados)}`);
+  const IDS = `[...document.querySelectorAll('.fj-viewport[data-documento-id]')].map(c => c.dataset.documentoId)`;
+  const BTN_DE = (id) => `document.querySelector('.fj-viewport[data-documento-id="${id}"] button[aria-label="Explosionar"]')`;
+  await subir(stepPath, `${IDS}.length === 1`, "pestana del STEP subido");
+  const [idSubidoStep] = await pagina.evaluar(IDS);
+  await pagina.esperar(`!!${BTN_DE(idSubidoStep)}`, 10000, "Explosionar del STEP subido");
+  assert.equal(await pagina.evaluar(`${BTN_DE(idSubidoStep)}.hidden`), false, "el STEP subido debe mostrar Explosionar");
+  // La app ignora una subida mientras otra sigue en curso (withLoading): espera a que termine.
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') !== 'true'`, 25000, "fin de la importacion del STEP");
+  await subir(stlPath, `${IDS}.length === 2`, "pestana del STL subido");
+  const idSubidoStl = (await pagina.evaluar(IDS)).find((i) => i !== idSubidoStep);
+  await pagina.esperar(`!!${BTN_DE(idSubidoStl)}`, 10000, "Explosionar del STL subido");
+  assert.equal(await pagina.evaluar(`${BTN_DE(idSubidoStl)}.hidden`), true, "el STL subido debe ocultar Explosionar");
+  assert.equal(await pagina.evaluar(`${BTN_DE(idSubidoStep)}.hidden`), false, "el STEP sigue mostrando Explosionar");
 });
 
-test("4. sin excepciones ni errores HTTP/consola durante 1-3", async () => {
+test("4. sin excepciones ni errores HTTP/consola durante 1-3 (ni /ensamble de una malla)", async () => {
   assert.deepEqual(pagina.excepciones, []);
   const ruido = /NETWORK_CHANGED|ALPN/;  // ruido de red del host, ver cdp.mjs
-  assert.deepEqual(pagina.erroresConsola.filter((e) => !ruido.test(e) && !/favicon\.ico/.test(e) && !/\/ensamble$/.test(e)), []);
-  assert.deepEqual(pagina.respuestasError.filter((e) => !/favicon\.ico/.test(e) && !/\/ensamble$/.test(e)), []);
+  assert.deepEqual(pagina.erroresConsola.filter((e) => !ruido.test(e) && !/favicon\.ico/.test(e)), []);
+  assert.deepEqual(pagina.respuestasError.filter((e) => !/favicon\.ico/.test(e)), []);
 });
 
 test("5. accion con token sin clave abre el dialogo propio, nunca uno nativo", async () => {
@@ -101,4 +113,30 @@ test("5. accion con token sin clave abre el dialogo propio, nunca uno nativo", a
   const r = await pagina.evaluar(`window.__accion`);
   assert.match(r, /cancelada/);
   assert.deepEqual(pagina.dialogosNativos, []);
+});
+
+test("6. con un STL, una accion que pide B-rep esta deshabilitada y dice por que", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStl}`);
+  const SEL = `button[data-accion="solido-filete"]`;
+  await pagina.esperar(`!!document.querySelector('[data-pestana="solido"]')`, 30000, "pestana Solido de la cinta");
+  await pagina.evaluar(`document.querySelector('[data-pestana="solido"]').click()`);
+  await pagina.esperar(`!!document.querySelector('${SEL}')`, 10000, "accion Filete");
+  assert.equal(await pagina.evaluar(`document.querySelector('${SEL}').getAttribute('aria-disabled')`), "true");
+  await pagina.evaluar(`document.querySelector('${SEL}').dispatchEvent(new FocusEvent('focus'))`);
+  await pagina.esperar(`(document.getElementById('fj-tooltip')?.textContent || '').includes('Solo para sólidos B-rep')`, 5000, "motivo en el tooltip");
+});
+
+test("7. un error no capturado se reporta con POST /cliente/errores y recibe 204", async () => {
+  await pagina.navegar(`${BASE}/?abrir=`);
+  pagina.respuestas.length = 0;
+  await pagina.evaluar(`(setTimeout(() => { throw new Error('e2e-error-forzado'); }, 0), true)`);
+  await pagina.esperar(`true`, 1000, "pausa");
+  const fin = Date.now() + 8000;
+  let r;
+  while (Date.now() < fin && !(r = pagina.respuestas.find((x) => x.metodo === "POST" && x.url.endsWith("/cliente/errores")))) {
+    await new Promise((ok) => setTimeout(ok, 150));
+  }
+  assert.ok(r, `no salio POST /cliente/errores; respuestas: ${JSON.stringify(pagina.respuestas.slice(-5))}`);
+  assert.equal(r.status, 204);
+  assert.ok(pagina.excepciones.some((e) => /e2e-error-forzado/.test(e)), "la excepcion forzada debe verse en CDP");
 });

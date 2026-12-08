@@ -5,16 +5,18 @@
 #
 # Requisitos: docker (imagen forja-forja), flatpak com.google.Chrome, node >= 22.
 # Si falta alguno, avisa y sale con 0. Levanta un backend DESECHABLE (contenedor
-# forja-e2e, datos en tmpfs, token aleatorio propio que nunca se imprime ni se
-# lee; NO monta documentos_data ni secretos) en 127.0.0.1:$E2E_PORT (18711) y
-# Chrome en el puerto CDP $E2E_CDP_PORT (9355). Al terminar para solo lo que
-# arranco. Fuera de `scripts/test.sh web`: los archivos son *.e2e.mjs.
+# forja-e2e-<pid>, datos en tmpfs, token aleatorio propio que nunca se imprime ni se
+# lee; NO monta documentos_data ni secretos) en 127.0.0.1:$E2E_PORT y Chrome en
+# el puerto CDP $E2E_CDP_PORT (por defecto, puertos libres elegidos al correr, asi
+# dos ejecuciones simultaneas no chocan). El codigo (app, mcp_server, ejemplos)
+# se copia a un directorio temporal propio y se monta de solo lectura: funciona
+# desde un clon limpio sin crear nada dentro del repo. Al terminar para solo lo
+# que arranco. Fuera de `scripts/test.sh web`: los archivos son *.e2e.mjs.
 set -eu
 cd "$(dirname "$0")/.."
 REPO=$PWD
-PUERTO=${E2E_PORT:-18711}
-CDP=${E2E_CDP_PORT:-9355}
-NOMBRE=forja-e2e
+NOMBRE="forja-e2e-$$"
+puerto_libre() { node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 
 for c in docker flatpak node; do
     command -v "$c" >/dev/null 2>&1 || { echo "e2e-ui: falta '$c'; se omiten las pruebas E2E."; exit 0; }
@@ -22,19 +24,35 @@ done
 flatpak info com.google.Chrome >/dev/null 2>&1 || { echo "e2e-ui: falta Flatpak com.google.Chrome; se omiten."; exit 0; }
 docker image inspect forja-forja:latest >/dev/null 2>&1 || { echo "e2e-ui: falta la imagen forja-forja:latest; se omiten."; exit 0; }
 
+PUERTO=${E2E_PORT:-$(puerto_libre)}
+CDP=${E2E_CDP_PORT:-$(puerto_libre)}
 if curl -fsS "http://127.0.0.1:$CDP/json/version" >/dev/null 2>&1; then echo "e2e-ui: el puerto CDP $CDP ya esta en uso; define E2E_CDP_PORT." >&2; exit 1; fi
 
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/forja-e2e.XXXXXX")
 CHROME_PID=
+CONTENEDOR=
 cleanup() {
     # Cierra SOLO el Chrome que arranco este script: Browser.close por su puerto CDP
     # (matar el PID de `flatpak run` deja huerfano al Chrome del sandbox).
-    node -e 'const u=process.argv[1];fetch(u+"/json/version").then(r=>r.json()).then(v=>{const w=new WebSocket(v.webSocketDebuggerUrl);w.onopen=()=>{w.send(JSON.stringify({id:1,method:"Browser.close"}));setTimeout(()=>process.exit(0),1500)}}).catch(()=>process.exit(0))' "http://127.0.0.1:$CDP" 2>/dev/null || true
-    [ -n "$CHROME_PID" ] && { sleep 1; kill "$CHROME_PID" 2>/dev/null || true; }
-    docker stop "$NOMBRE" >/dev/null 2>&1 || true
+    if [ -n "$CHROME_PID" ]; then node -e 'const u=process.argv[1];fetch(u+"/json/version").then(r=>r.json()).then(v=>{const w=new WebSocket(v.webSocketDebuggerUrl);w.onopen=()=>{w.send(JSON.stringify({id:1,method:"Browser.close"}));setTimeout(()=>process.exit(0),1500)}}).catch(()=>process.exit(0))' "http://127.0.0.1:$CDP" 2>/dev/null || true
+        sleep 1; kill "$CHROME_PID" 2>/dev/null || true
+        CHROME_PID=
+    fi
+    if [ -n "$CONTENEDOR" ]; then docker stop "$CONTENEDOR" >/dev/null 2>&1 || true; CONTENEDOR=; fi
     rm -rf "$DIR"
 }
-trap cleanup EXIT INT TERM
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap cleanup EXIT
+
+# Copia del codigo bajo prueba (sin cachés) para montarla de solo lectura.
+mkdir -p "$DIR/arbol"
+cp -r "$REPO/app" "$DIR/arbol/app"
+mkdir -p "$DIR/arbol/app/mcp_server" "$DIR/arbol/app/ejemplos"
+cp -r "$REPO/mcp_server/." "$DIR/arbol/app/mcp_server/"
+cp -r "$REPO/ejemplos/." "$DIR/arbol/app/ejemplos/"
+find "$DIR/arbol" -name __pycache__ -type d -prune -exec rm -rf {} +
+chmod -R a+rX "$DIR"
 
 TOKEN_DESECHABLE="e2e-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 docker run -d --rm --name "$NOMBRE" --user 1000:1000 --entrypoint "" \
@@ -42,9 +60,10 @@ docker run -d --rm --name "$NOMBRE" --user 1000:1000 --entrypoint "" \
     -e FORJA_TOKEN="$TOKEN_DESECHABLE" -e FORJA_DATA_DIR=/work/datos \
     -e FORJA_SECRET_FILE=/work/sin-secreto/forja_token -e PYTHONPATH=/app \
     -e PYTHONDONTWRITEBYTECODE=1 \
-    -v "$REPO/app:/app:ro" -v "$REPO/mcp_server:/app/mcp_server:ro" -v "$REPO/ejemplos:/app/ejemplos:ro" \
+    -v "$DIR/arbol/app:/app:ro" \
     --tmpfs /work:uid=1000,gid=1000,mode=755 -w /app \
     forja-forja:latest sh -c 'mkdir -p /work/datos /work/sin-secreto && exec uvicorn main:app --host 0.0.0.0 --port 8000' >/dev/null
+CONTENEDOR=$NOMBRE
 
 i=0
 until curl -fsS "http://127.0.0.1:$PUERTO/salud" >/dev/null 2>&1; do

@@ -9,7 +9,7 @@ export async function abrirPagina(puertoCdp, url = "about:blank") {
   const pendientes = new Map();
   const oyentes = new Map();
   const pagina = {
-    excepciones: [], fallosRed: [], erroresConsola: [], respuestasError: [], peticiones: [], dialogosNativos: [],
+    excepciones: [], fallosRed: [], erroresConsola: [], respuestasError: [], respuestas: [], peticiones: [], dialogosNativos: [],
     send(method, params = {}) {
       const n = ++id;
       ws.send(JSON.stringify({ id: n, method, params }));
@@ -66,9 +66,13 @@ export async function abrirPagina(puertoCdp, url = "about:blank") {
   };
   pagina.on("Runtime.exceptionThrown", (p) => pagina.excepciones.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text));
   pagina.on("Log.entryAdded", (p) => { if (p.entry.level === "error") pagina.erroresConsola.push(`${p.entry.text} ${p.entry.url || ""}`); });
-  pagina.on("Network.requestWillBeSent", (p) => pagina.peticiones.push(`${p.request.method} ${p.request.url}`));
+  const metodos = new Map();
+  pagina.on("Network.requestWillBeSent", (p) => { metodos.set(p.requestId, p.request.method); pagina.peticiones.push(`${p.request.method} ${p.request.url}`); });
   pagina.on("Network.loadingFailed", (p) => { if (!p.canceled) pagina.fallosRed.push({ tipo: p.type, error: p.errorText }); });
-  pagina.on("Network.responseReceived", (p) => { if (p.response.status >= 400) pagina.respuestasError.push(`${p.response.status} ${p.response.url}`); });
+  pagina.on("Network.responseReceived", (p) => {
+    pagina.respuestas.push({ metodo: metodos.get(p.requestId), url: p.response.url, status: p.response.status });
+    if (p.response.status >= 400) pagina.respuestasError.push(`${p.response.status} ${p.response.url}`);
+  });
   pagina.on("Page.javascriptDialogOpening", (p) => {
     pagina.dialogosNativos.push(`${p.type}: ${p.message}`);
     pagina.send("Page.handleJavaScriptDialog", { accept: false }).catch(() => {});
