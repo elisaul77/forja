@@ -718,21 +718,25 @@ a.fj-btn { text-decoration: none; }
 .fj-view-controls { position: absolute; top: var(--fj-space-3); right: var(--fj-space-3); z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fj-space-1); max-width: calc(100% - 216px); padding: var(--fj-space-1); background: var(--fj-surface); border: 1px solid var(--fj-line); border-radius: var(--fj-r-lg); box-shadow: var(--fj-shadow-sm); }
 .fj-view-controls .fj-btn { height: var(--fj-space-6); padding: 0 var(--fj-space-2); font-size: var(--fj-text-xs); border-color: transparent; background: transparent; }
 .fj-view-controls .fj-btn:hover { background: var(--fj-sunk); }
-.fj-view-controls__corto { display: none; }
 .fj-explosion__rango { width: 7rem; align-self: center; accent-color: var(--fj-accent); }
 .fj-explosion__valor { align-self: center; min-width: 3.2rem; font-size: var(--fj-text-xs); color: var(--fj-ink-3); font-variant-numeric: tabular-nums; }
 .fj-view-controls__label { align-self: center; padding: 0 var(--fj-space-1); font-size: var(--fj-text-xs); color: var(--fj-ink-3); letter-spacing: .06em; }
-/* La cinta ya trae las vistas con nombre: sobre el modelo va siempre la forma compacta. */
-.fj-view-controls__label, .fj-view-controls__largo { display: none; }
-.fj-view-controls__corto { display: inline; }
-.fj-view-controls .fj-btn { min-width: 30px; justify-content: center; }
+/* Barra de vista: palabras siempre; el glifo solo cuando el visor es estrecho. */
+.fj-view-controls__label { display: none; }
+.fj-view-controls { align-items: center; }
+.fj-view-controls .fj-btn { position: relative; min-width: 30px; justify-content: center; color: var(--fj-ink-2); }
+.fj-view-controls__glifo { display: none; }
+.fj-view-controls__sep { align-self: stretch; width: 1px; margin: var(--fj-space-1) var(--fj-space-1); background: var(--fj-line-strong); }
+.fj-view-controls .fj-btn[data-ayuda]::after { content: attr(data-ayuda); position: absolute; top: calc(100% + var(--fj-space-2)); right: 0; z-index: 6; width: max-content; max-width: 16rem; padding: var(--fj-space-1) var(--fj-space-2); color: var(--fj-ink-1); font-size: var(--fj-text-xs); font-weight: 400; line-height: 1.4; text-align: left; white-space: normal; background: var(--fj-sunk); border: 1px solid var(--fj-line-strong); border-radius: var(--fj-r-md); box-shadow: var(--fj-shadow-sm); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s ease; }
+.fj-view-controls .fj-btn[data-ayuda]:hover::after, .fj-view-controls .fj-btn[data-ayuda]:focus-visible::after { opacity: 1; visibility: visible; }
 @container fjvp (max-width: 900px) {
   .fj-view-controls { flex-wrap: nowrap; gap: 0; }
-  .fj-view-controls__label { display: none; }
-  .fj-view-controls__largo { display: none; }
-  .fj-view-controls__corto { display: inline; }
-  .fj-view-controls .fj-btn { min-width: 30px; justify-content: center; padding: 0 var(--fj-space-2); }
+  .fj-view-controls__con-glifo .fj-view-controls__corto { display: none; }
+  .fj-view-controls__glifo { display: inline; }
+  .fj-view-controls__sep { margin: var(--fj-space-1) 2px; }
+  .fj-view-controls .fj-btn { padding: 0 var(--fj-space-2); }
 }
+@media (prefers-reduced-motion: reduce) { .fj-view-controls .fj-btn[data-ayuda]::after { transition: none; } }
 .fj-view-controls .fj-btn.is-active, .fj-view-controls .fj-btn[aria-pressed="true"] { color: var(--fj-accent); background: var(--fj-accent-soft); }
 .fj-view-help { position: absolute; right: var(--fj-space-3); bottom: var(--fj-space-3); z-index: 3; max-width: calc(100% - var(--fj-space-5)); padding: var(--fj-space-2) var(--fj-space-3); border: 1px solid var(--fj-line); border-radius: var(--fj-r-md); background: var(--fj-surface); color: var(--fj-ink-3); font-size: var(--fj-text-xs); pointer-events: none; }
 .fj-tool-group { display: flex; flex-direction: column; gap: var(--fj-space-1); padding: var(--fj-space-1); border: 1px solid var(--fj-line); border-radius: var(--fj-r-lg); background: var(--fj-surface); }

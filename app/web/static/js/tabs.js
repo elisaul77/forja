@@ -349,26 +349,38 @@ export class TabManager {
     viewLabel.className = "fj-view-controls__label";
     viewLabel.textContent = "VISTA 3D";
     viewControls.append(viewLabel);
-    // Etiqueta larga + corta: con poco ancho (panel abierto) la barra usa la
-    // corta para caber en una fila; el nombre completo queda en title/aria.
-    const rotular = (button, largo, corto) => {
-      const l = document.createElement("span"); l.className = "fj-view-controls__largo"; l.textContent = largo;
+    // Cada botón lleva su nombre en palabras; el glifo solo sustituye a la
+    // palabra cuando el visor es estrecho. `ayuda` es la descripción que sale
+    // al instante al pasar el cursor o al enfocar (no el `title` nativo, lento).
+    const rotular = (button, nombre, corto, ayuda, glifo = "") => {
       const c = document.createElement("span"); c.className = "fj-view-controls__corto"; c.textContent = corto; c.setAttribute("aria-hidden", "true");
-      button.append(l, c); button.title = largo; button.setAttribute("aria-label", largo);
+      button.append(c);
+      if (glifo) {
+        const g = document.createElement("span"); g.className = "fj-view-controls__glifo"; g.textContent = glifo; g.setAttribute("aria-hidden", "true");
+        button.append(g); button.classList.add("fj-view-controls__con-glifo");
+      }
+      button.setAttribute("aria-label", nombre);
+      button.dataset.ayuda = ayuda;
     };
+    const separar = () => { const s = document.createElement("span"); s.className = "fj-view-controls__sep"; s.setAttribute("aria-hidden", "true"); viewControls.append(s); };
     for (const [label, corto, direction] of [["Isométrica", "Iso", [1, -1, .75]], ["Superior", "Sup", [0, 0, 1]], ["Frontal", "Fren", [0, -1, 0]], ["Lateral", "Lat", [1, 0, 0]]]) {
       const button = document.createElement("button");
-      button.type = "button"; button.className = "fj-btn"; rotular(button, label, corto);
+      button.type = "button"; button.className = "fj-btn"; rotular(button, label, corto, `Mirar la pieza en vista ${label.toLowerCase()}`);
       button.addEventListener("click", () => viewer.ajustarVista(direction));
       viewControls.append(button);
     }
+    separar();
     const fit = document.createElement("button");
-    fit.type = "button"; fit.className = "fj-btn"; rotular(fit, "Encuadrar", "⤢");
+    fit.type = "button"; fit.className = "fj-btn"; rotular(fit, "Encuadrar", "Encuadrar", "Acercar o alejar hasta que quepa toda la pieza", "⤢");
     fit.addEventListener("click", () => viewer.ajustarVista(viewer.direccionHaciaCamara()));
     viewControls.append(fit);
-    for (const [label, corto, initial, action] of [["Cuadrícula", "▦", true, enabled => viewer.setGridVisible(enabled)], ["Malla", "◇", false, enabled => viewer.setWireframe(enabled)]]) {
+    separar();
+    for (const [label, corto, glifo, ayuda, initial, action] of [
+      ["Cuadrícula", "Rejilla", "▦", "Mostrar u ocultar la cuadrícula del suelo", true, enabled => viewer.setGridVisible(enabled)],
+      ["Vista de alambre", "Alambre", "◇", "Ver solo las aristas, como una radiografía. No separa las piezas", false, enabled => viewer.setWireframe(enabled)],
+    ]) {
       const toggle = document.createElement("button");
-      toggle.type = "button"; toggle.className = "fj-btn"; rotular(toggle, label, corto);
+      toggle.type = "button"; toggle.className = "fj-btn"; rotular(toggle, label, corto, ayuda, glifo);
       toggle.setAttribute("aria-pressed", String(initial));
       toggle.addEventListener("click", () => {
         const enabled = toggle.getAttribute("aria-pressed") !== "true";
@@ -378,8 +390,9 @@ export class TabManager {
     }
     // F19 (ADR-0027): vista explosionada de display. Solo STEP (piezas con nombre).
     // El deslizador (0-100 %) aparece al activar el botón. No llama a la API.
+    separar();
     const explosion = document.createElement("button");
-    explosion.type = "button"; explosion.className = "fj-btn"; rotular(explosion, "Explosionar", "Expl");
+    explosion.type = "button"; explosion.className = "fj-btn"; rotular(explosion, "Explosionar", "Explosionar", "Separar las piezas para ver cómo encajan. La pieza no cambia", "✸");
     explosion.setAttribute("aria-pressed", "false");
     explosion.hidden = ficha.formato !== "step";
     const separacion = document.createElement("input");
