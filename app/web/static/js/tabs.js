@@ -277,15 +277,20 @@ export class TabManager {
     resumenSalidas.textContent = "Más salidas";
     masSalidas.append(resumenSalidas);
     // anclasOrca = [Abrir en Orca, 3MF, STL, planos…]; vacío si no se pudieron construir.
-    toolbar.append(rotuloRiel("Imprimir"), ...anclasOrca.slice(0, 2));
-    masSalidas.append(...anclasOrca.slice(2));
+    // Realidad aumentada: bloque propio y destacado, antes de imprimir.
     const btnEspacio = document.createElement("button");
     btnEspacio.type = "button";
-    btnEspacio.className = "fj-btn";
-    btnEspacio.textContent = "En mi espacio";
-    btnEspacio.title = "Código QR para ver la pieza a escala 1:1 en realidad aumentada desde el teléfono";
+    btnEspacio.className = "fj-btn fj-riel__espacio";
+    const espacioTitulo = document.createElement("strong");
+    espacioTitulo.textContent = "En tu espacio";
+    const espacioDetalle = document.createElement("span");
+    espacioDetalle.textContent = "A tamaño real, con el teléfono";
+    btnEspacio.append(espacioTitulo, espacioDetalle);
+    btnEspacio.setAttribute("aria-label", "Pruébala en tu espacio: verla a tamaño real con el teléfono");
     btnEspacio.addEventListener("click", () => abrirDialogoEspacio(document, ficha));
-    masSalidas.append(btnEspacio);
+    toolbar.append(rotuloRiel("Probar"), btnEspacio);
+    toolbar.append(rotuloRiel("Imprimir"), ...anclasOrca.slice(0, 2));
+    masSalidas.append(...anclasOrca.slice(2));
     const btnCupon = crearBotonCupon(document, {
       id: ficha.id,
       origin: window.location.origin,
