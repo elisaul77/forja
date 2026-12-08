@@ -71,7 +71,7 @@ export function renderizarPanelEnsamble(controller) {
   pieces.append(element("summary", `${data.piezas.length} piezas con nombre`));
   for (const name of data.piezas) pieces.append(element("div", name));
   panel.append(pieces);
-  if (data.obsoleto) panel.append(element("p", "La geometría cambió. Revisá las piezas y redefiní las articulaciones.", "fj-ensamble-warning"));
+  if (data.obsoleto) panel.append(element("p", "La geometría cambió. Revisa las piezas y redefine las articulaciones.", "fj-ensamble-warning"));
 
   if (data.articulaciones.length) {
     const inputs = new Map();
@@ -102,7 +102,7 @@ export function renderizarPanelEnsamble(controller) {
     }, status);
     panel.append(apply, clear);
   } else if (data.piezas.length > 1) {
-    panel.append(element("p", "Definí los ejes en la posición actual del modelo. Los límites incluyen cero; giro en grados y desplazamiento en mm."));
+    panel.append(element("p", "Define los ejes en la posición actual del modelo. Los límites incluyen cero; giro en grados y desplazamiento en mm."));
     const form = element("form"); const rows = [];
     const addRow = () => {
       const row = element("fieldset", undefined, "fj-ensamble-joint");
@@ -123,7 +123,7 @@ export function renderizarPanelEnsamble(controller) {
     const save = element("button", "Guardar articulaciones", "fj-btn fj-btn--primary"); save.type = "submit";
     const vector = input => {
       const values = input.value.split(",").map(value => Number(value.trim()));
-      if (values.length !== 3 || values.some(value => !Number.isFinite(value))) throw new Error("Usá tres números separados por comas para cada vector.");
+      if (values.length !== 3 || values.some(value => !Number.isFinite(value))) throw new Error("Usa tres números separados por comas para cada vector.");
       return values;
     };
     form.onsubmit = event => {

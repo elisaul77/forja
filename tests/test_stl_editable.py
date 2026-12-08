@@ -98,9 +98,27 @@ def test_parametros_sobre_un_stl_parten_del_original():
     assert antes == pytest.approx(18000 - np.pi * 9 * 20, rel=0.01)
     r = client.post(f"/documentos/{doc}/parametros", headers=_cab(), json={"valores": {"d": 12}})
     assert r.status_code == 200, r.text
+    assert "aviso" not in r.json()
     assert _doc(doc)["volumen"] == pytest.approx(18000 - np.pi * 36 * 20, rel=0.01)
     r = client.post(f"/documentos/{doc}/parametros", headers=_cab(), json={"valores": {"d": 6}})
     assert _doc(doc)["volumen"] == pytest.approx(antes, rel=1e-3)
+
+
+def test_parametros_que_no_cambian_la_pieza_avisan():
+    """Un script que asigna `resultado = construir(PARAMETROS)` ignora los valores nuevos:
+    la respuesta lo dice en vez de dar por bueno un cambio que no hizo nada."""
+    doc = _stl()
+    _script(
+        "from build123d import Cylinder\n"
+        'PARAMETROS = {"d": 6}\n'
+        "def construir(params):\n"
+        '    return restar(referencia(), Cylinder(params["d"] / 2, 80))\n'
+        "resultado = construir(PARAMETROS)\n",
+        documento_id=doc,
+    )
+    r = client.post(f"/documentos/{doc}/parametros", headers=_cab(), json={"valores": {"d": 12}})
+    assert r.status_code == 200, r.text
+    assert "construir(PARAMETROS)" in r.json()["aviso"]
 
 
 def test_deshacer_devuelve_la_malla_y_su_origen():

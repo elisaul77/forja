@@ -3,7 +3,7 @@
 import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento } from "./api.js?v=17";
 import { createLibrary, latestStep } from "./library.js?v=17";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=1";
-import { TabManager } from "./tabs.js?v=62";
+import { TabManager } from "./tabs.js?v=63";
 import { montarBarraHerramientas } from "./toolbar-ui.js?v=19";
 import { startLive } from "./live.js?v=17";
 import { iniciarAgente } from "./agente.js?v=1";

@@ -1282,6 +1282,12 @@ def aviso_script_divergente(doc_id: str, script: Any) -> str | None:
             "confirmar_script=true para usar el archivo tal como esta.")
 
 
+PARAMETROS_SIN_EFECTO = (
+    "los valores cambiaron pero la pieza salio identica: el script no usa esos parametros. "
+    "Si asigna `resultado = construir(PARAMETROS)`, quita esa linea y deja que Forja llame "
+    "a construir(params), o lee los valores de PARAMS.")
+
+
 class _ParametrosBody(BaseModel):
     valores: dict[str, Any]
     confirmar_script: bool = False
@@ -1351,6 +1357,8 @@ def _aplicar_parametros_bloqueado(
         if verificar is not None:
             verificar(valores, forma, nombres)
 
+    revision_antes = _revisiones.get(doc_id)
+    valores_antes = dict(datos["valores"] or {})
     inicio = time.perf_counter()
     with _construyendo(doc_id):
         registro = _actualizar_documento_desde_script(
@@ -1370,7 +1378,10 @@ def _aplicar_parametros_bloqueado(
             git_store.fijar_script_divergente(doc_id, None, None)
         parametros.quitar_geometria_editada(doc_id)  # G4: script rebuilt everything
         confirmar_revision(doc_id)
-    return {**registro, "revision": _revisiones.get(doc_id), "valores": valores, "ms": ms}
+    respuesta = {**registro, "revision": _revisiones.get(doc_id), "valores": valores, "ms": ms}
+    if valores != valores_antes and respuesta["revision"] == revision_antes:
+        respuesta["aviso"] = PARAMETROS_SIN_EFECTO
+    return respuesta
 
 def _es_malla(doc_id: str) -> bool:
     ruta = _files.get(doc_id)

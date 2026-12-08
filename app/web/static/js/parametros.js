@@ -79,9 +79,14 @@ export class ForjaParametrosControlador {
       const msMalla = await this._alCambiar(respuesta);
       const total = performance.now() - inicio;
       if (!this._pendiente) this.valores = { ...respuesta.valores };
-      this._mostrarEstado(
-        `Servidor ${formatoMs(respuesta.ms)} · malla ${formatoMs(msMalla ?? 0)} · total ${formatoMs(total)}`
-      );
+      if (respuesta.aviso) {
+        // El servidor recalculó, pero el script ignora el valor: decirlo, no fingir un cambio.
+        this._mostrarEstado("La pieza no cambió: el script no usa este valor.", true);
+      } else {
+        this._mostrarEstado(
+          `Servidor ${formatoMs(respuesta.ms)} · malla ${formatoMs(msMalla ?? 0)} · total ${formatoMs(total)}`
+        );
+      }
     } catch (err) {
       this._mostrarEstado(`No se pudo recalcular: ${err.message}`, true);
     } finally {
@@ -167,8 +172,8 @@ export function renderizarPanelParametros(controlador) {
     const vacio = document.createElement("div");
     vacio.className = "fj-panel-lateral__vacio";
     vacio.textContent =
-      "Este documento no declara PARAMETROS. Creá la pieza con un script que defina " +
-      "PARAMETROS = {...} y construir(params) para ajustarla desde acá.";
+      "Este documento no declara PARAMETROS. Crea la pieza con un script que defina " +
+      "PARAMETROS = {...} y construir(params) para ajustarla desde aquí.";
     panelParametros.appendChild(vacio);
     return;
   }
@@ -180,7 +185,7 @@ export function renderizarPanelParametros(controlador) {
   estado.setAttribute("role", "status");
   panelParametros.appendChild(estado);
   controlador._estadoEl = estado;
-  controlador._mostrarEstado(controlador.estado || "Mové un valor para recalcular la pieza.", controlador.error);
+  controlador._mostrarEstado(controlador.estado || "Mueve un valor para recalcular la pieza.", controlador.error);
   // F23a: cotas del plano; las ligadas a un parámetro se editan aquí mismo.
   const cotasEl = document.createElement("div");
   cotasEl.className = "fj-cotas";
