@@ -1,7 +1,7 @@
 """Forja MCP server: one tool registry, two transports (ADR-0004/0005/0008).
 
 `crear_servidor()` is the single source of truth for the server metadata and
-the tool registrations (45 since the collaboration tools). Both transports build from it:
+the tool registrations (47 since the collaboration tools). Both transports build from it:
 
 - **stdio** (fallback): `python -m mcp_server.server`, launched by Claude
   Code via `docker exec -i forja python -m mcp_server.server` -- a
