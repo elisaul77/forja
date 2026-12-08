@@ -8,7 +8,7 @@ import { claseModo } from "./dibujo-indicacion.js?v=3";
 import { ForjaHistorialControlador, renderizarPanelHistorial } from "./historial.js?v=5";
 import { ForjaHistorial2Controlador, renderizarHistorial2 } from "./historial2.js?v=6";
 import { ForjaParametrosControlador, renderizarPanelParametros } from "./parametros.js?v=17";
-import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion } from "./api.js?v=17";
+import { obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion } from "./api.js?v=17";
 import { crearBotonCupon } from "./cupon.js?v=4";
 import { ForjaEnsambleControlador, renderizarPanelEnsamble } from "./ensamble.js?v=5";
 import { AnimationView } from "./animation.js?v=7";
@@ -121,22 +121,6 @@ export class TabManager {
     if (this.panelActivo === "ensamble") renderizarPanelEnsamble(entrada.ensamble);
     if (this.panelActivo === "piezas") renderPiecesPanel(entrada.viewer, entrada.ficha.nombre, entrada.materiales);
     if (this.panelActivo === "medidas") entrada.medidas.mostrar(entrada.revision);
-  }
-
-  /** La ficha de `GET /documentos/{id}` (y la de subir, restaurar o parámetros) no trae
-   * `formato`; solo el listado lo da. Sin él, «Explosionar» y las acciones B-rep de la
-   * cinta quedaban ocultas al abrir por URL o al subir. Se pide una vez al listado. */
-  async _completarFormato(entry) {
-    if (entry.ficha.formato) return;
-    try {
-      const docs = await listarDocumentos({ borradores: true });
-      const lista = Array.isArray(docs) ? docs : docs.documentos ?? [];
-      const formato = lista.find(d => d.id === entry.ficha.id)?.formato;
-      if (!formato) return;
-      entry.ficha = { ...entry.ficha, formato };
-      if (entry.acciones?.explosion) entry.acciones.explosion.hidden = formato !== "step";
-      this.onEstadoCambio?.();
-    } catch { /* sin listado: las acciones B-rep siguen ocultas, como antes */ }
   }
 
   /** Abre (o reactiva si ya existe) una pestaña para el documento dado. */
@@ -525,7 +509,7 @@ export class TabManager {
     entry.scheduler.setShown(revision);
     this.tabs.set(ficha.id, entry);
     try {
-      await Promise.all([notas.cargarInicial(), historial.cargarInicial(), ramas.cargarInicial().catch(() => {}), parametros.cargarInicial(), ensamble.cargarInicial(), this._cargarMateriales(entry), this._completarFormato(entry)]);
+      await Promise.all([notas.cargarInicial(), historial.cargarInicial(), ramas.cargarInicial().catch(() => {}), parametros.cargarInicial(), ensamble.cargarInicial(), this._cargarMateriales(entry)]);
     } catch (error) {
       this.cerrar(ficha.id);
       throw error;

@@ -519,7 +519,7 @@ async def crear_documento(request: Request, file: UploadFile = File(...)) -> dic
         doc_id, "documento creado (subida)", _con_solidos_snapshot({destino.name: contenido}, doc_id, entradas)
     )
     confirmar_revision(doc_id, "documento_creado")
-    return {**registro, "revision": _revisiones.get(doc_id)}
+    return {**registro, "formato": _formato_de(doc_id), "revision": _revisiones.get(doc_id)}
 
 
 class _DesdeRutaBody(BaseModel):
@@ -1754,6 +1754,15 @@ def verificar_fdm_documento(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _formato_de(doc_id: str) -> str | None:
+    """Format of the stored file: "step" or "stl"; None when no file is
+    registered. Single source for the listing, the detail and the upload."""
+    ruta = _files.get(doc_id)
+    if ruta is None:
+        return None
+    return "step" if ruta.suffix.lower() in _STEP_EXTS else "stl"
+
+
 @router.get("/documentos")
 def listar_documentos(borradores: bool = False) -> list[dict[str, Any]]:
     """Compact picker/gallery listing, newest geometry first.
@@ -1789,7 +1798,7 @@ def listar_documentos(borradores: bool = False) -> list[dict[str, Any]]:
             "nombre": registro["nombre"],
             "volumen": registro["volumen"],
             "solidos": registro["solidos"],
-            "formato": "step" if path.suffix.lower() in _STEP_EXTS else "stl",
+            "formato": _formato_de(registro["id"]),
             "actualizado": datetime.fromtimestamp(modified, timezone.utc).isoformat(),
             "revision": _revisiones.get(registro["id"]),
         }
@@ -1817,6 +1826,9 @@ def obtener_documento(
         raise HTTPException(status_code=404, detail="documento no encontrado")
     entradas = solids.cargar(doc_id)
     respuesta: dict[str, Any] = {**registro, "revision": _revisiones.get(doc_id)}
+    formato = _formato_de(doc_id)
+    if formato is not None:
+        respuesta["formato"] = formato
     if entradas and len(entradas) > 1:
         respuesta["solidos_detalle"] = solids.resumen(
             entradas, tope=tope_solidos, umbral_astilla_mm3=umbral_astilla_mm3

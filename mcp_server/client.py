@@ -143,6 +143,7 @@ def resumen_documento(
         return {"error": True, "mensaje": _detalle(resp)}
     data = resp.json()
     data.pop("revision", None)  # browser cache token; keep the MCP summary compact
+    data.pop("formato", None)  # same compact contract: the MCP summary keeps its key set
     return data
 
 

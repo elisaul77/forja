@@ -44,7 +44,8 @@ def test_post_documento_step():
     assert data["solidos"] == 1
     assert len(data["bbox"]) == 6
     assert abs(data["volumen"] - 1000.0) / 1000.0 < 1e-3
-    assert set(data.keys()) == {"id", "nombre", "bbox", "volumen", "solidos", "valido", "revision"}
+    assert set(data.keys()) == {"id", "nombre", "bbox", "volumen", "solidos", "valido", "revision", "formato"}
+    assert data["formato"] == "step"
     assert len(data["revision"]) == 32
 
 
@@ -62,7 +63,8 @@ def test_post_documento_stl():
 
     assert data["nombre"] == "cubo.stl"
     assert abs(data["volumen"] - 1000.0) / 1000.0 < 1e-2
-    assert set(data.keys()) == {"id", "nombre", "bbox", "volumen", "solidos", "valido", "revision"}
+    assert set(data.keys()) == {"id", "nombre", "bbox", "volumen", "solidos", "valido", "revision", "formato"}
+    assert data["formato"] == "stl"
     assert len(data["revision"]) == 32
 
 
@@ -149,6 +151,33 @@ def test_listar_documentos_incluye_lo_subido():
     assert entradas[0]["revision"] == creado["revision"]
     assert entradas[0]["nombre"] == "cubito.stl"
     assert entradas[0]["formato"] == "stl"
+
+
+def test_detalle_incluye_formato_del_archivo_guardado():
+    """GET /documentos/{id} devuelve `formato` (step o stl), como el listado."""
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:
+        step_path = Path(tmp) / "cubo_detalle.step"
+        b123d_kernel.export_to_step(b123d_kernel.make_box(10, 10, 10), step_path)
+        resp_step = client.post(
+            "/documentos",
+            files={"file": ("cubo_detalle.step", io.BytesIO(step_path.read_bytes()), "application/step")},
+        )
+    assert resp_step.status_code == 200
+
+    stl_bytes = mesh.to_stl_bytes(mesh.tessellate_to_trimesh(b123d_kernel.make_box(10, 10, 10), tolerance=0.05))
+    resp_stl = client.post(
+        "/documentos",
+        files={"file": ("cubo_detalle.stl", io.BytesIO(stl_bytes), "application/sla")},
+    )
+    assert resp_stl.status_code == 200
+
+    detalle_step = client.get(f"/documentos/{resp_step.json()['id']}").json()
+    detalle_stl = client.get(f"/documentos/{resp_stl.json()['id']}").json()
+    assert detalle_step["formato"] == "step"
+    assert detalle_stl["formato"] == "stl"
 
 
 def test_malla_de_documento_step_es_binaria_y_no_vacia():

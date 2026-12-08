@@ -156,7 +156,8 @@ def test_solido_unico_mantiene_resumen_compacto():
     )
     doc_id = resp.json()["id"]
     registro = client.get(f"/documentos/{doc_id}").json()
-    assert set(registro.keys()) == {"id", "nombre", "bbox", "volumen", "solidos", "valido", "revision"}
+    assert set(registro.keys()) == {"id", "nombre", "bbox", "volumen", "solidos", "valido", "revision", "formato"}
+    assert registro["formato"] == "step"
 
 
 def test_solidos_lista_capada_con_cola_mas():
