@@ -3,7 +3,7 @@ tipo: guia
 titulo: Conectar un agente a Forja por MCP
 estado: vigente
 revisado: 2026-12-08
-fuentes: mcp_server/server.py, mcp_server/client.py, app/auth.py, docker-compose.yml
+fuentes: mcp_server/server.py, mcp_server/client.py, app/auth.py, app/entrypoint.sh, docker-compose.yml
 ---
 # Conectar un agente a Forja
 
@@ -17,7 +17,7 @@ Forja arriba (`docker compose up -d`). El servidor MCP corre dentro del contened
 
 ## Pasos
 
-1. Forja genera un token en el primer arranque y lo guarda como secreto del contenedor (volumen `secretos`, montado en `/run/secrets`). Eres tú quien lo registra, una sola vez.
+1. Forja genera un token en el primer arranque y lo guarda como secreto del contenedor (volumen `secretos`, montado en `/run/secrets`). Eres tú quien lo registra, una sola vez, y tienes que tener la clave tú: el archivo es 0400 del uid 1000 del contenedor (`app/entrypoint.sh`, `app/auth.py`), el servidor MCP la usa por dentro y ninguna herramienta MCP la devuelve. La documentación de Forja y sus ADR no describen un comando ni una pantalla para mostrártela, así que esta guía no inventa uno: no se la pidas al agente ni le dejes leer el archivo ([ADR 0013](../../decisions/0013-sandbox-y-secretos.md)).
 2. Registra el transporte HTTP, el preferido: Streamable HTTP sin estado en `/mcp`, que sobrevive a `docker compose restart forja` sin reconectar ([ADR 0008](../../decisions/0008-mcp-http-transport.md)). El token viaja en la cabecera `X-Forja-Token` o como `Authorization: Bearer`; sin él, 401.
 
    ```bash
@@ -70,7 +70,7 @@ sequenceDiagram
 
 - El MCP deja de responder tras reiniciar el contenedor: consulta `GET /salud`, espera al arranque y, si sigue caído, vuelve a registrarlo tú.
 - Nunca pegues el token en un chat ni lo pases por la línea de comandos de un agente; un agente no debe leerlo, imprimirlo ni copiarlo (ADR [0013](../../decisions/0013-sandbox-y-secretos.md)).
-- Las acciones del visor que modifican algo piden la clave en un cuadro de diálogo propio de Forja, no en el aviso del navegador; se conserva mientras dure la pestaña.
+- Las acciones del visor que modifican algo y exigen token piden la clave en un cuadro de diálogo propio de Forja, no en el aviso del navegador; se conserva mientras dure la pestaña. Es la misma clave del registro. Otras acciones modifican sin pedirla (notas, trazos, indicaciones tuyas); la lista está en [API HTTP](../referencia/api-http.md#rutas-que-modifican-y-no-piden-token).
 
 ## Ver también
 

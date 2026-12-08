@@ -15,6 +15,7 @@ Para quien usa Forja: cada guía resuelve una tarea.
 - [Ciclo FDM](ciclo-fdm.md): perfil de tolerancias, cupones, arreglos para imprimir y material por pieza.
 - [Abrir en OrcaSlicer](abrir-en-orca.md): llevar la pieza al laminador o descargarla.
 - [Planos y cotas](planos-y-cotas.md): hojas de plano y cotas editables.
+- [Editar un STL de terceros](editar-stl.md): modificar una malla descargada con un script de unir, restar e intersecar.
 - [Ensambles](ensambles.md): articulaciones, barrido de movimiento y vista explosionada.
 - [Historial y ramas](historial-y-ramas.md): deshacer, ramas, comparar y fusionar.
 - [Ejemplos](ejemplos.md): scripts de referencia para empezar.

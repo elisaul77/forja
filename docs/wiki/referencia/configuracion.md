@@ -3,7 +3,7 @@ tipo: referencia
 titulo: Configuración: variables de entorno, servicios y seguridad
 estado: vigente
 revisado: 2026-12-08
-fuentes: docker-compose.yml, .env.example, app/auth.py, app/bridges.py, app/documents.py, mcp_server/client.py
+fuentes: docker-compose.yml, Dockerfile, .env.example, app/auth.py, app/bridges.py, app/documents.py, app/papelera.py, app/sandbox/protocolo.py, mcp_server/client.py, mcp_server/tools.py, app/errores_cliente.py
 ---
 # Configuración
 
@@ -21,19 +21,30 @@ Las variables de entorno, los servicios de `docker-compose.yml` y las reglas de 
 | `FORJA_DATA_DIR` | proceso | `/data/documentos` | Directorio de datos ([formatos](formatos-de-datos.md)) |
 | `FORJA_TOKEN` | proceso | sin definir | Fija el token (las pruebas lo usan); si no, se genera uno |
 | `FORJA_SECRET_FILE` | proceso | `/run/secrets/forja_token` | Ruta del secreto del token |
+| `FORJA_CENTINELA_DIR`, `FORJA_TOKEN_VIVO`, `FORJA_TEST_BACKEND`, `FORJA_TEST_BACKEND_DATOS` | solo pruebas | — | Los fija `tests/hermetico.sh` o `tests/conftest.py` (ver [Pruebas](../desarrollo/pruebas.md)); no son configuración de una instalación |
 | `FORJA_HTTP_BASE_URL` | servidor MCP | `http://localhost:8000` | Backend HTTP al que llama el servidor MCP |
 | `FORJA_HEAVY_TIMEOUT` | servidor MCP | `180` (s) | Tiempo máximo de las llamadas pesadas |
+| `FORJA_STAGING_DIR` | proceso | `/staging` | Directorio del volumen `staging` que `forja` comparte con `forja-sandbox` (`app/sandbox/protocolo.py`) |
+| `FORJA_SANDBOX_SOCKET` | proceso | `$FORJA_STAGING_DIR/ejecutor/ejecutor.sock` | Socket Unix del ejecutor del sandbox |
+| `FORJA_BORRADOR_HORAS` | servicio `forja` | `24` | Horas que vive un [borrador](../producto/glosario.md#borrador) desde su última modificación; un valor inválido vuelve al predeterminado y deja un aviso en el log |
+| `FORJA_BARRIDO_MIN` | servicio `forja` | `15` | Cada cuántos minutos corre el barrido de borradores caducados; mismo tratamiento de valores inválidos |
 | `FORJA_<SERVICIO>_ENABLED` | servicio `forja` | `1` para `suspension`, `0` para el resto | Activa un puente de solo lectura a un servicio local |
+| `FORJA_<SERVICIO>_URL` | servicio `forja` | `http://host.docker.internal:8683` (`suspension`), `http://host.docker.internal:8100` (`kybercore`) | URL base del puente a ese servicio |
 | `FORJA_BLENDER_HOST`, `FORJA_BLENDER_PORT` | servicio `forja` | `host.docker.internal`, `9877` | Dónde está el puente a Blender |
 
 Servicios de compose: `forja` (puerto 8710, FastAPI con uid 1000), `forja-sandbox` (ejecuta los scripts sin red, sin secretos y con la raíz de solo lectura, comunicado solo por el volumen `staging`), `forja-https` (Caddy en el puerto 8711, para la [realidad aumentada](../guia/realidad-aumentada.md)) y `test` (perfil `test`, solo para la suite).
 
 ## Límites
 
-- **Token.** `POST /documentos/script` (ejecuta Python arbitrario) y `POST /documentos/desde_ruta` (lee una ruta del disco), además de toda ruta que modifica, exigen el token en `X-Forja-Token` ([ADR 0005](../../decisions/0005-mcp-backend-http-boundary.md)). Vive en el volumen `secretos`, montado en `/run/secrets` con permisos 0400 para el uid 1000. Nunca se lee, imprime, copia a logs ni pone en una línea de comandos; el servidor MCP lo usa por dentro ([ADR 0013](../../decisions/0013-sandbox-y-secretos.md)). El resto de la API (GET, `/salud`, la subida `POST /documentos` del visor) está abierto sin token.
+- **Token.** `POST /documentos/script` (ejecuta Python arbitrario) y `POST /documentos/desde_ruta` (lee una ruta del disco) exigen el token en `X-Forja-Token` ([ADR 0005](../../decisions/0005-mcp-backend-http-boundary.md)), y también la mayoría de las demás rutas que modifican. No lo exigen la subida `POST /documentos` del visor (ADR 0005), las notas y los trazos, las indicaciones de la persona (`POST .../design/intents` y `.../intents/{iid}/user`), `POST /agente/presencia` ni `POST /cliente/errores` ([ADR 0031](../../decisions/0031-registro-errores-cliente.md)); la lista con su motivo está en [API HTTP](api-http.md#rutas-que-modifican-y-no-piden-token). Las rutas `GET` están abiertas, salvo `GET /papelera`. El token vive en el volumen `secretos`, montado en `/run/secrets` con permisos 0400 para el uid 1000. Nunca se lee, imprime, copia a logs ni pone en una línea de comandos; el servidor MCP lo usa por dentro ([ADR 0013](../../decisions/0013-sandbox-y-secretos.md)).
 - **Exposición.** `forja` escucha en todas las interfaces (`0.0.0.0:8710`), de modo que se abre desde otros equipos de la red.
-- **Sandbox.** Forja trata todo lo que devuelve el sandbox como dato no confiable.
+- **Sandbox.** `forja-sandbox` ejecuta los scripts con `user: 65534:65534`, `network_mode: none`, raíz de solo lectura (`read_only`), `/tmp` en `tmpfs` de 512 MB, `pids_limit: 128`, `cap_drop: [ALL]` y `no-new-privileges`; solo monta el volumen `staging`, sin datos, fuentes ni secretos (`docker-compose.yml`, [ADR 0013](../../decisions/0013-sandbox-y-secretos.md)). Usa el `/app` de la imagen, no el montaje de desarrollo: tras cambiar `app/sandbox/` hay que reconstruir la imagen. Forja trata todo lo que devuelve como dato no confiable.
+- **Servidor.** `app/entrypoint.sh` arranca como root solo para trasladar el token legado al volumen `secretos`, migrar una vez `documentos_data` al uid 1000 y preparar `staging`; después baja al uid 1000 con `setpriv`, sin capacidades y con `no_new_privs`.
 - Los puentes solo admiten rutas de cálculo puro: URL por variable de entorno, tope de 256 KB y 8 s.
+
+## Pila tecnológica
+
+Lo que fija `Dockerfile` y `requirements.txt`: Python 3.12 (imagen `python:3.12-slim-bookworm`), `build123d` 0.13.0 sobre `cadquery-ocp` 8.0.1.0.0 (OpenCascade) como kernel, `manifold3d` 3.5.4 para las booleanas de mallas, `python-fcl` 0.7.0.11 para colisiones, `trimesh` 5.1.0, `numpy`, FastAPI con uvicorn, y el SDK `mcp` 2.2.0 para el servidor MCP. `git` está instalado en la imagen porque es el motor del historial ([ADR 0014](../../decisions/0014-git-como-historial.md)). El visor es JavaScript sin paso de compilación, con `three.js` y `qrcode.js` incluidos en `app/web/static/vendor/` ([ADR 0002](../../decisions/0002-frontend-stack.md)). `forja-https` usa la imagen `caddy:2.8-alpine`.
 
 ## Ejemplo
 

@@ -3,13 +3,13 @@ tipo: referencia
 titulo: API HTTP de Forja
 estado: vigente
 revisado: 2026-12-08
-fuentes: app/main.py, app/documents.py, app/ramas.py, app/fusion.py, app/historial_grafo.py, app/assembly_routes.py, app/design_routes.py, app/notes.py, app/perfiles.py, app/cupon.py, app/bridges.py, app/papelera_routes.py, app/galeria_ejemplos.py, app/agente.py, app/incorporar.py
+fuentes: app/main.py, app/documents.py, app/ramas.py, app/fusion.py, app/historial_grafo.py, app/assembly_routes.py, app/design_routes.py, app/notes.py, app/perfiles.py, app/cupon.py, app/bridges.py, app/papelera_routes.py, app/galeria_ejemplos.py, app/agente.py, app/incorporar.py, app/errores_cliente.py, mcp_server/http_app.py
 ---
 # API HTTP
 
 ## Qué es
 
-Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el puerto 8710. La columna **Token** indica si la ruta exige la cabecera `X-Forja-Token` (las rutas que modifican, sí; las lecturas, no). Para las herramientas MCP equivalentes, mira [Herramientas MCP](mcp-herramientas.md).
+Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el puerto 8710. La columna **Token** indica si la ruta exige la cabecera `X-Forja-Token`. La mayoría de las rutas que modifican lo exigen, pero no todas: las que modifican y quedan abiertas están listadas por nombre al final del contrato. Las rutas `GET` están abiertas, salvo `GET /papelera`, que sí exige token. Para las herramientas MCP equivalentes, mira [Herramientas MCP](mcp-herramientas.md).
 
 ## Contrato
 
@@ -19,6 +19,8 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 |---|---|---|
 | `GET /salud` | no | Estado y versiones del kernel |
 | `GET /eventos` | no | Flujo SSE en vivo (`documento_actualizado` y similares) |
+| `GET /` | no | El visor web |
+| `POST /mcp` | sí | Servidor MCP por HTTP; también acepta `Authorization: Bearer` ([Conectar un agente](../guia/conectar-agente.md)) |
 | `GET /documentos`, `GET /documentos/{id}` | no | Lista y detalle |
 | `POST /documentos` | no | Sube un archivo desde el visor; 413 por encima de `FORJA_MAX_UPLOAD_MB` |
 | `POST /documentos/desde_ruta` | sí | Abre un archivo de una ruta permitida |
@@ -29,7 +31,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `GET\|POST /documentos/{id}/materiales` | POST sí | Material, color y extrusor por pieza (`null` quita) |
 | `GET /documentos/{id}/fdm` | no | Comprobación de imprimibilidad |
 | `GET /documentos/{id}/malla` | no | Malla para el visor, cacheada por revisión |
-| `GET /documentos/{id}/descarga/{nombre}.{stl\|3mf}` | no | Descarga para Orca ([guía](../guia/abrir-en-orca.md)); 400 sin geometría, 404 desconocido, 413 por encima de 1 000 000 de triángulos |
+| `GET\|HEAD /documentos/{id}/descarga/{nombre}.{stl\|3mf}` | no | Descarga para Orca ([guía](../guia/abrir-en-orca.md)); 400 sin geometría, 404 desconocido, 413 por encima de 1 000 000 de triángulos |
 | `GET /documentos/{id}/exportar` | no | Exportación a `stl`, `step`, `3mf`, `svg`, `pdf` y `dxf` |
 | `GET /documentos/{id}/colisiones`, `.../percibir`, `.../medidas` | no | Colisiones, percepción espacial en texto y pares más cercanos |
 | `GET /documentos/{id}/captura` | no | PNG; admite `explosion` (0 a 1), `foco` y `radio` |
@@ -81,7 +83,8 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `GET /design/jobs/{key}`; `POST /design/jobs/{key}/cancel` | cancelar sí | Trabajos en segundo plano |
 | `GET .../design/export/{fmt}` | no | Exportación por roles y postura |
 | `POST .../design/images`; `GET .../design/images/{key}` | subir sí | Fotos de referencia |
-| `POST .../design/intents`, `.../intents/{iid}/user`, `.../intents/{iid}/agent` | `agent` sí | Indicaciones y mensajes |
+| `POST .../design/intents`, `POST .../intents/{iid}/user` | no | La persona crea una indicación y actúa sobre ella |
+| `POST .../intents/{iid}/agent` | sí | Respuesta del agente a una indicación |
 
 ### Notas, perfiles, galería y agente
 
@@ -92,14 +95,29 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `GET /perfiles`, `GET /perfiles/{nombre}`; `POST /perfiles`, `POST /perfiles/probeta` | POST sí | Perfil de tolerancias y probeta |
 | `GET /ejemplos`, `.../{id}/codigo`; `POST /ejemplos/{id}/abrir` | abrir sí | Galería de ejemplos |
 | `POST .../papelera`, `.../conservar`; `GET /papelera`; `POST /papelera/{id}/restaurar`; `DELETE /papelera/{id}` | sí | Papelera y borradores |
-| `GET\|POST /agente/presencia`; `GET\|POST /agente/senal` | `POST senal` sí | Qué mira la persona y qué le señala al agente |
+| `GET\|POST /agente/presencia`; `GET /agente/senal` | no | Qué mira la persona (la publica el visor) |
+| `POST /agente/senal` | sí | Lo que el agente le señala a la persona |
 | `GET\|POST /taller`; `DELETE /taller/{id}` | POST y DELETE sí | Memoria de taller |
+
+### Rutas que modifican y no piden token
+
+Estas rutas escriben algo y están abiertas a quien alcance el puerto 8710:
+
+| Ruta | Por qué está abierta |
+|---|---|
+| `POST /documentos` (subida del visor) | [ADR 0005](../../decisions/0005-mcp-backend-http-boundary.md): solo ejecutar código y leer rutas arbitrarias exigen token; la subida se protege con el tope `FORJA_MAX_UPLOAD_MB` |
+| `POST .../notas`, `DELETE\|PATCH .../notas/{id}`, `POST .../trazos`, `DELETE\|PATCH .../trazos/{id}` | `app/notes.py`: contenido de editor acotado por los modelos de entrada, no ejecuta código ni lee rutas |
+| `POST .../design/intents`, `POST .../design/intents/{iid}/user` | `app/design_routes.py`: explicar una indicación es contenido de editor; solo `/agent` y las rutas que cambian geometría exigen token |
+| `POST /agente/presencia` | Sin motivo documentado en un ADR; guarda en memoria qué mira la persona |
+| `POST /cliente/errores` | [ADR 0031](../../decisions/0031-registro-errores-cliente.md): los errores del navegador ocurren antes de que la persona escriba la clave; solo escribe una línea acotada en el log |
+
+Las rutas `POST .../ensamble/comprobar-escena`, `.../comprobar-recorrido` y `.../barrido` tampoco piden token, pero no modifican: son comprobaciones de solo lectura.
 
 ## Límites
 
-- Las rutas de lectura están abiertas en la red local: no pongas Forja en una red no confiable ([Configuración](configuracion.md)).
+- Las rutas abiertas, también las que modifican, están al alcance de toda la red local: no pongas Forja en una red no confiable ([Configuración](configuracion.md)).
 - Una edición que no se puede verificar responde 422 y no escribe nada; un cambio concurrente responde 409.
-- `POST /cliente/errores` es interno del visor y no forma parte del contrato.
+- `POST /cliente/errores` es interno del visor y no forma parte del contrato; se lista arriba solo porque modifica sin token.
 
 ## Ejemplo
 

@@ -29,7 +29,7 @@ Forja arriba en `http://localhost:8710`. Las acciones que modifican algo (guarda
    - pines de Ø3, Ø5 y Ø8;
    - ranuras de 2, 3 y 5 mm;
    - una fila de agujeros de Ø5 con holguras de +0,1 a +0,5 mm, más un pin suelto de 5 mm para probar encajes.
-3. Ábrela en Orca con **«Abrir en Orca»** e imprímela con tu perfil y filamento habituales. Tarda unos 30 minutos (estimado, sin laminar).
+3. Ábrela en Orca con **«Abrir en Orca»** e imprímela con tu perfil y filamento habituales. Tarda unos 30 minutos (estimación, sin laminar).
 4. Mide con el calibrador cada agujero, pin y ranura. Cada elemento lleva su número grabado en relieve.
 5. Vuelve a **«Perfil de impresora»** y anota:
    - las medidas reales en sus casillas;
@@ -65,7 +65,7 @@ También están M2, M2.5, M4 y M5. Para agujeros acostados se usa `agujero(d, ho
 #### Paso a paso
 1. Abre un documento con varias piezas, como un ensamble.
 2. *(Recomendado)* Haz clic en la pieza que quieres probar para seleccionarla. Si no seleccionas ninguna, Forja busca todas las zonas de encaje del documento.
-3. Pulsa **«Cupón de prueba»**. En ensambles grandes puede tardar hasta unos 2 minutos.
+3. Pulsa **«Cupón de prueba»**. En ensambles grandes puede tardar hasta unos 2 minutos (estimación del propio aviso de progreso del visor).
 4. Se abre una pestaña nueva **«Cupón — <nombre>»** con los trozos recortados (`cupon_<pieza>`), apoyados y ordenados para una cama de 220×220.
 5. Pulsa **«Abrir en Orca»**, imprime y prueba el encaje.
 6. **Si encaja**, imprime la pieza completa. **Si no**, ajusta la holgura en el diseño o en el perfil, y repite.

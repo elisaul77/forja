@@ -1,8 +1,8 @@
 ---
 tipo: producto
 titulo: Uso real: casa de muñecas, 27-sep-2026
-estado: vigente
-revisado: 2026-12-08
+estado: obsoleta
+revisado: 2026-09-27
 ---
 ## Feedback de uso real de Forja — sesión "casa de muñecas" (27-sep-2026)
 
