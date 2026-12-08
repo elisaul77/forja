@@ -7,6 +7,13 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Fixed
+
+- `parametros` avisa (`aviso`) cuando los valores cambian pero la pieza sale idéntica, típico de un script que asigna `resultado = construir(PARAMETROS)` y por eso ignora los valores nuevos; el panel de parámetros lo dice en vez de dar el cambio por hecho.
+- Textos de los paneles de parámetros y ensamble en tuteo, como el resto de la interfaz («Mueve», «Crea», «aquí», «Usa», «Define», «Revisa»).
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
