@@ -1205,9 +1205,6 @@ a.fj-btn { text-decoration: none; }
 }
 
 
-.fj-auth { max-width: min(90vw, 28rem); padding: var(--fj-space-4); color: var(--fj-ink-2); background: var(--fj-surface); border: 1px solid var(--fj-line-strong); border-radius: var(--fj-r-md); }
-.fj-auth label { display: block; margin-bottom: var(--fj-space-4); }
-.fj-auth input { display: block; width: 100%; box-sizing: border-box; padding: var(--fj-space-2); color: var(--fj-ink-1); background: var(--fj-bg); border: 1px solid var(--fj-line-strong); }
 
 /* Fase 21: panel Medidas (medidas.js). Texto de sólidos siempre como texto. */
 .fj-medidas__titulo { margin: 0 0 var(--fj-space-2); font-size: var(--fj-text-base); }
@@ -1258,3 +1255,17 @@ a.fj-btn { text-decoration: none; }
   text-align: center;
   color: var(--fj-ink-3);
 }
+
+/* Preguntas propias de Forja (auth.js): clave de acceso y textos cortos. */
+.fj-pregunta { width: min(26rem, calc(100vw - var(--fj-space-6))); }
+.fj-pregunta .fj-dialogo__form h3 { margin: 0; }
+.fj-pregunta__texto { margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-sm); line-height: 1.45; }
+.fj-pregunta__error { margin: 0; padding: var(--fj-space-2) var(--fj-space-3); color: var(--fj-err); font-size: var(--fj-text-sm); border: 1px solid currentColor; border-radius: var(--fj-r-md); }
+.fj-pregunta__clave { display: flex; gap: var(--fj-space-2); }
+.fj-pregunta__clave .fj-input { flex: 1; min-width: 0; font-family: var(--fj-font-mono, ui-monospace, monospace); letter-spacing: .04em; }
+.fj-pregunta .fj-input { width: 100%; box-sizing: border-box; }
+.fj-pregunta .fj-input:focus-visible { outline: 2px solid var(--fj-accent, currentColor); outline-offset: 1px; }
+.fj-pregunta .fj-input:user-invalid { border-color: var(--fj-err); }
+.fj-pregunta__ayuda { color: var(--fj-ink-4); font-size: var(--fj-text-xs); }
+.fj-pregunta__ayuda summary { cursor: pointer; width: fit-content; }
+.fj-pregunta__ayuda p { margin: var(--fj-space-1) 0 0; line-height: 1.45; }

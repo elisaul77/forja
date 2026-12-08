@@ -1,6 +1,7 @@
 // Forja — panel «Ramas» (Plan G · G2) y modo «Comparar» (G3).
 // Las mutaciones llevan el token de sesión, igual que restaurar.
 import { obtenerTokenSesion } from "./api.js?v=17";
+import { requestText } from "./auth.js";
 
 const panelRamas = document.getElementById("fj-panel-ramas");
 const enc = encodeURIComponent;
@@ -16,23 +17,23 @@ async function pedir(url, opciones = {}) {
   return resp;
 }
 
-function conToken(metodo, cuerpo) {
-  const headers = { "X-Forja-Token": obtenerTokenSesion() };
+async function conToken(metodo, cuerpo) {
+  const headers = { "X-Forja-Token": await obtenerTokenSesion() };
   if (cuerpo !== undefined) headers["Content-Type"] = "application/json";
   return { method: metodo, headers, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) };
 }
 
 export async function listarRamas(id) { return (await pedir(`/documentos/${enc(id)}/ramas`)).json(); }
 export async function pasosDeRama(id, rama) { return (await pedir(`/documentos/${enc(id)}/ramas/${enc(rama)}/pasos?limite=50`)).json(); }
-export async function crearRama(id, nombre, desde = null) { return (await pedir(`/documentos/${enc(id)}/ramas`, conToken("POST", { nombre, desde }))).json(); }
-export async function activarRama(id, rama) { return (await pedir(`/documentos/${enc(id)}/ramas/${enc(rama)}/activar`, conToken("POST"))).json(); }
-export async function borrarRama(id, rama) { return (await pedir(`/documentos/${enc(id)}/ramas/${enc(rama)}`, conToken("DELETE"))).json(); }
+export async function crearRama(id, nombre, desde = null) { return (await pedir(`/documentos/${enc(id)}/ramas`, await conToken("POST", { nombre, desde }))).json(); }
+export async function activarRama(id, rama) { return (await pedir(`/documentos/${enc(id)}/ramas/${enc(rama)}/activar`, await conToken("POST"))).json(); }
+export async function borrarRama(id, rama) { return (await pedir(`/documentos/${enc(id)}/ramas/${enc(rama)}`, await conToken("DELETE"))).json(); }
 export async function compararEstados(id, a, b) { return (await pedir(`/documentos/${enc(id)}/comparar?a=${enc(a)}&b=${enc(b)}`)).json(); }
 export async function mallaDeEstado(id, ref) { return (await pedir(`/documentos/${enc(id)}/comparar/malla?ref=${enc(ref)}`)).arrayBuffer(); }
 // G4/G5
-export async function fusionarRama(id, cuerpo) { return (await pedir(`/documentos/${enc(id)}/ramas/fusionar`, conToken("POST", cuerpo))).json(); }
+export async function fusionarRama(id, cuerpo) { return (await pedir(`/documentos/${enc(id)}/ramas/fusionar`, await conToken("POST", cuerpo))).json(); }
 export async function listarHitos(id) { return (await pedir(`/documentos/${enc(id)}/hitos`)).json(); }
-export async function crearHito(id, nombre, paso, descripcion = null) { return (await pedir(`/documentos/${enc(id)}/hitos`, conToken("POST", { nombre, paso, descripcion }))).json(); }
+export async function crearHito(id, nombre, paso, descripcion = null) { return (await pedir(`/documentos/${enc(id)}/hitos`, await conToken("POST", { nombre, paso, descripcion }))).json(); }
 export async function pasosCurados(id, rama, vista) { return (await pedir(`/documentos/${enc(id)}/ramas/${enc(rama)}/pasos_curados?vista=${enc(vista)}&limite=50`)).json(); }
 
 const TEXTO_RESULTADO = {
@@ -175,7 +176,7 @@ export function renderizarPanelRamas(ctl) {
   etiqueta.appendChild(selector);
   cabecera.appendChild(etiqueta);
   cabecera.appendChild(boton("Nueva rama", async () => {
-    const nombre = window.prompt("Nombre de la rama nueva (letras, números, - y _):");
+    const nombre = await requestText({ title: "Nueva rama", label: "Nombre de la rama", hint: "Letras, números, guion y guion bajo.", pattern: "[A-Za-z0-9_-]+", submitText: "Crear rama" });
     if (!nombre) return;
     await ctl.crear(nombre.trim());
     if (window.confirm(`¿Cambiar ahora a «${nombre.trim()}»?`)) await ctl.cambiar(nombre.trim());
@@ -251,12 +252,12 @@ export function renderizarPanelRamas(ctl) {
     acciones.className = "fj-item-historial__acciones";
     if (i > 0) acciones.appendChild(boton("Comparar con el último", async () => { await ctl.comparar(p.sha_corto, ctl.pasos[0].sha_corto); }));
     acciones.appendChild(boton("Rama desde aquí", async () => {
-      const nombre = window.prompt("Nombre de la rama que parte de este paso:");
+      const nombre = await requestText({ title: "Rama desde este paso", label: "Nombre de la rama", hint: "Letras, números, guion y guion bajo.", pattern: "[A-Za-z0-9_-]+", submitText: "Crear rama" });
       if (!nombre) return;
       await ctl.crear(nombre.trim(), p.sha_corto); renderizarPanelRamas(ctl);
     }));
     if (!p.hito) acciones.appendChild(boton("Hito…", async () => {
-      const nombre = window.prompt("Nombre del hito (letras, números, - y _):");
+      const nombre = await requestText({ title: "Marcar hito", label: "Nombre del hito", hint: "Letras, números, guion y guion bajo.", pattern: "[A-Za-z0-9_-]+", submitText: "Marcar" });
       if (!nombre) return;
       await ctl.ponerHito(nombre.trim(), p.sha_corto); renderizarPanelRamas(ctl);
     }));

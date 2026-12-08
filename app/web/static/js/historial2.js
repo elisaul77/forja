@@ -3,6 +3,7 @@
 // La lógica pura (carriles, filtros, fechas, chips) vive en
 // `historial-grafo.js`; aquí solo DOM y peticiones.
 import { obtenerTokenSesion } from "./api.js?v=17";
+import { requestText } from "./auth.js";
 import {
   calcularCarriles, trazoArista, filtrarNodos, predicadoFiltros, fechaRelativa, fechaAbsoluta,
   chipsDeCambios, autor, coloresDeRamas, ramasPorPrimerPadre, PALETA_RAMAS, piezasTocadas, numeroEs, tituloPaso,
@@ -25,8 +26,8 @@ async function pedir(url, opciones = {}) {
   return resp.json();
 }
 
-function conToken(cuerpo) {
-  const token = obtenerTokenSesion().trim();
+async function conToken(cuerpo) {
+  const token = (await obtenerTokenSesion()).trim();
   if (!token) throw new Error("operación cancelada: falta el token de Forja");
   const headers = { "X-Forja-Token": token };
   if (cuerpo !== undefined) headers["Content-Type"] = "application/json";
@@ -124,12 +125,12 @@ export class ForjaHistorial2Controlador {
   }
 
   async restaurarPieza(pieza, sha) {
-    const r = await pedir(`/documentos/${enc(this.docId)}/piezas/${enc(pieza)}/restaurar`, conToken({ desde: sha }));
+    const r = await pedir(`/documentos/${enc(this.docId)}/piezas/${enc(pieza)}/restaurar`, await conToken({ desde: sha }));
     if (r.resultado === "sin_cambios") { this.aviso = { tipo: "info", texto: `«${pieza}» ya está como en ${sha}.` }; this._notificar(); return r; }
     if (r.resultado === "conflicto_geometrico") {
       const choques = (r.verificacion?.choques_nuevos || []).map(([a, b]) => `${a} ↔ ${b}`).join(", ");
       if (!window.confirm(`Restaurar «${pieza}» deja choques nuevos (${choques}). ¿Restaurar igualmente?`)) return r;
-      const forzado = await pedir(`/documentos/${enc(this.docId)}/piezas/${enc(pieza)}/restaurar`, conToken({ desde: sha, forzar: true }));
+      const forzado = await pedir(`/documentos/${enc(this.docId)}/piezas/${enc(pieza)}/restaurar`, await conToken({ desde: sha, forzar: true }));
       await this._tras(forzado, `«${pieza}» restaurada a ${sha} (con choques).`);
       return forzado;
     }
@@ -139,7 +140,7 @@ export class ForjaHistorial2Controlador {
   }
 
   async restaurarTodo(sha) {
-    const r = await pedir(`/documentos/${enc(this.docId)}/pasos/${enc(sha)}/restaurar`, conToken());
+    const r = await pedir(`/documentos/${enc(this.docId)}/pasos/${enc(sha)}/restaurar`, await conToken());
     if (r.resultado === "sin_cambios") { this.aviso = { tipo: "info", texto: "El documento ya está en ese estado." }; this._notificar(); return r; }
     await this._tras(r, `Documento restaurado a ${sha} (paso nuevo, nada se pierde).`);
     return r;
@@ -759,12 +760,12 @@ class Vista {
       await ctl.restaurarTodo(n.sha_corto);
     }, { clase: "fj-btn" }));
     grid.append(accion("⎇ Crear rama desde aquí", async () => {
-      const nombre = window.prompt("Nombre de la rama nueva (letras, números, - y _):");
+      const nombre = await requestText({ title: "Nueva rama", label: "Nombre de la rama", hint: "Letras, números, guion y guion bajo.", pattern: "[A-Za-z0-9_-]+", submitText: "Crear rama" });
       if (!nombre) return;
       await ctl.crearRamaDesde(nombre.trim(), n.sha_corto, window.confirm(`¿Cambiar ahora a «${nombre.trim()}»?`));
     }, { clase: "fj-btn" }));
     if (!(n.hitos || []).length) grid.append(accion("◆ Marcar hito", async () => {
-      const nombre = window.prompt("Nombre del hito (letras, números, - y _):");
+      const nombre = await requestText({ title: "Marcar hito", label: "Nombre del hito", hint: "Letras, números, guion y guion bajo.", pattern: "[A-Za-z0-9_-]+", submitText: "Marcar" });
       if (!nombre) return;
       await ctl.marcarHito(nombre.trim(), n.sha_corto);
     }, { clase: "fj-btn" }));

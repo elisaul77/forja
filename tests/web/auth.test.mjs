@@ -57,3 +57,37 @@ test("cancel leaves no credential and permits a later request", async () => {
   assert.equal(await second, "");
   assert.equal(nodes.filter(n => n.tag === "dialog").length, 2);
 });
+
+test("a key removed after being issued is asked again with a rejection notice", async () => {
+  const { storage, nodes } = setup();
+  const first = requestSessionToken();
+  nodes.find(n => n.tag === "input").value = "dummy-wrong-key";
+  nodes.find(n => n.tag === "form").onsubmit({ preventDefault() {} });
+  await first;
+  forgetSessionToken();
+  const before = nodes.length;
+  const second = requestSessionToken();
+  const notice = nodes.slice(before).find(n => n.textContent?.includes("no era correcta"));
+  assert.equal(notice.hidden, false);
+  nodes.slice(before).find(n => n.textContent === "Cancelar").onclick();
+  assert.equal(await second, "");
+  const third = requestSessionToken();
+  assert.equal(nodes.filter(n => n.textContent?.includes("no era correcta")).at(-1).hidden, true);
+  nodes.filter(n => n.textContent === "Cancelar").at(-1).onclick();
+  await third;
+  assert.equal(storage.size, 0);
+});
+
+test("requestText returns the trimmed text, or empty when cancelled", async () => {
+  const { nodes } = setup();
+  const { requestText } = await import("../../app/web/static/js/auth.js");
+  const asked = requestText({ title: "Nueva rama", label: "Nombre", pattern: "[A-Za-z0-9_-]+" });
+  const input = nodes.find(n => n.tag === "input");
+  assert.equal(input.pattern, "[A-Za-z0-9_-]+");
+  input.value = "  prueba-1 ";
+  nodes.find(n => n.tag === "form").onsubmit({ preventDefault() {} });
+  assert.equal(await asked, "prueba-1");
+  const cancelled = requestText({ title: "Nueva rama", label: "Nombre" });
+  nodes.filter(n => n.tag === "dialog").at(-1).oncancel({ preventDefault() {} });
+  assert.equal(await cancelled, "");
+});

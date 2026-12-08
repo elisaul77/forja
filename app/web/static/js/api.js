@@ -1,6 +1,8 @@
 // Forja — cliente HTTP mínimo contra el backend FastAPI.
 // Contrato: la malla siempre viaja binaria (STL), nunca como arreglo JSON.
 
+import { requestSessionToken } from "./auth.js";
+
 const BASE = "";
 
 // Fase 4 (fix-review): `restaurar` exige el token compartido (ADR-0005: toda
@@ -10,20 +12,13 @@ const BASE = "";
 // navegador).
 const CLAVE_TOKEN_SESION = "fj_token";
 
-export function obtenerTokenSesion() {
-  let token = sessionStorage.getItem(CLAVE_TOKEN_SESION);
-  if (!token) {
-    token = window.prompt(
-      "Esta acción modifica o elimina un documento y requiere el token de Forja.\n\n" +
-        "Introduce el token configurado para esta instancia. Se recuerda solo durante esta pestaña."
-    );
-    if (token) sessionStorage.setItem(CLAVE_TOKEN_SESION, token);
-  }
-  return token ?? "";
+/** Clave de la pestaña; si falta, la pide con el diálogo propio de Forja ("" si se cancela). */
+export function obtenerTokenSesion(motivo = "") {
+  return requestSessionToken(motivo);
 }
 
 export async function eliminarDocumento(id) {
-  const token = obtenerTokenSesion().trim();
+  const token = (await obtenerTokenSesion()).trim();
   if (!token) throw new Error("Operación cancelada: no se proporcionó la clave de edición");
   const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}`, {
     method: "DELETE", headers: { "X-Forja-Token": token },
@@ -35,7 +30,7 @@ export async function eliminarDocumento(id) {
 
 /** Papelera de la galería (fase 1): mover, listar, restaurar y purgar; todas piden el token. */
 async function pedirConToken(metodo, ruta) {
-  const token = obtenerTokenSesion().trim();
+  const token = (await obtenerTokenSesion()).trim();
   if (!token) throw new Error("Operación cancelada: no se proporcionó la clave de edición");
   const resp = await fetch(`${BASE}${ruta}`, { method: metodo, headers: { "X-Forja-Token": token } });
   if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
@@ -213,7 +208,7 @@ export async function aplicarParametros(id, valores) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-Forja-Token": obtenerTokenSesion(),
+      "X-Forja-Token": await obtenerTokenSesion(),
     },
     body: JSON.stringify({ valores }),
   });
@@ -227,7 +222,7 @@ export async function restaurarDocumento(id, snapshot) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-Forja-Token": obtenerTokenSesion(),
+      "X-Forja-Token": await obtenerTokenSesion(),
     },
     body: JSON.stringify({ snapshot }),
   });
@@ -262,7 +257,7 @@ async function moverHistoria(id, accion, esperado) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-Forja-Token": obtenerTokenSesion(),
+      "X-Forja-Token": await obtenerTokenSesion(),
     },
     body: JSON.stringify({ esperado }),
   });
@@ -294,7 +289,7 @@ export async function prepararCandidatoDiseno(id, cuerpo) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-Forja-Token": obtenerTokenSesion(),
+      "X-Forja-Token": await obtenerTokenSesion(),
     },
     body: JSON.stringify(cuerpo),
   });

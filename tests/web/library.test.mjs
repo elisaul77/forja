@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { latestStep } from '../../app/web/static/js/library.js';
+import { documentoQueResponde } from './_dialogo.mjs';
 
 test('latest STEP uses modification time, ignores newer STL, and preserves input', () => {
   const docs = [
@@ -22,11 +23,12 @@ test('delete cancellation sends no request; unauthorized clears saved token', as
   let sent = 0;
   let removed = false;
   globalThis.sessionStorage = {getItem: () => null, setItem() {}, removeItem() { removed = true; }};
-  globalThis.window = {prompt: () => null};
+  let clave = null;
+  documentoQueResponde(() => clave);
   globalThis.fetch = async () => { sent++; return {status:401, ok:false, json:async () => ({detail:'no autorizado'})}; };
   await assert.rejects(eliminarDocumento('test'), /cancelada/);
   assert.equal(sent, 0);
-  window.prompt = () => 'test-only';
+  clave = 'test-only';
   await assert.rejects(eliminarDocumento('test'), /401/);
   assert.equal(sent, 1);
   assert.equal(removed, true);
@@ -37,12 +39,13 @@ test('papelera: sin token no se envía nada y un 401 olvida el token guardado', 
   let sent = 0;
   let removed = false;
   globalThis.sessionStorage = {getItem: () => null, setItem() {}, removeItem() { removed = true; }};
-  globalThis.window = {prompt: () => null};
+  let clave = null;
+  documentoQueResponde(() => clave);
   globalThis.fetch = async () => { sent++; return {status:401, ok:false, json:async () => ({detail:'token requerido'})}; };
   await assert.rejects(api.enviarDocumentoAPapelera('test'), /cancelada/);
   await assert.rejects(api.listarPapelera(), /cancelada/);
   assert.equal(sent, 0);
-  window.prompt = () => 'test-only';
+  clave = 'test-only';
   await assert.rejects(api.restaurarDePapelera('test'), /401/);
   assert.equal(sent, 1);
   assert.equal(removed, true);

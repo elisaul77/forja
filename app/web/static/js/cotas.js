@@ -122,7 +122,7 @@ export async function aplicarCotas(id, revision, cambios) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-Forja-Token": obtenerTokenSesion(),
+      "X-Forja-Token": await obtenerTokenSesion(),
     },
     body: JSON.stringify({ revision, cotas: cambios }),
   });

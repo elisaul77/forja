@@ -51,7 +51,7 @@ export async function obtenerMateriales(id) {
 export async function guardarMateriales(id, cambios) {
   const resp = await fetch(`/documentos/${encodeURIComponent(id)}/materiales`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Forja-Token": obtenerTokenSesion() },
+    headers: { "Content-Type": "application/json", "X-Forja-Token": await obtenerTokenSesion() },
     body: JSON.stringify({ materiales: cambios }),
   });
   if (resp.status === 401) sessionStorage.removeItem("fj_token");

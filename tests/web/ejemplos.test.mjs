@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { documentoQueResponde } from './_dialogo.mjs';
 import { listarEjemplos, abrirEjemplo } from '../../app/web/static/js/ejemplos.js';
 
 function memoriaSesion(token) {
@@ -29,7 +30,7 @@ test('listar ejemplos pide GET /ejemplos sin token', async () => {
 test('abrir sin token cancela sin enviar ninguna petición', async () => {
   let enviadas = 0;
   globalThis.sessionStorage = memoriaSesion(null);
-  globalThis.window = { prompt: () => null };
+  documentoQueResponde(() => null);
   globalThis.fetch = async () => { enviadas++; return { ok: true }; };
   await assert.rejects(abrirEjemplo('caja_tapa_encaje'), /cancelada/);
   assert.equal(enviadas, 0);

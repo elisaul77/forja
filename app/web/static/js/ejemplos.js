@@ -23,7 +23,7 @@ export async function listarEjemplos() {
 
 /** Crea el documento «Ejemplo — …» en el servidor y devuelve su ficha. */
 export async function abrirEjemplo(id) {
-  const token = obtenerTokenSesion().trim();
+  const token = (await obtenerTokenSesion()).trim();
   if (!token) throw new Error("Operación cancelada: no se proporcionó la clave de edición");
   const resp = await fetch(`/ejemplos/${encodeURIComponent(id)}/abrir`, {
     method: "POST", headers: { "X-Forja-Token": token },

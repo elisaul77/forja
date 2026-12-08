@@ -2,7 +2,7 @@
 import { obtenerTokenSesion } from "./api.js?v=17";
 
 async function request(path, method = "GET", data, withRevision = false) {
-  const headers = method === "GET" ? {} : { "Content-Type": "application/json", "X-Forja-Token": obtenerTokenSesion() };
+  const headers = method === "GET" ? {} : { "Content-Type": "application/json", "X-Forja-Token": await obtenerTokenSesion() };
   const response = await fetch(path, { method, headers, body: data === undefined ? undefined : JSON.stringify(data) });
   const result = await response.json();
   if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : JSON.stringify(result.detail));

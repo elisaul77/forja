@@ -53,9 +53,9 @@ async function pedir(url, opciones = {}) {
   return resp.json();
 }
 
-function postConToken(url, cuerpo) {
-  const token = obtenerTokenSesion().trim();
-  if (!token) return Promise.reject(new Error("Operación cancelada: no se proporcionó la clave de edición"));
+async function postConToken(url, cuerpo) {
+  const token = (await obtenerTokenSesion()).trim();
+  if (!token) throw new Error("Operación cancelada: no se proporcionó la clave de edición");
   return pedir(url, {
     method: "POST",
     headers: { "X-Forja-Token": token, "Content-Type": "application/json" },
