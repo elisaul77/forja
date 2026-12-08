@@ -252,12 +252,6 @@ function indiceDe(pagina) {
   return null;
 }
 
-// Cosas que el protocolo exige pero que F3 todavia no ha migrado. Cada una tiene su
-// propio test `todo` mas abajo: se ejecuta y se ve en la salida, pero no rompe la suite.
-const PENDIENTE_F3 = {
-  "README.md": "F3 reescribe el README: cuenta de herramientas desactualizada y secciones por fase",
-};
-
 // =========================================================== casos de fixture
 test("fixture: pagina sin «revisado» falla nombrando el archivo", () => {
   const md = "---\ntipo: producto\ntitulo: X\nestado: vigente\n---\ncuerpo\n";
@@ -384,7 +378,7 @@ test("enlaces de docs/wiki, README.md y AGENTS.md resuelven y no apuntan a plans
   for (const p of archivos) {
     errores.push(...checkLinks(rel(p), leer(p), rel(dirname(p)), existeEnRepo));
   }
-  // README.md queda aparte: ver el test `todo` de PENDIENTE_F3 (sus enlaces si se comprueban aqui).
+  // README.md no esta en `paginas` (solo docs/wiki): sus enlaces se comprueban aqui.
   errores.push(...checkLinks("README.md", leer(join(RAIZ, "README.md")), "", existeEnRepo));
   assert.deepEqual(errores, []);
 });
@@ -447,27 +441,24 @@ test("bitacora: cada entrada tiene los 5 campos y las 5 secciones", () => {
   assert.deepEqual(errores, []);
 });
 
-// ------------------------------------------------------------ pendiente de F3
-// Estos tests estan marcados `todo` a proposito: corren y se ven en la salida, pero un
-// fallo no rompe la suite hasta que F3 migre el contenido. Al migrarlo, quitar `todo`.
-test("PENDIENTE F3: README.md sin cuenta de herramientas obsoleta", { todo: PENDIENTE_F3["README.md"] }, () => {
+// ------------------------------------------------------------ README.md y ejemplos
+test("README.md sin cuenta de herramientas obsoleta", () => {
   const cuenta = toolsFromServerPy(leer(join(RAIZ, "mcp_server", "server.py"))).size;
   assert.deepEqual(checkToolCount("README.md", leer(join(RAIZ, "README.md")), cuenta), []);
 });
 
-test("PENDIENTE F3: README.md sin encabezados rotulados por fase", { todo: PENDIENTE_F3["README.md"] }, () => {
+test("README.md sin encabezados rotulados por fase", () => {
   const md = leer(join(RAIZ, "README.md"));
   const malos = md.split("\n").filter((l) => /^#+ .*\((Fase|F|fase)\s?[0-9]/.test(l));
   assert.deepEqual(malos, []);
 });
 
 const ejemplosGuia = join(WIKI, "guia", "ejemplos.md");
-test("PENDIENTE F3: cada id de ejemplos/index.json aparece en guia/ejemplos.md",
-  { todo: existsSync(ejemplosGuia) ? false : "F3 crea guia/ejemplos.md" }, () => {
-    const ids = JSON.parse(leer(join(RAIZ, "ejemplos", "index.json"))).ejemplos.map((e) => e.id);
-    const texto = leer(ejemplosGuia);
-    assert.deepEqual(ids.filter((id) => !texto.includes(id)), []);
-  });
+test("cada id de ejemplos/index.json aparece en guia/ejemplos.md", () => {
+  const ids = JSON.parse(leer(join(RAIZ, "ejemplos", "index.json"))).ejemplos.map((e) => e.id);
+  const texto = leer(ejemplosGuia);
+  assert.deepEqual(ids.filter((id) => !texto.includes(id)), []);
+});
 
 test("los ADR de docs/decisions/ siguen en su sitio (no se mueven)", () => {
   assert.ok(statSync(join(RAIZ, "docs", "decisions")).isDirectory());
