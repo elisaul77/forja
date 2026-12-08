@@ -14,7 +14,7 @@ Por que sin token: los errores ocurren muchas veces antes de que el usuario escr
 |---|---|
 | Cuerpo | 4096 bytes; `Content-Length` declarado mayor -> 413; el flujo se lee con tope duro (sin `Content-Length` o mintiendo tambien -> 413) |
 | Tipo de contenido | `application/json` o `text/plain`; otro -> 400 |
-| Esquema | cerrado (`extra="forbid"`): tipo (`error`/`promesa`/`recurso`), mensaje <=300, origen <=200, linea/columna 0..10 000 000, pila <=1500, pagina <=120, panel <=32; invalido -> 422; JSON roto -> 400 |
+| Esquema | cerrado (`extra="forbid"`): tipo (`error`/`promesa`/`recurso`), mensaje <=300, origen <=200, linea/columna 0..10 000 000, pila <=1500, pagina <=120, panel <=32; invalido -> 422; JSON roto o demasiado anidado -> 400; `Sec-Fetch-Site: cross-site` -> 403 |
 | Ritmo por IP | 10/min (rafaga 10), maximo 256 cubos (se expulsa el mas antiguo); exceso -> 429 con `Retry-After` |
 | Ritmo global | 60/min |
 | Descartes | una sola linea de resumen por minuto |
@@ -25,7 +25,11 @@ El limitador va antes de leer el cuerpo, de modo que un flujo de peticiones inva
 
 ## Saneado y lo que nunca se registra
 
-Antes de registrar: caracteres de control (`\x00-\x1f`, `\x7f-\x9f`, U+2028/2029) y saltos -> un espacio; `origen` y `pagina` se reducen a la ruta (sin host, consulta ni fragmento); redaccion a `[redactado]` de `Bearer ...`, `X-Forja-Token`, `fj_token`, `forja_token`, `Authorization`, `Cookie` (con su valor), `token=...` y cualquier racha de 32 o mas caracteres `[A-Za-z0-9_-]`; cada texto se escribe con `json.dumps`. Nunca se registran cabeceras, cookies, cadena de consulta, almacenamiento del navegador ni nombres de documentos; la IP solo como prefijo de 6 hex de su hash (`ip=ab12cd`).
+Antes de registrar: se decodifica `%XX`; caracteres de control (`\x00-\x1f`, `\x7f-\x9f`, U+2028/2029) y saltos -> un espacio; `origen` y `pagina` se reducen a la ruta (sin host, consulta ni fragmento) y las URLs que aparezcan dentro de `mensaje`/`pila` pierden su consulta y fragmento (`app.js?v=1:10:5` -> `app.js:10:5`). Redaccion a `[redactado]`: `Bearer ...`; `Authorization` y `Cookie` junto con todo lo que sigue hasta el final del texto; `X-Forja-Token`, `fj_token`, `forja_token`; `token`, `secret`, `password`, `api_key`, `clave` seguidos de `:` o `=` (con espacios opcionales) y su valor; y cualquier racha de 32 o mas caracteres `[A-Za-z0-9_-]`. Los patrones son lineales (sin cuantificadores anidados). `pagina`, `panel`, `origen`, `mensaje` y `pila` se escriben con `json.dumps` (ASCII), de modo que ni un espacio ni un sustituto suelto falsifican campos ni rompen el manejador del log.
+
+Lo que SI puede aparecer: el texto de `mensaje` y `pila` lo escribe la aplicacion, y un error de la aplicacion puede contener nombres de documentos u otros datos del usuario; la redaccion solo cubre los patrones anteriores, no es una garantia contra datos arbitrarios. Nunca se registran cabeceras (solo se lee `Sec-Fetch-Site`, sin registrarla), cookies, cadena de consulta de la peticion ni almacenamiento del navegador; la IP solo como prefijo de 6 hex de un hash con sal aleatoria por proceso (`ip=ab12cd`; correlaciona dentro de una ejecucion, cambia al reiniciar).
+
+Peticiones con `Sec-Fetch-Site: cross-site` se rechazan con 403 fijo; `same-origin`, `same-site`, `none` y la ausencia de la cabecera se aceptan. Un `[` repetido hasta el tope de cuerpo (RecursionError de `json.loads`) devuelve 400 como cualquier JSON roto.
 
 ## IP detras de forja-https
 

@@ -5,6 +5,7 @@ esquema cerrado, cubos por IP y global, dedup, caracteres de control y
 redaccion. Tokens y secretos son cadenas ficticias."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 
@@ -161,7 +162,7 @@ def test_query_se_quita_de_origen_y_pagina(caplog):
     cuerpo = {**OK, "origen": "http://h/static/js/a.js?v=1&abrir=ID-SECRETO#frag", "pagina": "/x?y=PRIVADO#h"}
     assert _enviar(_cliente(), cuerpo).status_code == 204
     texto = caplog.text
-    assert "/static/js/a.js:12:3" in texto and "pagina=/x " in texto
+    assert "/static/js/a.js:12:3" in texto and 'pagina="/x"' in texto
     for crudo in ("ID-SECRETO", "PRIVADO", "frag", "?v=1"):
         assert crudo not in texto
 
@@ -236,3 +237,105 @@ def test_metodo_get_405_y_no_toca_otras_rutas():
     assert not any(k.lower().startswith("access-control") for k in resp.headers)
     # las rutas con token siguen exigiendolo
     assert c.post("/documentos/script", json={"codigo": "x"}).status_code == 401
+
+
+# --- revision de seguridad de a85ee3b ---
+
+@pytest.mark.parametrize("cuerpo", [b"[" * 4096, b'{"a":' * 819, b'[{"a":' * 680])
+def test_json_anidado_profundo_400_sin_traza(caplog, cuerpo):
+    caplog.set_level(logging.DEBUG)
+    resp = _cliente().post(RUTA, content=cuerpo, headers={"Content-Type": "application/json"})
+    assert resp.status_code == 400
+    assert resp.json() == {"detail": "JSON no valido"}
+    assert caplog.records == [] or all(r.exc_info is None and r.levelno < logging.ERROR for r in caplog.records)
+    assert _registros(caplog) == []
+
+
+def test_panel_con_espacios_no_falsifica_campos(caplog):
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    assert _enviar(_cliente(), {**OK, "panel": "a ip=abc repeticiones=0"}).status_code == 204
+    linea = _registros(caplog)[0].getMessage()
+    assert 'panel="a ip=abc repeticiones=0" ' in linea
+    assert linea.count(" ip=") == 1 + 1  # el real y el que va dentro de las comillas del panel
+
+
+@pytest.mark.parametrize("campo", ["origen", "pagina", "panel", "mensaje", "pila"])
+def test_sustituto_suelto_no_rompe_el_log(caplog, campo):
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    cuerpo = '{"tipo":"error","mensaje":"m","%s":"a\\ud800b"}' % campo
+    resp = _cliente().post(RUTA, content=cuerpo, headers={"Content-Type": "application/json"})
+    assert resp.status_code in (204, 422)
+    for r in _registros(caplog):
+        r.getMessage().encode("utf-8")  # no debe lanzar
+
+
+def test_pila_sin_query_ni_fragmento(caplog):
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    pila = "at f (http://h/static/app.js?v=1&abrir=ID-SECRETO:10:5) at g (/x/y.js#frag-PRIV:3:4)"
+    assert _enviar(_cliente(), {**OK, "pila": pila}).status_code == 204
+    texto = caplog.text
+    assert "app.js:10:5" in texto
+    for crudo in ("ID-SECRETO", "?v=1", "frag-PRIV"):
+        assert crudo not in texto
+
+
+@pytest.mark.parametrize("msg,crudo", [
+    ("token = abc12", "abc12"),
+    ("token:abc", "abc"),
+    ("%74oken=abcXYZ", "abcXYZ"),
+    ("password : hunter2", "hunter2"),
+    ("csrf_token=zzTOP", "zzTOP"),
+    ("api_key=KEY99", "KEY99"),
+    ("Cookie: sid=abc; other=SECRETVAL", "SECRETVAL"),
+    ("Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"),
+])
+def test_redaccion_ampliada(caplog, msg, crudo):
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    assert _enviar(_cliente(), {**OK, "mensaje": msg}).status_code == 204
+    assert crudo not in caplog.text
+    assert "[redactado]" in caplog.text
+
+
+def test_redaccion_lineal_en_entradas_patologicas():
+    import time
+    t = time.perf_counter()
+    errores_cliente._limpio("token " + " " * 1400 + "x" * 1400 + "=" * 1000, 1500)
+    assert time.perf_counter() - t < 1.0
+
+
+def test_sec_fetch_site_cross_site_rechazado(caplog):
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    c = _cliente()
+    resp = c.post(RUTA, content=json.dumps(OK), headers={"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"})
+    assert resp.status_code == 403
+    assert resp.json() == {"detail": "origen no permitido"}
+    assert _registros(caplog) == []
+    for i, valor in enumerate(("same-origin", "same-site", "none", None)):
+        cab = {"Content-Type": "application/json"}
+        if valor:
+            cab["Sec-Fetch-Site"] = valor
+        assert c.post(RUTA, content=json.dumps({**OK, "mensaje": f"sf{i}"}), headers=cab).status_code == 204
+    assert len(_registros(caplog)) == 4
+
+
+def test_huella_ip_con_sal_por_proceso(monkeypatch):
+    sin_sal = hashlib.sha256(b"10.1.1.1").hexdigest()[:6]
+    a = errores_cliente._huella_ip("10.1.1.1")
+    assert a == errores_cliente._huella_ip("10.1.1.1")
+    assert a != errores_cliente._huella_ip("10.1.1.2")
+    assert a != sin_sal
+    monkeypatch.setattr(errores_cliente, "_SAL", b"otra-sal")
+    assert errores_cliente._huella_ip("10.1.1.1") != a
+
+
+def test_recursionerror_de_json_loads_400_sin_traza(caplog, monkeypatch):
+    """En el CPython de algunos anfitriones `[`*4096 lanza RecursionError; se fuerza igual."""
+    def _explota(_):
+        raise RecursionError("maximum recursion depth exceeded")
+    monkeypatch.setattr(errores_cliente.json, "loads", _explota)
+    caplog.set_level(logging.DEBUG)
+    resp = _cliente().post(RUTA, content=b"[[[", headers={"Content-Type": "application/json"})
+    assert resp.status_code == 400
+    assert b"JSON no valido" in resp.content
+    assert all(r.exc_info is None for r in caplog.records)
+    assert _registros(caplog) == []

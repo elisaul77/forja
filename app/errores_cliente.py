@@ -12,12 +12,13 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
 import threading
 import time
 from collections import OrderedDict
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
@@ -122,16 +123,28 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f  ]")
 _ESPACIOS = re.compile(r" {2,}")
 _REDACCIONES = (
     re.compile(r"(?i)\bbearer\s+\S+"),
-    re.compile(r"(?i)\b(?:x-forja-token|fj_token|forja_token|authorization|cookie)\b\s*[:=]?\s*\S*"),
-    re.compile(r"(?i)\btoken=\S+"),
+    # cabeceras con valor compuesto: hasta el final (el texto ya no tiene saltos de linea)
+    re.compile(r"(?i)\b(?:authorization|cookie)\b.*"),
+    re.compile(r"(?i)\b(?:x-forja-token|fj_token|forja_token)\b\s*[:=]?\s*\S*"),
+    re.compile(r"(?i)(?:token|secret|password|api[_-]?key|clave)\s*[:=]\s*\S+"),
     re.compile(r"[A-Za-z0-9_-]{32,}"),
 )
+
+
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s)]+|(?<![^\s(])/[^\s)]+")
+_CONSULTA = re.compile(r"[?#][^:\s)]*")
+
+
+def _sin_consulta(m: re.Match) -> str:
+    return _CONSULTA.sub("", m.group(0))
 
 
 def _limpio(valor: str | None, tope: int) -> str:
     if not valor:
         return ""
-    texto = _ESPACIOS.sub(" ", _CONTROL.sub(" ", valor)).strip()
+    # decodifica %XX antes de redactar (`%74oken=...`); luego control y consulta de URLs
+    texto = _ESPACIOS.sub(" ", _CONTROL.sub(" ", unquote(valor))).strip()
+    texto = _URL.sub(_sin_consulta, texto)
     for patron in _REDACCIONES:
         texto = patron.sub(_REDACTADO, texto)
     return texto[:tope]
@@ -148,8 +161,11 @@ def _ruta(valor: str | None, tope: int) -> str:
     return _limpio(ruta, tope)
 
 
+_SAL = os.urandom(16)  # por proceso: basta para correlacionar dentro de una ejecucion
+
+
 def _huella_ip(ip: str) -> str:
-    return hashlib.sha256(ip.encode()).hexdigest()[:6]
+    return hashlib.sha256(_SAL + ip.encode()).hexdigest()[:6]
 
 
 def _q(texto: str) -> str:
@@ -182,7 +198,7 @@ def _registrar(rep: Reporte, ip: str) -> None:
         lugar += f":{rep.linea}" + (f":{rep.columna}" if rep.columna is not None else "")
     log.warning(
         "cliente_error tipo=%s pagina=%s panel=%s origen=%s ip=%s repeticiones=%d mensaje=%s pila=%s",
-        tipo, pagina or "-", panel or "-", lugar or "-", _huella_ip(ip), repeticiones, _q(mensaje), _q(pila),
+        tipo, _q(pagina) if pagina else "-", _q(panel) if panel else "-", _q(lugar) if lugar else "-", _huella_ip(ip), repeticiones, _q(mensaje), _q(pila),
     )
 
 
@@ -192,7 +208,9 @@ def _fijo(codigo: int, detalle: str, **cab: str) -> JSONResponse:
 
 @router.post("/cliente/errores", include_in_schema=False)
 async def registrar_error(request: Request) -> Response:
-    # No usa requiere_token a proposito (ADR 0031). No lee ni registra cabeceras.
+    # No usa requiere_token a proposito (ADR 0031). Solo lee Sec-Fetch-Site (no se registra).
+    if request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site":
+        return _fijo(403, "origen no permitido")
     ip = request.client.host if request.client else "?"
     espera = _permitir(ip)
     if espera is not None:
@@ -216,7 +234,7 @@ async def registrar_error(request: Request) -> Response:
         partes.append(trozo)
     try:
         datos = json.loads(b"".join(partes))
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         return _fijo(400, "JSON no valido")
     try:
         rep = Reporte.model_validate(datos)
