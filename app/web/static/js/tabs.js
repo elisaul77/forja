@@ -8,7 +8,7 @@ import { claseModo } from "./dibujo-indicacion.js?v=3";
 import { ForjaHistorialControlador, renderizarPanelHistorial } from "./historial.js?v=5";
 import { ForjaHistorial2Controlador, renderizarHistorial2 } from "./historial2.js?v=6";
 import { ForjaParametrosControlador, renderizarPanelParametros } from "./parametros.js?v=17";
-import { obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion } from "./api.js?v=17";
+import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion } from "./api.js?v=17";
 import { crearBotonCupon } from "./cupon.js?v=4";
 import { ForjaEnsambleControlador, renderizarPanelEnsamble } from "./ensamble.js?v=5";
 import { AnimationView } from "./animation.js?v=7";
@@ -19,6 +19,11 @@ import { abrirDialogoEspacio } from "./ar-qr.js";
 import { createRefreshScheduler } from "./live-core.js?v=11";
 import { ForjaRamasControlador, renderizarPanelRamas, textoResumen } from "./ramas.js?v=5";
 import { ForjaMedidasControlador } from "./medidas.js?v=1";
+
+/** `formato` no cambia en la vida de un documento: lo conserva si la ficha nueva no lo trae. */
+export function conFormato(nueva, anterior) {
+  return nueva.formato || !anterior?.formato ? nueva : { ...nueva, formato: anterior.formato };
+}
 
 function formatoVolumen(mm3) {
   return `${mm3.toFixed(2)} mm³`;
@@ -116,6 +121,22 @@ export class TabManager {
     if (this.panelActivo === "ensamble") renderizarPanelEnsamble(entrada.ensamble);
     if (this.panelActivo === "piezas") renderPiecesPanel(entrada.viewer, entrada.ficha.nombre, entrada.materiales);
     if (this.panelActivo === "medidas") entrada.medidas.mostrar(entrada.revision);
+  }
+
+  /** La ficha de `GET /documentos/{id}` (y la de subir, restaurar o parámetros) no trae
+   * `formato`; solo el listado lo da. Sin él, «Explosionar» y las acciones B-rep de la
+   * cinta quedaban ocultas al abrir por URL o al subir. Se pide una vez al listado. */
+  async _completarFormato(entry) {
+    if (entry.ficha.formato) return;
+    try {
+      const docs = await listarDocumentos({ borradores: true });
+      const lista = Array.isArray(docs) ? docs : docs.documentos ?? [];
+      const formato = lista.find(d => d.id === entry.ficha.id)?.formato;
+      if (!formato) return;
+      entry.ficha = { ...entry.ficha, formato };
+      if (entry.acciones?.explosion) entry.acciones.explosion.hidden = formato !== "step";
+      this.onEstadoCambio?.();
+    } catch { /* sin listado: las acciones B-rep siguen ocultas, como antes */ }
   }
 
   /** Abre (o reactiva si ya existe) una pestaña para el documento dado. */
@@ -491,7 +512,7 @@ export class TabManager {
     entry.scheduler.setShown(revision);
     this.tabs.set(ficha.id, entry);
     try {
-      await Promise.all([notas.cargarInicial(), historial.cargarInicial(), ramas.cargarInicial().catch(() => {}), parametros.cargarInicial(), ensamble.cargarInicial(), this._cargarMateriales(entry)]);
+      await Promise.all([notas.cargarInicial(), historial.cargarInicial(), ramas.cargarInicial().catch(() => {}), parametros.cargarInicial(), ensamble.cargarInicial(), this._cargarMateriales(entry), this._completarFormato(entry)]);
     } catch (error) {
       this.cerrar(ficha.id);
       throw error;
@@ -535,7 +556,7 @@ export class TabManager {
       await entrada.scheduler.cancelAndWait();
       const malla = await obtenerMallaConRevision(docId);
       if (this.tabs.get(docId) !== entrada) return;
-      entrada.ficha = registroActualizado;
+      entrada.ficha = conFormato(registroActualizado, entrada.ficha);
       entrada.boton.querySelector(".fj-tab__nombre").textContent = registroActualizado.nombre;
       entrada.animation.pause();
       entrada.animation.resetPose();
@@ -587,7 +608,7 @@ export class TabManager {
       this._setRevision(entrada, malla.revision);
       entrada.notas.invalidarCaras();
       const msMalla = performance.now() - inicio;
-      entrada.ficha = registroActualizado;
+      entrada.ficha = conFormato(registroActualizado, entrada.ficha);
       await Promise.all([entrada.notas.recargar(), entrada.historial.cargarInicial(), entrada.ramas.cargarInicial().catch(() => {}), entrada.h2.invalidar(), entrada.ensamble.cargarInicial(), this._cargarMateriales(entrada)]);
       entrada.animation.setAssembly(entrada.ensamble.data, entrada.ensamble.revision, entrada.revision);
       if (docId === this.activeId) {
@@ -692,7 +713,7 @@ export class TabManager {
     entry.animation.resetPose();
     entry.viewer.cargarMallaSTL(mesh.buffer, { conservarVista: true });
     entry.notas.invalidarCaras();
-    entry.ficha = ficha;
+    entry.ficha = conFormato(ficha, entry.ficha);
     this._setRevision(entry, mesh.revision);
     await Promise.all([entry.notas.recargar(), entry.historial.cargarInicial(), entry.ramas.cargarInicial().catch(() => {}), entry.h2.invalidar(), entry.ensamble.cargarInicial(), this._cargarMateriales(entry)]);
     entry.animation.setAssembly(entry.ensamble.data, entry.ensamble.revision, entry.revision);
