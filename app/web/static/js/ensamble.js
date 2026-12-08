@@ -37,13 +37,20 @@ function select(parent, title, choices, value) {
 }
 
 export class ForjaEnsambleControlador {
-  constructor(docId, onChange, onPreviewChange = () => {}) {
+  constructor(docId, onChange, onPreviewChange = () => {}, formato = undefined) {
+    this.formato = formato;
     this.docId = docId; this.onChange = onChange; this.onPreviewChange = onPreviewChange;
     this.data = { piezas: [], articulaciones: [], valores: {} };
     this.revision = null;
     this.error = ""; this.busy = false;
   }
   async cargarInicial() {
+    // Solo un STEP tiene sólidos con nombre: para una malla no se pide (el servidor respondería 400).
+    if (this.formato && this.formato !== "step") {
+      this.data = { piezas: [], articulaciones: [], valores: {} }; this.revision = null;
+      this.error = "Los ensambles necesitan un documento con sólidos con nombre (STEP). Este documento es una malla, así que aquí no hay piezas que articular.";
+      return;
+    }
     try {
       const result = await request(`/documentos/${this.docId}/ensamble`, "GET", undefined, true);
       this.data = result.data; this.revision = result.revision; this.error = "";

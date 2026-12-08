@@ -164,6 +164,7 @@ export class TabManager {
 
     const contenedor = document.createElement("div");
     contenedor.className = "fj-viewport";
+    contenedor.dataset.documentoId = ficha.id;
     this.mainEl.appendChild(contenedor);
 
     const viewer = new ForjaViewer(contenedor);
@@ -204,7 +205,7 @@ export class TabManager {
     }, () => {
       const current = this.tabs.get(ficha.id);
       if (current) current.animation.setAssembly(ensamble.data, ensamble.revision, current.revision);
-    });
+    }, ficha.formato);
 
     const toolbar = document.createElement("div");
     toolbar.className = "fj-viewport__toolbar";
