@@ -13,11 +13,11 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0001 | [Geometry kernel — build123d + OpenCascade (cadquery-ocp)](../decisions/0001-geometry-kernel.md) | Accepted |
 | 0002 | [Frontend stack — vanilla ES modules + vendored three.js](../decisions/0002-frontend-stack.md) | Accepted |
 | 0003 | [Topological naming and versioning](../decisions/0003-topological-naming-and-versioning.md) | Accepted |
-| 0004 | [MCP process model — runs inside the Docker container](../decisions/0004-mcp-process-model.md) | Superseded in part by ADR-0005 |
+| 0004 | [MCP process model — runs inside the Docker container](../decisions/0004-mcp-process-model.md) | Superseded in part by ADR-0005; sustituida en parte por 0035 |
 | 0005 | [MCP-backend HTTP boundary, real process model, and shared-token auth](../decisions/0005-mcp-backend-http-boundary.md) | Accepted |
 | 0006 | [Plain-directory snapshot store for versioning (not git)](../decisions/0006-snapshot-storage.md) | Accepted |
 | 0007 | [Naming ambiguity policy — never guess between tied candidates](../decisions/0007-naming-ambiguity-policy.md) | Accepted |
-| 0008 | [MCP over Streamable HTTP, served in-process at `/mcp`](../decisions/0008-mcp-http-transport.md) | Accepted |
+| 0008 | [MCP over Streamable HTTP, served in-process at `/mcp`](../decisions/0008-mcp-http-transport.md) | Accepted; sustituida en parte por 0035 |
 | 0009 | [`/mcp` is POST-only; MCP tools share the anyio threadpool](../decisions/0009-mcp-http-get-and-threadpool.md) | Accepted |
 | 0010 | [Assembly persistence, the schema refusal, and the read-only service bridges](../decisions/0010-assembly-persistence-and-bridges.md) | Accepted |
 | 0011 | [Opening a document in OrcaSlicer from the browser, and the token-free download route behind it](../decisions/0011-orca-handoff-and-token-free-download.md) | Accepted |
@@ -43,6 +43,8 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0031 | [Registro de errores del navegador](../decisions/0031-registro-errores-cliente.md) | Accepted |
 | 0032 | [Aviso cuando una operación no cambia nada](../decisions/0032-aviso-sin-efecto.md) | Accepted |
 | 0033 | [El visor se revalida siempre y cada módulo tiene una sola URL](../decisions/0033-revalidar-archivos-del-visor.md) | Accepted |
+| 0034 | [El plazo del trabajo cuenta desde que corre, no desde que llega](../decisions/0034-plazo-desde-que-corre.md) | Accepted |
+| 0035 | [El MCP de Forja se sirve solo por HTTP; el transporte stdio se retira](../decisions/0035-mcp-solo-http.md) | Accepted |
 
 ## Ver también
 

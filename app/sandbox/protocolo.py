@@ -25,6 +25,10 @@ child runs as the same uid 65534. Isolation comes from (ADR-0013):
   ``chmod``: the executor restores the socket's and its directory's modes;
 - the child is non-dumpable, so its ``/proc`` entries (cwd, fds, environ)
   are not readable by another process of the same uid;
+- the request ``ejecutar`` may carry ``espera`` (ADR-0034, optional, 0 < s <=
+  ``MAX_ESPERA_COLA_S``): the lock wait is bounded by it and the run deadline
+  (``timeout``) starts once the job can run; a refused wait answers
+  ``"ocupado": true``. Without it, the deadline starts on arrival (legacy);
 - the executor only takes ``ejecutar`` from a peer whose uid is not its
   own (``SO_PEERCRED``): a child cannot queue jobs.
 """

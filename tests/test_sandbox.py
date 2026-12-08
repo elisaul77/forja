@@ -14,6 +14,7 @@ sandbox.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -542,3 +543,143 @@ def test_lector_rechaza_fifo_enlace_duro_y_tamano(tmp_path):
                 scripts_runner.leer_salida(fd, nombre, 100)
     finally:
         os.close(fd)
+
+
+# --- ADR 0034: queue wait budgeted apart from run time (in-process executor) ---
+
+
+def _con_cerrojo_ocupado(segundos: float):
+    """Hold the executor's job lock from a thread for ``segundos``."""
+    from sandbox import ejecutor
+
+    tomado = threading.Event()
+
+    def retener():
+        with ejecutor._trabajo_lock:
+            tomado.set()
+            time.sleep(segundos)
+
+    hilo = threading.Thread(target=retener, daemon=True)
+    hilo.start()
+    assert tomado.wait(2)
+    return hilo
+
+
+def _capturar_limite(monkeypatch):
+    from sandbox import ejecutor
+
+    visto: dict = {}
+
+    def falso(id_trabajo, limite):
+        visto["limite"] = limite
+        visto["ahora"] = time.monotonic()
+        return {"codigo_salida": 0, "tiempo_agotado": False, "stderr": ""}
+
+    monkeypatch.setattr(ejecutor, "_ejecutar_trabajo", falso)
+    return visto
+
+
+def test_con_espera_el_plazo_cuenta_desde_que_corre(monkeypatch):
+    from sandbox import ejecutor
+
+    visto = _capturar_limite(monkeypatch)
+    hilo = _con_cerrojo_ocupado(1.5)
+    resp = ejecutor.ejecutar_trabajo("a" * 32, 2.0, espera=10.0)
+    hilo.join(3)
+    assert resp["codigo_salida"] == 0 and not resp.get("ocupado")
+    # the full run budget remains although it queued ~1.5 s
+    assert visto["limite"] - visto["ahora"] > 1.9
+
+
+def test_sin_espera_el_plazo_cuenta_desde_la_llegada(monkeypatch):
+    from sandbox import ejecutor
+
+    visto = _capturar_limite(monkeypatch)
+    hilo = _con_cerrojo_ocupado(1.0)
+    ejecutor.ejecutar_trabajo("a" * 32, 3.0)
+    hilo.join(3)
+    # legacy: queue wait (~1 s) was consumed from the 3 s
+    assert visto["limite"] - visto["ahora"] < 2.2
+
+
+def test_con_espera_insuficiente_responde_ocupado(monkeypatch):
+    from sandbox import ejecutor
+
+    visto = _capturar_limite(monkeypatch)
+    hilo = _con_cerrojo_ocupado(2.0)
+    resp = ejecutor.ejecutar_trabajo("a" * 32, 5.0, espera=0.5)
+    hilo.join(3)
+    assert resp["ocupado"] is True and resp["codigo_salida"] == 1
+    assert "limite" not in visto  # the script never ran
+
+
+@pytest.mark.parametrize("espera", [0, -1, 301, 1e9, "5", True, None, float("nan"), float("inf")])
+def test_espera_fuera_de_rango_es_pedido_invalido(espera, monkeypatch):
+    from sandbox import ejecutor
+
+    llamadas = []
+    monkeypatch.setattr(ejecutor, "ejecutar_trabajo", lambda *a, **k: llamadas.append(a) or {})
+    monkeypatch.setattr(ejecutor, "_uid_par", lambda conn: 1000)
+    a, b = socket.socketpair()
+    with a, b:
+        b.sendall(json.dumps({"op": "ejecutar", "id": "a" * 32, "timeout": 5, "espera": espera}).encode() + b"\n")
+        hilo = threading.Thread(target=ejecutor.atender, args=(a.dup(),))
+        hilo.start()
+        hilo.join(5)
+        respuesta = json.loads(b.recv(65536).split(b"\n")[0])
+    assert "pedido invalido" in respuesta["stderr"] and not llamadas
+
+
+def test_espera_valida_llega_al_ejecutor(monkeypatch):
+    from sandbox import ejecutor
+
+    llamadas = []
+    monkeypatch.setattr(ejecutor, "ejecutar_trabajo", lambda *a, **k: llamadas.append((a, k)) or {"codigo_salida": 0})
+    monkeypatch.setattr(ejecutor, "_uid_par", lambda conn: 1000)
+    a, b = socket.socketpair()
+    with a, b:
+        b.sendall(json.dumps({"op": "ejecutar", "id": "a" * 32, "timeout": 5, "espera": 7}).encode() + b"\n")
+        hilo = threading.Thread(target=ejecutor.atender, args=(a.dup(),))
+        hilo.start()
+        hilo.join(5)
+    assert llamadas == [(("a" * 32, 5.0), {"espera": 7.0})]
+
+
+def test_trabajo_inexistente_se_registra(monkeypatch, tmp_path, capsys):
+    from sandbox import ejecutor, protocolo
+
+    monkeypatch.setattr(protocolo, "TRABAJOS_DIR", tmp_path)
+    resp = ejecutor._ejecutar_trabajo("b" * 32, time.monotonic() + 5)
+    assert resp["stderr"] == "trabajo inexistente"
+    visto = capsys.readouterr()
+    assert "bbbbbbbb trabajo inexistente" in visto.out + visto.err
+    assert "b" * 9 not in visto.out + visto.err
+
+
+def test_cliente_manda_espera_y_amplia_el_plazo_del_socket(monkeypatch, tmp_path):
+    import scripts_runner
+
+    pedidos = []
+
+    def falso(pedido, espera_s):
+        pedidos.append((pedido, espera_s))
+        return {"codigo_salida": 1, "tiempo_agotado": False, "stderr": "boom"}
+
+    monkeypatch.setattr(scripts_runner, "pedir_al_ejecutor", falso)
+    with pytest.raises(scripts_runner.ScriptError):
+        scripts_runner.ejecutar_script("pass", timeout=7)
+    pedido, plazo = pedidos[0]
+    assert 1 <= pedido["espera"] <= scripts_runner.protocolo.MAX_ESPERA_COLA_S
+    assert plazo == pytest.approx(pedido["espera"] + 7 + scripts_runner.MARGEN_SOCKET_S)
+
+
+def test_cliente_mapea_ocupado(monkeypatch):
+    import scripts_runner
+
+    monkeypatch.setattr(
+        scripts_runner, "pedir_al_ejecutor",
+        lambda p, e: {"codigo_salida": 1, "tiempo_agotado": True, "ocupado": True, "stderr": "sandbox ocupado"},
+    )
+    with pytest.raises(scripts_runner.ScriptError, match="sandbox ocupado") as info:
+        scripts_runner.ejecutar_script("pass", timeout=5)
+    assert not isinstance(info.value, scripts_runner.ScriptTimeoutError)

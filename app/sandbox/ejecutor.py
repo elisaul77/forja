@@ -442,12 +442,25 @@ def _limpiar_tmp() -> None:
     vaciar_dir("/tmp")
 
 
-def ejecutar_trabajo(id_trabajo: str, timeout: float) -> dict:
+def ejecutar_trabajo(id_trabajo: str, timeout: float, espera: float | None = None) -> dict:
+    """Run one job. Without ``espera`` (legacy, ADR-0013) the deadline is
+    ``arrival + timeout`` and the queue wait eats into it. With ``espera``
+    (ADR-0034) the lock wait is bounded by it and the run deadline starts
+    once the lock is held; if the lock is not obtained in time the answer is
+    ``ocupado`` and the script never runs."""
     llegada = time.monotonic()
-    if not _trabajo_lock.acquire(timeout=timeout):
-        return {"codigo_salida": 1, "tiempo_agotado": True, "stderr": "sandbox ocupado"}
+    if espera is None:
+        if not _trabajo_lock.acquire(timeout=timeout):
+            return {"codigo_salida": 1, "tiempo_agotado": True, "stderr": "sandbox ocupado"}
+        try:
+            return _ejecutar_trabajo(id_trabajo, llegada + timeout)
+        finally:
+            _trabajo_lock.release()
+    if not _trabajo_lock.acquire(timeout=espera):
+        _log(f"{id_trabajo[:8]} ocupado tras {time.monotonic() - llegada:.1f}s de espera")
+        return {"codigo_salida": 1, "tiempo_agotado": True, "ocupado": True, "stderr": "sandbox ocupado"}
     try:
-        return _ejecutar_trabajo(id_trabajo, llegada + timeout)
+        return _ejecutar_trabajo(id_trabajo, time.monotonic() + timeout)
     finally:
         _trabajo_lock.release()
 
@@ -459,6 +472,7 @@ def _ejecutar_trabajo(id_trabajo: str, limite: float) -> dict:
         if not stat.S_ISDIR(os.lstat(trabajo).st_mode) or not stat.S_ISDIR(os.lstat(salida).st_mode):
             raise FileNotFoundError
     except OSError:
+        _log(f"{id_trabajo[:8]} trabajo inexistente")
         return {"codigo_salida": 1, "tiempo_agotado": False, "stderr": "trabajo inexistente"}
     vaciar_dir(salida)  # clean slate, whatever was planted there before
 
@@ -564,7 +578,16 @@ def atender(conn: socket.socket) -> None:
                 timeout = float(pedido.get("timeout", 30))
                 if not _RE_ID.match(id_trabajo) or not 0 < timeout <= MAX_TIMEOUT_S:
                     raise ValueError("pedido invalido")
-                respuesta = ejecutar_trabajo(id_trabajo, timeout)
+                if "espera" in pedido:
+                    espera = pedido["espera"]
+                    if (
+                        isinstance(espera, bool) or not isinstance(espera, (int, float))
+                        or not 0 < espera <= protocolo.MAX_ESPERA_COLA_S
+                    ):
+                        raise ValueError("pedido invalido: espera")
+                    respuesta = ejecutar_trabajo(id_trabajo, timeout, espera=float(espera))
+                else:
+                    respuesta = ejecutar_trabajo(id_trabajo, timeout)
             else:
                 raise ValueError("operacion desconocida")
         except (ValueError, TypeError, OSError) as exc:

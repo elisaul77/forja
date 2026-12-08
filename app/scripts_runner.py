@@ -38,6 +38,7 @@ import socket
 import stat
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -321,16 +322,24 @@ def ejecutar_script(
     id_trabajo, trabajo = _preparar_trabajo(codigo, timeout, variables, referencia)
     tmp_dir: Path | None = None
     try:
+        inicio_cola = time.monotonic()
         if not _cola.acquire(timeout=protocolo.MAX_ESPERA_COLA_S):
             raise ScriptError("sandbox ocupado; reintentar en unos segundos")
         try:
+            # ADR-0034: the executor budgets its own lock wait apart from the
+            # run time (an old executor ignores the key and keeps the legacy
+            # deadline; the socket margin below covers both).
+            espera = max(1.0, protocolo.MAX_ESPERA_COLA_S - (time.monotonic() - inicio_cola))
             respuesta = pedir_al_ejecutor(
-                {"op": "ejecutar", "id": id_trabajo, "timeout": timeout}, timeout + MARGEN_SOCKET_S
+                {"op": "ejecutar", "id": id_trabajo, "timeout": timeout, "espera": espera},
+                espera + timeout + MARGEN_SOCKET_S,
             )
         except TimeoutError as exc:
             raise ScriptTimeoutError(f"tiempo agotado tras {timeout:.0f}s") from exc
         finally:
             _cola.release()
+        if respuesta.get("ocupado") is True:
+            raise ScriptError("sandbox ocupado; reintentar en unos segundos")
         if respuesta.get("tiempo_agotado"):
             raise ScriptTimeoutError(f"tiempo agotado tras {timeout:.0f}s")
         codigo_salida = respuesta.get("codigo_salida")
