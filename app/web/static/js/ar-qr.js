@@ -73,20 +73,30 @@ export function abrirDialogoEspacio(doc, ficha, hostnameVisor = globalThis.locat
     dialogo.addEventListener("click", (e) => { if (e.target === dialogo) dialogo.close(); });
   }
 
-  const titulo = el(doc, "h3", {}, "Ver en mi espacio");
-  const pieza = el(doc, "p", { class: "fj-dialogo__ayuda" }, ficha.nombre || "");
+  const titulo = el(doc, "h3", {}, "Pruébala en tu espacio");
+  const pieza = el(doc, "p", { class: "fj-espacio__entrada" },
+    ficha.nombre ? `Mira «${ficha.nombre}» a tamaño real sobre tu mesa antes de imprimirla.` : "Mira la pieza a tamaño real sobre tu mesa antes de imprimirla.");
   const marco = el(doc, "div", { class: "fj-espacio__qr" });
+  const paso = (texto, detalle) => el(doc, "li", {}, el(doc, "strong", {}, texto), el(doc, "span", {}, detalle));
+  const pasos = el(doc, "ol", { class: "fj-espacio__pasos" },
+    paso("Apunta la cámara del teléfono al código", "Con el teléfono en la misma WiFi que este equipo."),
+    paso("Acepta el aviso del certificado", "Solo la primera vez: «Avanzado» y luego «Continuar». El certificado es de tu propio Forja."),
+    paso("Pulsa «Ver en mi espacio»", "Apunta a la mesa o al suelo y toca para posar la pieza."),
+  );
+  const requisito = el(doc, "p", { class: "fj-dialogo__ayuda" }, "Funciona en Chrome de un Android con ARCore.");
+  const guia = el(doc, "div", { class: "fj-espacio__guia" }, pasos, requisito);
+  const cuadro = el(doc, "div", { class: "fj-espacio__cuadro" }, marco, guia);
   const enlace = el(doc, "a", { class: "fj-espacio__url", target: "_blank", rel: "noopener" });
-  const ayuda = el(doc, "p", { class: "fj-dialogo__ayuda" });
+  const ayuda = el(doc, "p", { class: "fj-espacio__aviso", role: "status" });
   const entrada = el(doc, "input", {
-    type: "text", inputmode: "url", autocomplete: "off", spellcheck: "false",
+    type: "text", inputmode: "url", autocomplete: "off", spellcheck: "false", class: "fj-input",
     placeholder: "192.168.1.…", "aria-label": "Dirección de este PC en la red",
   });
   const campo = el(doc, "label", { class: "fj-campo" }, "Dirección de este PC en la red", entrada);
-  const copiar = el(doc, "button", { type: "button", class: "fj-btn" }, "Copiar enlace");
-  const cerrar = el(doc, "button", { type: "button", class: "fj-btn" }, "Cerrar");
+  const copiar = el(doc, "button", { type: "button", class: "fj-btn fj-btn--ghost" }, "Copiar enlace");
+  const cerrar = el(doc, "button", { type: "button", class: "fj-btn fj-btn--primary" }, "Listo");
   const acciones = el(doc, "div", { class: "fj-dialogo__acciones" }, copiar, cerrar);
-  const cuerpo = el(doc, "div", { class: "fj-dialogo__form" }, titulo, pieza, marco, enlace, campo, ayuda, acciones);
+  const cuerpo = el(doc, "div", { class: "fj-dialogo__form" }, titulo, pieza, campo, ayuda, cuadro, enlace, acciones);
   dialogo.replaceChildren(cuerpo);
 
   const hostVisorSirve = !esHostLocal(hostnameVisor);
@@ -101,12 +111,14 @@ export function abrirDialogoEspacio(doc, ficha, hostnameVisor = globalThis.locat
       marco.replaceChildren();
       enlace.textContent = "";
       enlace.removeAttribute("href");
+      cuadro.hidden = true;
       ayuda.textContent = "Abriste Forja por «localhost», que el teléfono no alcanza. Escribe la IP de este PC en tu WiFi y la recuerdo.";
       return;
     }
     enlace.textContent = url;
     enlace.setAttribute("href", url);
-    ayuda.textContent = "Escanéalo con la cámara del teléfono (misma WiFi). La primera vez Chrome avisa del certificado local: «Avanzado» → «Continuar».";
+    cuadro.hidden = false;
+    ayuda.textContent = "";
     try {
       marco.replaceChildren(dibujarQr(doc, await cargarLibreria(doc), url));
     } catch (e) {

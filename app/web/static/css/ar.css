@@ -130,13 +130,60 @@ button:disabled { opacity: 0.45; }
 }
 #aviso:empty { visibility: hidden; }
 
+/* Hoja inferior: una sola superficie de vidrio, al alcance del pulgar. */
 #controles {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px 16px;
-  background: linear-gradient(transparent, var(--panel) 30%);
+  gap: 12px;
+  margin: 0 8px 8px;
+  padding: 14px 14px 14px;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: 22px;
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
 }
+
+#guia {
+  list-style: none;
+  margin: 0; padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--tenue);
+}
+#guia li { display: flex; align-items: center; gap: 10px; }
+#guia b {
+  flex: none;
+  width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--acento);
+  color: var(--acento);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.en-ra #guia { display: none; }
+
+#modos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+#modos button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--tenue);
+  font-weight: 600;
+  transition: background .15s ease, color .15s ease;
+}
+#modos button[aria-selected="true"] { background: var(--texto); color: var(--fondo); }
+
+.panel { display: flex; flex-direction: column; gap: 6px; }
 .deslizador {
   display: grid;
   grid-template-columns: 3.2em 1fr 4.6em;
@@ -145,8 +192,17 @@ button:disabled { opacity: 0.45; }
   font-size: 14px;
 }
 .deslizador output { text-align: right; color: var(--tenue); font-variant-numeric: tabular-nums; }
-.deslizador input { width: 100%; height: 32px; accent-color: var(--acento); }
-#botones { display: flex; gap: 10px; margin-top: 4px; }
+.deslizador input { width: 100%; height: 36px; accent-color: var(--acento); }
+.nota { margin: 0; color: var(--tenue); font-size: 12.5px; line-height: 1.4; }
+#botones { display: flex; gap: 10px; }
+
+button:focus-visible, #volver:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { #modos button { transition: none; } }
+/* En horizontal la hoja no debe tapar la pieza: se estrecha y va a un lado. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #controles { align-self: flex-end; width: min(420px, 60vw); gap: 8px; padding: 10px 12px; }
+  #guia { display: none; }
+}
 
 [hidden] { display: none !important; }
 

@@ -1242,23 +1242,35 @@ a.fj-btn { text-decoration: none; }
 /* ------------------------------------------------------------
    «En mi espacio» — diálogo con el QR para el teléfono
    ------------------------------------------------------------ */
-.fj-dialogo--espacio { width: min(380px, calc(100vw - var(--fj-space-6))); }
+.fj-dialogo--espacio { width: min(600px, calc(100vw - var(--fj-space-6))); }
+.fj-dialogo--espacio h3 { margin: 0; }
+.fj-espacio__entrada { margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.fj-espacio__cuadro { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--fj-space-5); align-items: center; }
 .fj-espacio__qr {
-  align-self: center;
-  width: min(260px, 100%);
+  width: 100%;
   aspect-ratio: 1;
+  padding: var(--fj-space-1);
   border-radius: var(--fj-r-lg);
   overflow: hidden;
   background: #fff; /* un QR necesita fondo blanco en cualquier tema */
 }
 .fj-espacio__qr:empty { display: none; }
 .fj-espacio__qr svg { display: block; width: 100%; height: 100%; }
+.fj-espacio__guia { display: flex; flex-direction: column; gap: var(--fj-space-3); }
+.fj-espacio__pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fj-space-3); counter-reset: paso; }
+.fj-espacio__pasos li { position: relative; display: flex; flex-direction: column; gap: 2px; padding-left: calc(var(--fj-space-5) + var(--fj-space-2)); counter-increment: paso; }
+.fj-espacio__pasos li::before { content: counter(paso); position: absolute; left: 0; top: 0; width: var(--fj-space-5); height: var(--fj-space-5); display: grid; place-items: center; border: 1px solid var(--fj-accent); border-radius: 50%; color: var(--fj-accent); font-size: var(--fj-text-xs); font-variant-numeric: tabular-nums; }
+.fj-espacio__pasos strong { color: var(--fj-ink-1); font-size: var(--fj-text-sm); font-weight: 600; }
+.fj-espacio__pasos span { color: var(--fj-ink-3); font-size: var(--fj-text-xs); line-height: 1.45; }
+.fj-espacio__aviso { margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-sm); line-height: 1.45; }
+.fj-espacio__aviso:empty { display: none; }
 .fj-espacio__url {
   font-size: var(--fj-text-xs);
   overflow-wrap: anywhere;
-  text-align: center;
-  color: var(--fj-ink-3);
+  color: var(--fj-ink-4);
 }
+.fj-espacio__url:empty { display: none; }
+@media (max-width: 560px) { .fj-espacio__cuadro { grid-template-columns: 1fr; } .fj-espacio__qr { width: min(220px, 100%); justify-self: center; } }
 
 /* Preguntas propias de Forja (auth.js): clave de acceso y textos cortos. */
 .fj-pregunta { width: min(26rem, calc(100vw - var(--fj-space-6))); }

@@ -122,7 +122,7 @@ function montarPieza(geometria) {
   ancla.add(pieza);
   alturaM = tamano.z * MM_A_M;
   sombra.scale.setScalar(Math.max(tamano.x, tamano.y) * MM_A_M * 0.62);
-  ui.medidas.textContent = etiquetaMedidas(tamano);
+  ui.medidas.textContent = `${etiquetaMedidas(tamano)} · tamaño real`;
   encuadrarVistaPrevia();
   pintarCorte();
 }
@@ -303,6 +303,16 @@ function moverConDedos(cuadro) {
     }
   }
   fuentes.forEach((f, i) => dedos.set(f, puntos[i]));
+}
+// Modos de la hoja inferior: Posar (colocar la pieza) y Probar (mirar si encaja).
+const modos = [[$("modo-posar"), $("panel-posar")], [$("modo-probar"), $("panel-probar")]];
+for (const [pestana, panel] of modos) {
+  pestana.addEventListener("click", () => {
+    for (const [p, q] of modos) {
+      p.setAttribute("aria-selected", String(p === pestana));
+      q.hidden = q !== panel;
+    }
+  });
 }
 ui.corte.addEventListener("input", pintarCorte);
 ui.giro.addEventListener("input", () => {

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#101418">
 <title>Forja · En mi espacio</title>
-<link rel="stylesheet" href="/static/css/ar.css?v=2">
+<link rel="stylesheet" href="/static/css/ar.css?v=3">
 <script type="importmap">
 {
   "imports": {
@@ -37,21 +37,36 @@
   <p id="aviso" role="status"></p>
 
   <footer id="controles" hidden>
-    <label class="deslizador" id="ctl-corte">
-      <span>Corte</span>
-      <input id="corte" type="range" min="0" max="100" value="100">
-      <output id="corte-mm"></output>
-    </label>
-    <label class="deslizador" id="ctl-giro">
-      <span>Giro</span>
-      <input id="giro" type="range" min="-180" max="180" value="0">
-      <output id="giro-grados">0°</output>
-    </label>
-    <label class="deslizador" id="ctl-altura" hidden>
-      <span>Altura</span>
-      <input id="altura" type="range" min="-50" max="150" step="0.5" value="0">
-      <output id="altura-cm">a ras</output>
-    </label>
+    <!-- Antes de entrar: qué va a pasar, en tres gestos. Dentro de la RA lo guía #aviso. -->
+    <ol id="guia" aria-label="Cómo se usa">
+      <li><b>1</b><span>Apunta a la mesa o al suelo</span></li>
+      <li><b>2</b><span>Toca para posar la pieza</span></li>
+      <li><b>3</b><span>Arrastra para moverla; dos dedos la giran</span></li>
+    </ol>
+    <div id="modos" role="tablist" aria-label="Qué quieres hacer">
+      <button id="modo-posar" type="button" role="tab" aria-selected="true" aria-controls="panel-posar">Posar</button>
+      <button id="modo-probar" type="button" role="tab" aria-selected="false" aria-controls="panel-probar">Probar</button>
+    </div>
+    <div id="panel-posar" class="panel" role="tabpanel" aria-labelledby="modo-posar">
+      <label class="deslizador" id="ctl-giro">
+        <span>Giro</span>
+        <input id="giro" type="range" min="-180" max="180" value="0">
+        <output id="giro-grados">0°</output>
+      </label>
+      <label class="deslizador" id="ctl-altura" hidden>
+        <span>Altura</span>
+        <input id="altura" type="range" min="-50" max="150" step="0.5" value="0">
+        <output id="altura-cm">a ras</output>
+      </label>
+    </div>
+    <div id="panel-probar" class="panel" role="tabpanel" aria-labelledby="modo-probar" hidden>
+      <label class="deslizador" id="ctl-corte">
+        <span>Corte</span>
+        <input id="corte" type="range" min="0" max="100" value="100">
+        <output id="corte-mm"></output>
+      </label>
+      <p class="nota">Baja el corte para ver el interior sobre el objeto real. La cámara ubica con cerca de 1 cm de error: sirve para saber si cabe, no para holguras finas.</p>
+    </div>
     <div id="botones">
       <button id="recolocar" type="button" hidden>Recolocar</button>
       <button id="fijar" type="button" aria-pressed="false" hidden>Fijar</button>
@@ -60,6 +75,6 @@
   </footer>
 </div>
 
-<script type="module" src="/static/js/ar.js?v=2"></script>
+<script type="module" src="/static/js/ar.js?v=3"></script>
 </body>
 </html>
