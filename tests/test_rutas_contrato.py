@@ -2,7 +2,8 @@
 
 Characterization test: moving a route to another module must not change what
 the app serves. For every route of `main.app` it pins the method, the path,
-whether `auth.requiere_token` is in its dependency tree (`token`) and whether
+whether `auth.requiere_token` is in its dependency tree (`token`), whether
+`auth.requiere_sesion` is (`sesion`, ADR 0039: browser session only), and whether
 it is hidden from OpenAPI (`oculta`). The module that defines the handler is
 deliberately not part of the snapshot. A split step must leave `TABLA`
 untouched; a phase that really adds or removes a route updates it on purpose.
@@ -20,6 +21,8 @@ from fastapi.routing import iter_route_contexts
 from main import app
 
 TABLA = (
+    "DELETE /acceso/dispositivos/{dispositivo_id} token origen:host_permitido",
+    "DELETE /acceso/sesion origen:solo_desde_forja",
     "DELETE /documentos/{doc_id} token",
     "DELETE /documentos/{doc_id}/design/candidates/{key} token",
     "DELETE /documentos/{doc_id}/ensamble token",
@@ -30,6 +33,8 @@ TABLA = (
     "DELETE /papelera/{doc_id} token",
     "DELETE /taller/{entrada_id} token",
     "GET /",
+    "GET /acceso/dispositivos token",
+    "GET /acceso/estado",
     "GET /agente/presencia",
     "GET /agente/senal",
     "GET /design/capabilities",
@@ -98,6 +103,8 @@ TABLA = (
     "Mount /static",
     "PATCH /documentos/{doc_id}/notas/{nota_id} origen:solo_desde_forja",
     "PATCH /documentos/{doc_id}/trazos/{trazo_id} origen:solo_desde_forja",
+    "POST /acceso/dispositivos/cerrar-todas sesion origen:host_permitido",
+    "POST /acceso/sesion origen:solo_desde_forja",
     "POST /agente/presencia origen:solo_desde_forja",
     "POST /agente/senal token",
     "POST /cliente/errores oculta",
@@ -158,6 +165,15 @@ def _requiere_token(dependant) -> bool:
     )
 
 
+def _requiere_sesion(dependant) -> bool:
+    """ADR 0039: solo la sesion del navegador (cookie + mismo origen), sin la clave del agente."""
+    return any(
+        (getattr(dep.call, "__module__", None) == "auth" and getattr(dep.call, "__name__", None) == "requiere_sesion")
+        or _requiere_sesion(dep)
+        for dep in dependant.dependencies
+    )
+
+
 def _guardas_de_origen(dependant) -> list[str]:
     """Dependencias de `app/origen.py` (ADR 0040), por nombre: perder una rompe la tabla."""
     return sorted(
@@ -176,6 +192,8 @@ def _filas() -> list[str]:
             fila = f"{metodo} {ruta.path}"
             if dependant is not None and _requiere_token(dependant):
                 fila += " token"
+            if dependant is not None and _requiere_sesion(dependant):
+                fila += " sesion"
             if dependant is not None:
                 fila += "".join(f" origen:{n}" for n in _guardas_de_origen(dependant))
             if not getattr(ruta, "include_in_schema", True):

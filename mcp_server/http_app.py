@@ -23,7 +23,9 @@ Design points (see ADR-0008 for the full reasoning):
 - **Auth**: the endpoint is LAN-reachable, so every request needs the same
   shared token as the write routes (`app/auth.py`), either as
   `X-Forja-Token: <token>` or `Authorization: Bearer <token>`; anything
-  else gets 401 before reaching the MCP layer. The SDK's Host/Origin
+  else gets 401 before reaching the MCP layer. ADR 0039: compared over
+  digests, wrong values rate-limited (`auth.limitador_agente`, shared with
+  REST; 429 + Retry-After), and the browser-session cookie is never accepted. The SDK's Host/Origin
   DNS-rebinding check is disabled on purpose: its auto-enabled allowlist is
   loopback-only and would reject the LAN address; the token is the guard.
 """
@@ -81,7 +83,20 @@ class AppMcpHttp:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return
-        if not auth.token_coincide(_token_de_cabeceras(Headers(scope=scope))):
+        # Headers only: the browser-session cookie is never a credential here (ADR 0039).
+        cliente = scope.get("client")
+        veredicto = auth.verificar_clave(
+            _token_de_cabeceras(Headers(scope=scope)), cliente[0] if cliente else "?", auth.limitador_agente
+        )
+        if veredicto.espera is not None:
+            respuesta = JSONResponse(
+                {"detail": auth.TEXTO_LIMITE.format(n=veredicto.espera)},
+                status_code=429,
+                headers={"Retry-After": str(veredicto.espera)},
+            )
+            await respuesta(scope, receive, send)
+            return
+        if not veredicto.ok:
             respuesta = JSONResponse(
                 {"detail": "token requerido"},
                 status_code=401,

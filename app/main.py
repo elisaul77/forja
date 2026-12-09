@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.routing import Route
 
+import acceso
 import agente
 import assembly_routes
 import bridges
@@ -30,6 +31,7 @@ import papelera
 import papelera_routes
 import perfiles
 import ramas
+import sesiones
 import rutas_analisis
 import fusion
 import galeria_ejemplos
@@ -90,6 +92,7 @@ app.include_router(papelera_routes.router)
 app.include_router(galeria_ejemplos.router)
 app.include_router(agente.router)
 app.include_router(errores_cliente.router)
+app.include_router(acceso.router)
 
 
 class _OrigenDelCambio:
@@ -141,6 +144,8 @@ class _OrigenDelCambio:
 
 
 app.add_middleware(_OrigenDelCambio)
+# ADR 0039: daily re-send of the session cookie flagged by `auth.requiere_token`.
+app.add_middleware(sesiones.RenovarCookie)
 
 
 @app.get("/eventos")

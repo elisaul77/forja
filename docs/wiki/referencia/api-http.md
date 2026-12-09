@@ -3,13 +3,13 @@ tipo: referencia
 titulo: API HTTP de Forja
 estado: vigente
 revisado: 2026-12-08
-fuentes: app/main.py, app/documents.py, app/ramas.py, app/fusion.py, app/historial_grafo.py, app/assembly_routes.py, app/design_routes.py, app/notes.py, app/perfiles.py, app/cupon.py, app/bridges.py, app/papelera_routes.py, app/galeria_ejemplos.py, app/agente.py, app/incorporar.py, app/errores_cliente.py, mcp_server/http_app.py
+fuentes: app/main.py, app/documents.py, app/ramas.py, app/fusion.py, app/historial_grafo.py, app/assembly_routes.py, app/design_routes.py, app/notes.py, app/perfiles.py, app/cupon.py, app/bridges.py, app/papelera_routes.py, app/galeria_ejemplos.py, app/agente.py, app/incorporar.py, app/errores_cliente.py, app/acceso.py, app/sesiones.py, app/limitador.py, app/auth.py, mcp_server/http_app.py
 ---
 # API HTTP
 
 ## Qué es
 
-Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el puerto 8710. La columna **Token** indica si la ruta exige la cabecera `X-Forja-Token`. La mayoría de las rutas que modifican lo exigen, pero no todas: las que modifican y quedan abiertas están listadas por nombre al final del contrato. Las rutas `GET` están abiertas, salvo `GET /papelera`, que sí exige token. Para las herramientas MCP equivalentes, mira [Herramientas MCP](mcp-herramientas.md).
+Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el puerto 8710. La columna **Token** indica si la ruta exige la clave: la cabecera `X-Forja-Token` o, desde el visor, una [sesión del navegador](#acceso-sesiones-del-navegador) con una petición del mismo origen. La mayoría de las rutas que modifican lo exigen, pero no todas: las que modifican y quedan abiertas están listadas por nombre al final del contrato. Las rutas `GET` están abiertas, salvo `GET /papelera`, que sí exige token. Para las herramientas MCP equivalentes, mira [Herramientas MCP](mcp-herramientas.md).
 
 ## Contrato
 
@@ -20,7 +20,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `GET /salud` | no | Estado y versiones del kernel |
 | `GET /eventos` | no | Flujo SSE en vivo (`documento_actualizado` y similares) |
 | `GET /` | no | El visor web |
-| `POST /mcp` | sí | Servidor MCP por HTTP. Exige el token en `X-Forja-Token` o en `Authorization: Bearer`; sin un token válido, 401 ([Conectar un agente](../guia/conectar-agente.md)) |
+| `POST /mcp` | sí | Servidor MCP por HTTP. Exige el token en `X-Forja-Token` o en `Authorization: Bearer`; sin un token válido, 401 ([Conectar un agente](../guia/conectar-agente.md)). Nunca acepta la sesión del navegador; las claves incorrectas cuentan en el mismo límite que en REST |
 | `GET /documentos`, `GET /documentos/{id}` | no | Lista y detalle |
 | `POST /documentos` | no | Sube un archivo desde el visor; 413 por encima de `FORJA_MAX_UPLOAD_MB` |
 | `POST /documentos/desde_ruta` | sí | Abre un archivo de una ruta permitida |
@@ -99,6 +99,23 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `POST /agente/senal` | sí | Lo que el agente le señala a la persona |
 | `GET\|POST /taller`; `DELETE /taller/{id}` | POST y DELETE sí | Memoria de taller |
 
+### Acceso (sesiones del navegador)
+
+Un navegador presenta la clave una vez y recibe una sesión propia, distinta de la clave ([ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md)). Todas las respuestas llevan `Cache-Control: no-store`. Los cuerpos son JSON y los errores, textos fijos que nunca repiten lo enviado.
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `GET /acceso/estado` | no | `{"estado": "configurada"\|"sin_configurar", "clave_fija", "sesion", "dispositivo": {"id", "nombre"}\|null}`. `clave_fija` es verdadero si la clave la fija `FORJA_TOKEN`; `sesion`, si este navegador tiene sesión válida en una petición del mismo origen. Una cookie desconocida se borra |
+| `POST /acceso/sesion` | la clave va en el cuerpo | `{"clave", "nombre_dispositivo"?}` → 200 `{"dispositivo": {"id", "nombre"}}` con la cookie `forja_sesion`. 400 «Solicitud no válida.» (JSON roto, más de 2 KB, tipos, nombre de más de 40 caracteres), 401 «Clave incorrecta.», 403 (origen o Host), 409 «Forja aún no está configurada.», 415 «Envía los datos como JSON.», 429 «Demasiados intentos. Espera {n} segundos.» con `Retry-After` |
+| `DELETE /acceso/sesion` | no | Cierra la sesión de este navegador; siempre 204 y borra la cookie |
+| `GET /acceso/dispositivos` | sí | `{"dispositivos": [{"id", "nombre", "origen", "creada", "ultimo_uso", "actual"}]}`, con fechas ISO-8601 en UTC; nunca huellas |
+| `DELETE /acceso/dispositivos/{id}` | sí | 204 (si es el propio navegador, también borra su cookie); 404 «Ese navegador ya no tiene sesión.» |
+| `POST /acceso/dispositivos/cerrar-todas` | solo sesión | `{"incluida_esta": bool}` → 200 `{"cerradas": n}`; con `incluida_esta`, también borra la cookie. La clave del agente sola da 401 |
+
+La cookie es `forja_sesion`: `HttpOnly`, `SameSite=Strict`, `Path=/`, sin `Domain`, `Max-Age` de 400 días, y `Secure` solo si la página llegó por HTTPS (8711). Caduca tras 90 días sin uso. Una ruta con token la acepta solo con `Sec-Fetch-Site: same-origin` o, si el navegador no lo manda, en un `GET`/`HEAD` o con un `Origin` igual al `Host`; si no, 401 «token requerido». Si llega `X-Forja-Token`, solo cuenta la cabecera. Una cookie falsa, revocada o caducada recibe 401 y un `Set-Cookie` que la borra.
+
+Límite de intentos: 10 claves incorrectas **distintas** por IP y minuto, y 60 en total, por separado para la clave del agente (REST y `/mcp`) y para `POST /acceso/sesion`. Repetir la misma clave incorrecta no cuenta otra vez. Agotado el cupo, la respuesta es 429 «Demasiados intentos. Espera {n} segundos.» con `Retry-After`, sin evaluar la clave. La sesión no pasa por ese límite.
+
 ### Rutas que modifican y no piden token
 
 Estas rutas escriben algo y no piden clave, pero **solo se aceptan desde la propia página de Forja** ([ADR 0040](../../decisions/0040-mismo-origen-rutas-abiertas.md)):
@@ -115,6 +132,7 @@ Los `GET`/`HEAD` (visor, página AR, descargas para OrcaSlicer, eventos) y `POST
 | `POST .../notas`, `DELETE\|PATCH .../notas/{id}`, `POST .../trazos`, `DELETE\|PATCH .../trazos/{id}` | `app/notes.py`: contenido de editor acotado por los modelos de entrada, no ejecuta código ni lee rutas |
 | `POST .../design/intents`, `POST .../design/intents/{iid}/user` | `app/design_routes.py`: explicar una indicación es contenido de editor; solo `/agent` y las rutas que cambian geometría exigen token |
 | `POST /agente/presencia` | Sin motivo documentado en un ADR; guarda en memoria qué mira la persona |
+| `POST /acceso/sesion`, `DELETE /acceso/sesion` | [ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md): abren y cierran la sesión del navegador; la primera exige la clave en el cuerpo |
 | `POST /cliente/errores` | [ADR 0031](../../decisions/0031-registro-errores-cliente.md): los errores del navegador ocurren antes de que la persona escriba la clave; solo escribe una línea acotada en el log |
 
 Las rutas `POST .../ensamble/comprobar-escena`, `.../comprobar-recorrido` y `.../barrido` tampoco piden token, pero no modifican: son comprobaciones de solo lectura.
