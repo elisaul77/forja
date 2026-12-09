@@ -9,10 +9,23 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Fixed
 
+- El plazo de un script en el sandbox cuenta desde que empieza a correr y no desde que llega: la espera del turno ya no se descuenta, y si el sandbox sigue ocupado tras esa espera se responde «sandbox ocupado» sin ejecutar nada (ADR 0034).
+- Cancelar el diálogo de la clave ya no envía la petición; los paneles lo muestran como un aviso neutro y no como error.
+- El aviso de un panel solo viene de su propia acción: las lecturas y consultas de fondo ya no lo muestran.
+- El documento se abre aunque falle un panel secundario (notas, historial, ramas, parámetros, ensamble, materiales): un reintento automático y, si sigue fallando, un aviso con «Reintentar» en su panel. Los fallos de red se explican con una frase clara.
+- Elegir un archivo mientras otro se está importando ya no lo descarta: se pone en cola.
+- El panel Ensamble ya no pide el ensamble de un documento que no es STEP; explica que hace falta un STEP.
+- «Explosionar» y las acciones B-rep aparecen también al abrir un documento por URL o al subirlo.
 - El visor ya no sirve archivos viejos: `/static/**` y `/` responden `Cache-Control: no-cache` (con 304 si no cambian) y todos los módulos propios usan una única URL `?v=20261208`; ya no hay que subir `?v=` a mano (ADR 0033).
 
 ### Added
 
+- El MCP se sirve solo por HTTP (`POST /mcp`); `python -m mcp_server.server` ya no arranca el transporte stdio y sale con un mensaje que indica registrar `forja-http` (ADR 0035). Las 47 herramientas no cambian.
+- Diálogo propio para la clave y para los nombres de rama e hito, en lugar de `window.prompt`.
+- Barra de vista con nombres (Encuadrar, Rejilla, Alambre, Explosionar) y ayuda al pasar el cursor.
+- «En tu espacio» pasa a ser un bloque propio del riel, y la página de realidad aumentada del teléfono tiene los modos Posar y Probar y un QR guiado.
+- El visor muestra el `aviso` de una operación sin efecto en todos los paneles, en tono neutro.
+- Documentación en `docs/wiki/` con su protocolo, plantillas, bitácora de errores del agente constructor y un agente documentador.
 - Registro de errores del navegador: `POST /cliente/errores` (sin token, acotado y con ritmo limitado, ADR 0031) escribe una linea `cliente_error` en el log del servidor; el script `errores-cliente.js` reporta como mucho 5 errores por carga.
 - `formato` en el detalle del documento y en la respuesta de subida (R2).
 - `aviso` en las operaciones que terminan bien pero no cambian nada: pose, articulaciones, candidatos, diseño, ramas, `conservar_documento`, `parametros` (valores ya iguales), `ejecutar_script` sobre un documento (misma pieza), `restaurar`/`deshacer`/`rehacer` (paso idéntico al actual) y `materiales` (ya asignados). Solo aparece sin cambio real; `rama(accion="cambiar")` también lo deja pasar al agente (ADR 0032).
@@ -20,6 +33,16 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 ### Fixed
 
 - Vista explosionada: la pieza hija de un `giro` se aleja perpendicular al eje en vez de deslizarse por él (ADR 0030, sustituye solo esa regla del ADR 0027).
+
+### Changed
+
+- `forja` y `forja-sandbox` tienen límites de memoria y CPU (4 GB / 4 CPU y 2,5 GB / 2 CPU).
+- Las pruebas usan su propio sandbox y su propio volumen por ejecución, en un proyecto de compose que se borra al terminar; la suite corre en paralelo (un sandbox por worker) y hay una tanda rápida sin sandbox con `scripts/test.sh rapida` (ADR 0036).
+- Las rutas de análisis (`/fdm`, `/colisiones`, `/percibir`, `/medidas`, `/captura`, `/caras`, `/caras_triangulos`) pasan de `app/documents.py` a `app/rutas_analisis.py`, sin cambiar su contrato (refactor interno).
+
+### Security
+
+- Las rutas abiertas que modifican solo aceptan peticiones del propio visor: se comprueba el `Host` y, con `Sec-Fetch-Site` u `Origin`, que vengan del mismo origen. Curl y el cliente MCP, que no envían esas cabeceras, siguen pasando (ADR 0040).
 
 ## [0.2.1] - 2026-12-08
 
