@@ -8,8 +8,9 @@ valor fallido deja una huella (HMAC-SHA256 con una sal aleatoria del proceso,
 incorrecto no es un intento nuevo, de modo que un agente que sigue con una clave
 vieja no bloquea a la persona que comparte su IP (la pasarela de Docker).
 
-``espera(ip)`` se consulta ANTES de evaluar la credencial: con un cubo vacio la
-peticion recibe 429 sin que se compare nada. Una peticion sin credencial no
+Una clave CORRECTA nunca se limita ni gasta fichas: se compara primero
+(``auth.verificar_clave``) y solo un valor incorrecto consulta ``espera(ip)``;
+con el cubo vacio recibe 429 en vez de 401. Una peticion sin credencial no
 cuenta nunca. Nada de lo que entra se registra.
 """
 from __future__ import annotations

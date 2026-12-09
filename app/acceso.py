@@ -106,9 +106,6 @@ async def abrir_sesion(request: Request) -> Response:
     if not _es_json(request):
         return _fijo(415, TEXTO_415)
     ip = auth.ip_de(request)
-    espera = auth.limitador_acceso.espera(ip)
-    if espera is not None:
-        return _fijo(429, auth.TEXTO_LIMITE.format(n=espera), **{"Retry-After": str(espera)})
     try:
         datos = await _leer_json(request)
     except _Invalido as e:

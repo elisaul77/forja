@@ -159,16 +159,18 @@ class Veredicto:
 def verificar_clave(
     candidato: str | None, ip: str, limite: limitador.Limitador, clave: str | None = None
 ) -> Veredicto:
-    """No candidate: not ok and never counted. Empty bucket: `espera` without
-    evaluating. Wrong value: counted once per distinct value. `clave` defaults
-    to `obtener_token()` (the agent path keeps today's semantics)."""
+    """Compare FIRST (constant time over digests). A correct key is never
+    throttled and never touches the bucket. No candidate: not ok, never
+    counted. Wrong value: with an empty bucket `espera` (429, not counted);
+    otherwise counted once per distinct value. `clave` defaults to
+    `obtener_token()` (the agent path keeps today's semantics)."""
     if not candidato:
         return Veredicto(ok=False)
+    if _coincide(candidato, obtener_token() if clave is None else clave):
+        return Veredicto(ok=True)
     espera = limite.espera(ip)
     if espera is not None:
         return Veredicto(ok=False, espera=espera)
-    if _coincide(candidato, obtener_token() if clave is None else clave):
-        return Veredicto(ok=True)
     limite.fallo(ip, candidato)
     return Veredicto(ok=False)
 
@@ -224,8 +226,8 @@ def requiere_token(
     """FastAPI dependency guarding write/exec routes (ADR 0005, ADR 0039).
 
     1. `X-Forja-Token` present -> only that counts: constant-time compare over
-       digests; a wrong value counts in the agent limiter (429 + Retry-After
-       once the bucket is empty, without evaluating).
+       digests; a correct key is never throttled. A wrong value counts in the
+       agent limiter (429 + Retry-After once the bucket is empty).
     2. Else the `forja_sesion` cookie, valid AND with a strict same-origin
        request (`sesion_de`). A cookie the store does not know -> 401 plus a
        clearing `Set-Cookie`.

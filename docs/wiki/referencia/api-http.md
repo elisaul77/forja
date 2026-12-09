@@ -114,7 +114,7 @@ Un navegador presenta la clave una vez y recibe una sesión propia, distinta de 
 
 La cookie es `forja_sesion`: `HttpOnly`, `SameSite=Strict`, `Path=/`, sin `Domain`, `Max-Age` de 400 días, y `Secure` solo si la página llegó por HTTPS (8711). Caduca tras 90 días sin uso. Una ruta con token la acepta solo con `Sec-Fetch-Site: same-origin` o, si el navegador no lo manda, en un `GET`/`HEAD` o con un `Origin` igual al `Host`; si no, 401 «token requerido». Si llega `X-Forja-Token`, solo cuenta la cabecera. Una cookie falsa, revocada o caducada recibe 401 y un `Set-Cookie` que la borra.
 
-Límite de intentos: 10 claves incorrectas **distintas** por IP y minuto, y 60 en total, por separado para la clave del agente (REST y `/mcp`) y para `POST /acceso/sesion`. Repetir la misma clave incorrecta no cuenta otra vez. Agotado el cupo, la respuesta es 429 «Demasiados intentos. Espera {n} segundos.» con `Retry-After`, sin evaluar la clave. La sesión no pasa por ese límite.
+Límite de intentos: 10 claves incorrectas **distintas** por IP y minuto, y 60 en total, por separado para la clave del agente (REST y `/mcp`) y para `POST /acceso/sesion`. Repetir la misma clave incorrecta no cuenta otra vez. Agotado el cupo, la respuesta es 429 «Demasiados intentos. Espera {n} segundos.» con `Retry-After`, pero solo para una clave incorrecta nueva: una clave correcta nunca se limita ni gasta cupo. La sesión no pasa por ese límite. Tras entrar por HTTPS (8711), el navegador no envía esa cookie `Secure` a la dirección HTTP plana (8710) del mismo equipo: usa 8711 de forma constante.
 
 ### Rutas que modifican y no piden token
 

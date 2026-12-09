@@ -588,8 +588,9 @@ def test_diez_claves_distintas_dan_429_con_retry_after():
     for i in range(10):
         r = c.post("/acceso/sesion", json={"clave": f"mala-{i}"}, headers=MISMO)
         assert r.status_code == 401
-    r = c.post("/acceso/sesion", json={"clave": auth.obtener_token()}, headers=MISMO)
-    assert r.status_code == 429  # ni siquiera la correcta se evalua con el cubo vacio
+    assert c.post("/acceso/sesion", json={"clave": auth.obtener_token()}, headers=MISMO).status_code == 200  # la correcta nunca se limita
+    r = c.post("/acceso/sesion", json={"clave": "mala-nueva"}, headers=MISMO)
+    assert r.status_code == 429  # una incorrecta NUEVA con el cubo vacio si
     n = int(r.headers["retry-after"])
     assert n >= 1
     assert r.json() == {"detail": f"Demasiados intentos. Espera {n} segundos."}
@@ -612,12 +613,66 @@ def test_limitador_del_agente_en_rest_y_mcp():
         assert c.post("/mcp", json={}, headers={"Authorization": f"Bearer mala-{i}"}).status_code == 401
     for i in range(5, 10):
         assert c.get("/papelera", headers={"X-Forja-Token": f"mala-{i}"}).status_code == 401
-    r = c.get("/papelera", headers={"X-Forja-Token": auth.obtener_token()})
+    assert c.get("/papelera", headers={"X-Forja-Token": auth.obtener_token()}).status_code == 200  # la correcta nunca se limita
+    r = c.get("/papelera", headers={"X-Forja-Token": "mala-nueva"})
     assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
-    r = c.post("/mcp", json={}, headers={"X-Forja-Token": auth.obtener_token()})
+    r = c.post("/mcp", json={}, headers={"X-Forja-Token": "mala-nueva-2"})
     assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
     otro = _cliente(client=("10.0.0.3", 50000))
     assert otro.get("/papelera", headers={"X-Forja-Token": auth.obtener_token()}).status_code == 200
+
+
+def _agotar_agente(c) -> None:
+    for i in range(10):
+        assert c.get("/papelera", headers={"X-Forja-Token": f"mala-{i}"}).status_code == 401
+
+
+def test_clave_correcta_con_cubo_agente_agotado_en_rest():
+    c = _cliente()
+    _agotar_agente(c)
+    assert c.get("/papelera", headers={"X-Forja-Token": auth.obtener_token()}).status_code == 200
+
+
+def test_clave_correcta_con_cubo_agente_agotado_en_mcp():
+    c = _cliente()
+    _agotar_agente(c)
+    for cab in ({"X-Forja-Token": auth.obtener_token()}, {"Authorization": f"Bearer {auth.obtener_token()}"}):
+        r = c.post("/mcp", json={}, headers=cab)
+        assert r.status_code not in (401, 429), r.status_code
+
+
+def test_clave_correcta_con_cubo_de_acceso_agotado_abre_sesion():
+    c = _cliente()
+    for i in range(10):
+        assert c.post("/acceso/sesion", json={"clave": f"mala-{i}"}, headers=MISMO).status_code == 401
+    r = c.post("/acceso/sesion", json={"clave": auth.obtener_token()}, headers=MISMO)
+    assert r.status_code == 200 and any(_RE_TOKEN.match(x) for x in _set_cookies(r))
+
+
+def test_incorrecta_nueva_con_cubo_agotado_sigue_dando_429():
+    c = _cliente()
+    _agotar_agente(c)
+    r = c.get("/papelera", headers={"X-Forja-Token": "otra-mala"})
+    assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
+    r = c.post("/mcp", json={}, headers={"Authorization": "Bearer otra-mala"})
+    assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
+    r = c.post("/acceso/sesion", json={"clave": "x"}, headers=MISMO)
+    assert r.status_code == 401
+    for i in range(10):
+        c.post("/acceso/sesion", json={"clave": f"m{i}"}, headers=MISMO)
+    assert c.post("/acceso/sesion", json={"clave": "otra-mala"}, headers=MISMO).status_code == 429
+
+
+def test_clave_correcta_no_gasta_fichas():
+    c = _cliente()
+    for _ in range(100):
+        assert c.get("/papelera", headers={"X-Forja-Token": auth.obtener_token()}).status_code == 200
+        assert c.post("/acceso/sesion", json={"clave": auth.obtener_token()}, headers=MISMO).status_code == 200
+    for i in range(10):
+        assert c.get("/papelera", headers={"X-Forja-Token": f"mala-{i}"}).status_code == 401
+        assert c.post("/acceso/sesion", json={"clave": f"mala-{i}"}, headers=MISMO).status_code == 401
+    assert c.get("/papelera", headers={"X-Forja-Token": "mala-10"}).status_code == 429
+    assert c.post("/acceso/sesion", json={"clave": "mala-10"}, headers=MISMO).status_code == 429
 
 
 def test_sin_credencial_nunca_cuenta():
@@ -634,7 +689,7 @@ def test_la_sesion_no_la_bloquea_un_agente_con_clave_vieja():
     c = _cliente()
     for i in range(12):
         c.get("/papelera", headers={"X-Forja-Token": f"mala-{i}"})
-    assert c.get("/papelera", headers={"X-Forja-Token": auth.obtener_token()}).status_code == 429
+    assert c.get("/papelera", headers={"X-Forja-Token": "mala-nueva"}).status_code == 429
     assert c.get("/papelera", headers=_con_cookie(token, **MISMO)).status_code == 200
 
 
