@@ -1,14 +1,14 @@
 // Forja — panel «Ramas» (Plan G · G2) y modo «Comparar» (G3).
 // Las mutaciones llevan el token de sesión, igual que restaurar.
 import { cabecerasConClave, esCancelacion, textoAviso, MENSAJE_CANCELADO, textoFallo } from "./api.js?v=20261208";
-import { requestText } from "./auth.js?v=20261208";
+import { requestText, forgetSessionToken } from "./auth.js?v=20261208";
 
 const panelRamas = document.getElementById("fj-panel-ramas");
 const enc = encodeURIComponent;
 
 async function pedir(url, opciones = {}) {
   const resp = await fetch(url, opciones);
-  if (resp.status === 401) sessionStorage.removeItem("fj_token");
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) {
     let detalle = `${resp.status}`;
     try { const j = await resp.json(); detalle = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* sin cuerpo */ }

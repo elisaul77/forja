@@ -45,7 +45,7 @@ export function crearBotonCupon(doc, opciones) {
     try {
       const resp = await (fetchFn || fetch)(`/documentos/${encodeURIComponent(id)}/cupon`, {
         method: "POST",
-        headers: { "X-Forja-Token": token, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(cuerpoCupon(obtenerPieza ? obtenerPieza() : null)),
       });
       const datos = await resp.json().catch(() => ({}));

@@ -1,7 +1,7 @@
 // U8-web: el `aviso` del servidor (operación correcta pero sin efecto) se muestra en cada panel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { instalarDocumento, buscar, memoriaSesion, respuestaJson } from './_dom.mjs';
+import { instalarDocumento, buscar, conSesion, respuestaJson } from './_dom.mjs';
 
 const paneles = instalarDocumento(['fj-panel-ramas', 'fj-panel-parametros', 'fj-panel-historial', 'fj-panel-ensamble', 'fj-panel-piezas']);
 const api = await import('../../app/web/static/js/api.js');
@@ -13,7 +13,7 @@ const { renderPiecesPanel } = await import('../../app/web/static/js/pieces.js');
 
 const AVISO = 'la pose pedida ya estaba aplicada; no se movió nada';
 const tokenYFetch = (router) => {
-  globalThis.sessionStorage = memoriaSesion('dummy-clave');
+  conSesion(true);
   globalThis.fetch = async (url, op) => respuestaJson(await router(String(url), op));
 };
 
@@ -59,13 +59,13 @@ test('ensamble: el aviso de la pose se ve en el estado, distinto de éxito y de 
 });
 
 test('ensamble: cancelar la clave es neutro y no envía nada', async (t) => {
-  const { documentoQueResponde } = await import('./_dialogo.mjs');
+  const { documentoQueResponde, fetchConAcceso } = await import('./_dialogo.mjs');
   const docReal = globalThis.document;
   t.after(() => { globalThis.document = docReal; });
   let enviadas = 0;
-  globalThis.sessionStorage = memoriaSesion(null);
+  conSesion(false);
   documentoQueResponde(() => null);
-  globalThis.fetch = async () => { enviadas++; return respuestaJson({}); };
+  globalThis.fetch = fetchConAcceso(async () => { enviadas++; return respuestaJson({}); });
   const ctl = new ForjaEnsambleControlador('d', async () => {});
   const estado = { textContent: '', clases: new Set(), classList: { toggle(c, f) { f ? estado.clases.add(c) : estado.clases.delete(c); } } };
   await ctl.run(() => api.cabecerasConClave(), estado);
@@ -130,15 +130,15 @@ test('parámetros: el aviso del servidor se muestra tal cual, en tono neutro', a
 });
 
 test('parámetros: cancelar la clave es neutro, no «No se pudo recalcular»', async (t) => {
-  const { documentoQueResponde } = await import('./_dialogo.mjs');
+  const { documentoQueResponde, fetchConAcceso } = await import('./_dialogo.mjs');
   const docReal = globalThis.document;
   t.after(() => { globalThis.document = docReal; });
   const ctl = new ForjaParametrosControlador('d', async () => 0);
   const estado = docReal.createElement('p');
   ctl._estadoEl = estado;
   let enviadas = 0;
-  globalThis.sessionStorage = memoriaSesion(null);
-  globalThis.fetch = async () => { enviadas++; return respuestaJson({}); };
+  conSesion(false);
+  globalThis.fetch = fetchConAcceso(async () => { enviadas++; return respuestaJson({}); });
   documentoQueResponde(() => null);
   await ctl._enviar();
   assert.equal(enviadas, 0);
@@ -175,7 +175,7 @@ test('crearRecolectorAviso: solo guarda lo que se le registra, ignora vacíos', 
 
 test('design.request: el aviso solo llega a quien lo pide con alAviso (una lectura o consulta de fondo no lo registra)', async () => {
   const { request } = await import('../../app/web/static/js/design.js');
-  globalThis.sessionStorage = memoriaSesion('dummy-clave');
+  conSesion(true);
   globalThis.fetch = async () => respuestaJson({ aviso: 'ajeno', ok: true });
   const propio = api.crearRecolectorAviso();
   const ajeno = api.crearRecolectorAviso();

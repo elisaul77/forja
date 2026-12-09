@@ -1,14 +1,56 @@
 // Forja's own dialogs: the access key and short text questions.
 // They replace window.prompt, which blocks the page and is missing in
-// embedded browsers. The key keeps the same tab-scoped storage as before.
-const key = "fj_token";
+// embedded browsers. The key is exchanged once for the HttpOnly cookie session
+// (POST /acceso/sesion, ADR 0039); the viewer never stores or resends it.
 let pending = null;
-// Last key handed out by this module. If storage is empty again when the
-// next request arrives, a 401 removed it: the dialog says so.
-let issued = null;
+// Memory-only knowledge that the browser holds a cookie session. The cookie
+// itself is HttpOnly: the viewer cannot read it, only ask GET /acceso/estado.
+let hasSession = false;
+// True after a 401 dropped a session we had: the next dialog says so.
+let rejected = false;
 
+/** Non-secret truthy marker `requestSessionToken` resolves to once a cookie session exists. */
+export const SESSION_MARKER = "sesion";
+export const TEXTO_SIN_CONFIGURAR = "Forja aún no está configurada. Abre el enlace de configuración que da scripts/configurar.sh.";
+const TEXTO_SIN_CONEXION = "No se pudo conectar con Forja. Comprueba que esté en marcha y vuelve a intentarlo.";
+
+/** A 401 happened: forget the session so the next protected action asks for the key again. */
 export function forgetSessionToken() {
-  sessionStorage.removeItem(key);
+  if (hasSession) rejected = true;
+  hasSession = false;
+}
+
+/** Record that a cookie session exists (e.g. the setup screen just opened one). */
+export function markSessionOpen() {
+  hasSession = true;
+  rejected = false;
+}
+
+/** `{estado, clave_fija, sesion, dispositivo}` from GET /acceso/estado; throws on network/HTTP failure. */
+export async function fetchAccessState() {
+  const resp = await fetch("/acceso/estado", { credentials: "same-origin", headers: { Accept: "application/json" } });
+  if (!resp.ok) throw new Error(`No se pudo consultar el acceso a Forja (${resp.status})`);
+  return resp.json();
+}
+
+/** Exchange the key for the cookie session. Returns "" on success or the error text to show. */
+export async function openSession(clave) {
+  let resp;
+  try {
+    resp = await fetch("/acceso/sesion", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clave }),
+    });
+  } catch {
+    return TEXTO_SIN_CONEXION;
+  }
+  if (resp.ok) { markSessionOpen(); return ""; }
+  if (resp.status === 409) return TEXTO_SIN_CONFIGURAR;
+  let detail = "";
+  try { const body = await resp.json(); if (typeof body.detail === "string") detail = body.detail; } catch { /* sin cuerpo JSON */ }
+  return detail || `Forja rechazó la clave (${resp.status}).`;
 }
 
 function node(tag, className, text) {
@@ -53,18 +95,26 @@ function actions(form, finish, submitText) {
   form.append(row);
 }
 
-// `reason` (opcional, en español) explica por qué se pide la clave.
-export function requestSessionToken(reason = "") {
-  const stored = sessionStorage.getItem(key)?.trim();
-  if (stored) return Promise.resolve(stored);
-  if (pending) return pending;
-  const rejected = issued !== null;
-  issued = null;
-  pending = openDialog("Clave de Forja", (form, finish) => {
+function showNotConfigured() {
+  return openDialog("Forja sin configurar", (form, finish) => {
+    const message = node("p", "fj-pregunta__texto", TEXTO_SIN_CONFIGURAR);
+    message.setAttribute("role", "alert");
+    const row = node("div", "fj-dialogo__acciones");
+    const close = node("button", "fj-btn fj-btn--primary", "Cerrar");
+    close.type = "button";
+    close.onclick = () => finish("");
+    row.append(close);
+    form.append(node("h3", "", "Forja aún no está configurada"), message, row);
+    return close;
+  });
+}
+
+function askKey(reason) {
+  return openDialog("Clave de Forja", (form, finish) => {
     const title = node("h3", "", "Clave de Forja");
     const explanation = node("p", "fj-pregunta__texto",
-      `${reason || "Esta acción cambia un documento"}. La clave protege los cambios en este equipo y se recuerda solo en esta pestaña.`);
-    const error = node("p", "fj-pregunta__error", "La clave anterior no era correcta. Vuelve a escribirla.");
+      `${reason || "Esta acción cambia un documento"}. La clave protege los cambios en este equipo; Forja recordará este navegador.`);
+    const error = node("p", "fj-pregunta__error", "La clave o la sesión anterior no era válida. Vuelve a escribir la clave.");
     error.hidden = !rejected;
     error.setAttribute("role", "alert");
     const label = node("label", "fj-campo");
@@ -89,21 +139,40 @@ export function requestSessionToken(reason = "") {
     const help = node("details", "fj-pregunta__ayuda");
     help.append(
       node("summary", "", "¿Cuál es la clave?"),
-      node("p", "", "Forja la creó al arrancar por primera vez y la guarda como secreto del contenedor. Es la misma que registraste al conectar tu asistente."),
+      node("p", "", "Es la clave que Forja te mostró al configurarla, la misma que registraste en tu asistente. Se guarda solo en este navegador como una sesión, no como la clave."),
     );
-    form.onsubmit = (event) => {
+    let busy = false;
+    form.onsubmit = async (event) => {
       event.preventDefault();
-      const token = input.value.trim();
-      if (!token) return;
-      sessionStorage.setItem(key, token);
-      issued = token;
+      if (busy) return;
+      const typed = input.value.trim();
+      if (!typed) return;
       input.value = "";
-      finish(token);
+      busy = true;
+      const failure = await openSession(typed);
+      busy = false;
+      if (!failure) { finish(SESSION_MARKER); return; }
+      error.textContent = failure;
+      error.hidden = false;
+      input.focus();
     };
     form.append(title, explanation, error, label, help);
     actions(form, (value) => { input.value = ""; finish(value); }, "Continuar");
     return input;
-  }).finally(() => { pending = null; });
+  });
+}
+
+// `reason` (opcional, en español) explica por qué se pide la clave. Resuelve a
+// SESSION_MARKER (no secreto) cuando ya hay sesión por cookie, o "" si se cancela.
+export function requestSessionToken(reason = "") {
+  if (hasSession) return Promise.resolve(SESSION_MARKER);
+  if (pending) return pending;
+  pending = (async () => {
+    const state = await fetchAccessState();
+    if (state.sesion) { markSessionOpen(); return SESSION_MARKER; }
+    if (state.estado === "sin_configurar") return showNotConfigured();
+    return askKey(reason);
+  })().finally(() => { pending = null; });
   return pending;
 }
 

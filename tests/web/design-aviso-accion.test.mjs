@@ -2,14 +2,14 @@
 // Se prueba con la clase real `Workspace` (sin DOM: una instancia vacia con lo minimo que usan act/_pedir/_poll).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { instalarDocumento, memoriaSesion, respuestaJson } from './_dom.mjs';
+import { instalarDocumento, conSesion, respuestaJson } from './_dom.mjs';
 
 instalarDocumento([]);
 const { Workspace } = await import('../../app/web/static/js/design.js');
 const AVISO = 'no se movio nada';
 
 function espacio() {
-  globalThis.sessionStorage = memoriaSesion('dummy-clave');
+  conSesion(true);
   const ws = Object.create(Workspace.prototype);
   Object.assign(ws, {
     busy: false, recolector: null, notice: null, message: null,

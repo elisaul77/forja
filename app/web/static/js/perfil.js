@@ -1,9 +1,8 @@
 // Forja — panel «Perfil de impresora» (fdm-A): ver el perfil de tolerancias
 // activo, generar la probeta de calibración y capturar las mediciones.
 // Las funciones puras (compensar, construirMediciones) no tocan el DOM.
+import { forgetSessionToken } from "./auth.js?v=20261208";
 import { cabecerasConClave, describirFallo, mensajeFallo, textoFallo } from "./api.js?v=20261208";
-
-const CLAVE_TOKEN_SESION = "fj_token";
 
 export const GRUPOS = [
   { campo: "agujeros", titulo: "Agujeros verticales", nominales: [3, 5, 8] },
@@ -44,7 +43,7 @@ export function construirMediciones(valores, holguras = {}) {
 
 async function pedir(url, opciones = {}) {
   const resp = await fetch(url, opciones);
-  if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) {
     let detalle = resp.statusText;
     try { detalle = (await resp.json()).detail ?? detalle; } catch { /* no JSON */ }

@@ -1,8 +1,8 @@
 // U8-web: cancelar el diálogo de la clave no envía ninguna petición (ni un 401 evitable).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { documentoQueResponde } from './_dialogo.mjs';
-import { instalarDocumento, memoriaSesion } from './_dom.mjs';
+import { documentoQueResponde, fetchConAcceso } from './_dialogo.mjs';
+import { instalarDocumento, conSesion } from './_dom.mjs';
 
 instalarDocumento(['fj-panel-ramas', 'fj-panel-parametros', 'fj-panel-historial']);
 const api = await import('../../app/web/static/js/api.js');
@@ -16,9 +16,9 @@ const { ForjaHistorial2Controlador } = await import('../../app/web/static/js/his
 let enviadas = 0;
 function sinClave() {
   enviadas = 0;
-  globalThis.sessionStorage = memoriaSesion(null);
+  conSesion(false);
   documentoQueResponde(() => null); // la persona cancela
-  globalThis.fetch = async () => { enviadas++; return { ok: true, status: 200, json: async () => ({}) }; };
+  globalThis.fetch = fetchConAcceso(async () => { enviadas++; return { ok: true, status: 200, json: async () => ({}) }; });
 }
 
 const LLAMADAS = {
@@ -56,10 +56,11 @@ for (const [nombre, llamar] of Object.entries(LLAMADAS)) {
   });
 }
 
-test('cabecerasConClave devuelve la clave y mezcla las cabeceras extra', async () => {
-  globalThis.sessionStorage = memoriaSesion('dummy-clave');
+test('cabecerasConClave devuelve solo las cabeceras extra: sin clave ni X-Forja-Token', async () => {
+  conSesion(true);
   assert.deepEqual(await api.cabecerasConClave('', { 'Content-Type': 'application/json' }),
-    { 'Content-Type': 'application/json', 'X-Forja-Token': 'dummy-clave' });
+    { 'Content-Type': 'application/json' });
+  assert.deepEqual(await api.cabecerasConClave(), {});
 });
 
 test('esCancelacion no confunde un fallo normal con una cancelación', () => {
@@ -75,11 +76,15 @@ test('describirFallo: una cancelación es MENSAJE_CANCELADO neutro y sin prefijo
   assert.deepEqual(f, { texto: 'No se movió el documento: 500 roto', tipo: 'error' });
 });
 
-test('ensamble: un 401 olvida la clave guardada para volver a pedirla', async () => {
-  const almacen = memoriaSesion('clave-mala');
-  globalThis.sessionStorage = almacen;
-  documentoQueResponde(() => 'clave-mala');
+test('ensamble: un 401 olvida la sesión para volver a preguntar la clave', async () => {
+  conSesion(true);
   globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ detail: 'token requerido' }) });
   await assert.rejects(solicitarEnsamble('/documentos/d/ensamble/pose', 'POST', { valores: {} }), /token requerido/);
-  assert.equal(almacen.has('fj_token'), false);
+  let preguntas = 0;
+  documentoQueResponde(() => { preguntas++; return null; });
+  enviadas = 0;
+  globalThis.fetch = fetchConAcceso(async () => { enviadas++; return { ok: true, status: 200, json: async () => ({}) }; });
+  await assert.rejects(solicitarEnsamble('/documentos/d/ensamble/pose', 'POST', { valores: {} }), /cancelada/);
+  assert.equal(preguntas, 1);
+  assert.equal(enviadas, 0);
 });

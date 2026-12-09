@@ -3,6 +3,7 @@
 // o una característica reconocida en un documento importado) se edita con su
 // número y muestra qué hará la edición; las demás muestran su razón. Mismo
 // endpoint que la herramienta MCP `parametros(cotas=...)`. Todo texto va por textContent.
+import { forgetSessionToken } from "./auth.js?v=20261208";
 import { cabecerasConClave, esCancelacion, pintarEstado, textoFallo } from "./api.js?v=20261208";
 
 const ETIQUETAS_TIPO = { tamano_total: "Tamaño", diametro: "Diámetro", posicion: "Posición" };
@@ -123,7 +124,7 @@ export async function aplicarCotas(id, revision, cambios) {
     headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify({ revision, cotas: cambios }),
   });
-  if (resp.status === 401) sessionStorage.removeItem("fj_token");
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) {
     const error = new Error(await mensajeDeError(resp, "no se pudo aplicar la cota"));
     error.estado = resp.status;

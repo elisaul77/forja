@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { latestStep } from '../../app/web/static/js/library.js';
-import { documentoQueResponde } from './_dialogo.mjs';
+import { documentoQueResponde, fetchConAcceso } from './_dialogo.mjs';
+import { conSesion } from './_dom.mjs';
 
 test('latest STEP uses modification time, ignores newer STL, and preserves input', () => {
   const docs = [
@@ -21,34 +22,46 @@ test('legacy extension, empty library and timestamp ties', () => {
 test('delete cancellation sends no request; unauthorized clears saved token', async () => {
   const { eliminarDocumento } = await import('../../app/web/static/js/api.js');
   let sent = 0;
-  let removed = false;
-  globalThis.sessionStorage = {getItem: () => null, setItem() {}, removeItem() { removed = true; }};
+  conSesion(false);
   let clave = null;
   documentoQueResponde(() => clave);
-  globalThis.fetch = async () => { sent++; return {status:401, ok:false, json:async () => ({detail:'no autorizado'})}; };
+  const acceso = fetchConAcceso(async () => { sent++; return {status:401, ok:false, json:async () => ({detail:'no autorizado'})}; }, {clave: 'test-only'});
+  globalThis.fetch = acceso;
   await assert.rejects(eliminarDocumento('test'), /cancelada/);
   assert.equal(sent, 0);
   clave = 'test-only';
   await assert.rejects(eliminarDocumento('test'), /401/);
   assert.equal(sent, 1);
-  assert.equal(removed, true);
+  assert.equal(acceso.acceso.sesion, true);
+  // el 401 olvidó la sesión: la siguiente acción vuelve a preguntar
+  let preguntas = 0;
+  documentoQueResponde(() => { preguntas++; return null; });
+  acceso.acceso.sesion = false;
+  await assert.rejects(eliminarDocumento('test'), /cancelada/);
+  assert.equal(preguntas, 1);
 });
 
 test('papelera: sin token no se envía nada y un 401 olvida el token guardado', async () => {
   const api = await import('../../app/web/static/js/api.js');
   let sent = 0;
-  let removed = false;
-  globalThis.sessionStorage = {getItem: () => null, setItem() {}, removeItem() { removed = true; }};
+  conSesion(false);
   let clave = null;
   documentoQueResponde(() => clave);
-  globalThis.fetch = async () => { sent++; return {status:401, ok:false, json:async () => ({detail:'token requerido'})}; };
+  const acceso = fetchConAcceso(async () => { sent++; return {status:401, ok:false, json:async () => ({detail:'token requerido'})}; }, {clave: 'test-only'});
+  globalThis.fetch = acceso;
   await assert.rejects(api.enviarDocumentoAPapelera('test'), /cancelada/);
   await assert.rejects(api.listarPapelera(), /cancelada/);
   assert.equal(sent, 0);
   clave = 'test-only';
   await assert.rejects(api.restaurarDePapelera('test'), /401/);
   assert.equal(sent, 1);
-  assert.equal(removed, true);
+  assert.equal(acceso.acceso.sesion, true);
+  // el 401 olvidó la sesión: la siguiente acción vuelve a preguntar
+  let preguntas = 0;
+  documentoQueResponde(() => { preguntas++; return null; });
+  acceso.acceso.sesion = false;
+  await assert.rejects(api.restaurarDePapelera('test'), /cancelada/);
+  assert.equal(preguntas, 1);
 });
 
 test('borradores: la insignia dice cuanto falta para caducar', async () => {
@@ -62,9 +75,9 @@ test('borradores: la insignia dice cuanto falta para caducar', async () => {
 test('borradores: el listado pide ?borradores=true solo cuando se pide; conservar hace POST con token', async () => {
   const api = await import('../../app/web/static/js/api.js');
   const llamadas = [];
-  globalThis.sessionStorage = {getItem: () => 'test-only', setItem() {}, removeItem() {}};
+  conSesion(true);
   globalThis.fetch = async (url, opts = {}) => {
-    llamadas.push({url, metodo: opts.method ?? 'GET', token: opts.headers?.['X-Forja-Token']});
+    llamadas.push({url, metodo: opts.method ?? 'GET', token: opts.headers?.['X-Forja-Token'] ?? null});
     return {ok: true, status: 200, json: async () => []};
   };
   await api.listarDocumentos();
@@ -72,7 +85,7 @@ test('borradores: el listado pide ?borradores=true solo cuando se pide; conserva
   await api.conservarDocumento('abc');
   assert.equal(llamadas[0].url, '/documentos');
   assert.equal(llamadas[1].url, '/documentos?borradores=true');
-  assert.deepEqual(llamadas[2], {url: '/documentos/abc/conservar', metodo: 'POST', token: 'test-only'});
+  assert.deepEqual(llamadas[2], {url: '/documentos/abc/conservar', metodo: 'POST', token: null});
 });
 
 // Tarjeta falsa: solo lo que usa retirarTarjeta (clases, estilos, posicion por indice en la rejilla).

@@ -1,6 +1,6 @@
 // E3 (ADR 0031): manda los errores del navegador al log del servidor.
 // Script autonomo, sin imports, cargado antes de app.js. Nunca usa api.js ni
-// auth.js, nunca lee sessionStorage y nunca envia X-Forja-Token: un error
+// auth.js, nunca toca el almacenamiento del navegador y nunca envia la clave: un error
 // durante el dialogo de la clave no puede provocar otro dialogo.
 const RUTA = '/cliente/errores';
 const MAX_REPORTES = 5;

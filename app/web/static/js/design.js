@@ -305,7 +305,6 @@ export async function request(path, method = "GET", body, { token = method !== "
   if (token) {
     const value = await requestSessionToken(reason || "Esta acción necesita la clave de Forja");
     if (!value) throw new OperacionCancelada();
-    headers["X-Forja-Token"] = value;
   }
   const response = await fetch(path, {
     method,
@@ -613,7 +612,6 @@ export class Workspace {
     body.append("file", file);
     const response = await fetch(this.base + "/images", {
       method: "POST",
-      headers: { "X-Forja-Token": token },
       body,
     });
     if (response.status === 401) forgetSessionToken();

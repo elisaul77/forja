@@ -116,7 +116,6 @@ test("4. sin excepciones ni errores HTTP/consola durante 1-3 (ni /ensamble de un
 
 test("5. accion con token sin clave abre el dialogo propio, nunca uno nativo", async () => {
   await pagina.navegar(`${BASE}/?abrir=`);
-  await pagina.evaluar(`sessionStorage.removeItem('fj_token')`);
   // Sin await: la promesa queda pendiente hasta cerrar el dialogo.
   await pagina.evaluar(`(window.__accion = import('/static/js/api.js').then(m => m.eliminarDocumento('no-existe')).catch(e => String(e)), true)`);
   await pagina.esperar(`document.querySelector('dialog.fj-pregunta')?.open === true`, 8000, "dialog.fj-pregunta");
@@ -161,7 +160,6 @@ test("7. un error no capturado se reporta con POST /cliente/errores y recibe 204
 
 test("8. cancelar la clave en una accion de la interfaz no envia la peticion ni da 401", async () => {
   await pagina.navegar(`${BASE}/?abrir=`);
-  await pagina.evaluar(`sessionStorage.removeItem('fj_token')`);
   const ABRIR = `[...document.querySelectorAll('#fj-ejemplos-lista button')].find(b => (b.getAttribute('aria-label') || '').startsWith('Abrir ejemplo'))`;
   await pagina.esperar(`!!(${ABRIR})`, 15000, "boton Abrir de un ejemplo");
   pagina.peticiones.length = 0;
@@ -170,7 +168,7 @@ test("8. cancelar la clave en una accion de la interfaz no envia la peticion ni 
   await pagina.esperar(`document.querySelector('dialog.fj-pregunta')?.open === true`, 8000, "dialog.fj-pregunta");
   await pagina.evaluar(`[...document.querySelectorAll('dialog.fj-pregunta button')].find(b => b.textContent === 'Cancelar').click()`);
   await pagina.esperar(`/no escribiste la clave/.test(document.getElementById('fj-feedback')?.textContent || '')`, 8000, "mensaje neutro de cancelacion");
-  // Neutro: sin clase de error. Sin peticion de escritura (la que llevaria X-Forja-Token) y sin 401.
+  // Neutro: sin clase de error. Sin peticion de escritura y sin 401.
   assert.equal(await pagina.evaluar(`document.getElementById('fj-feedback').classList.contains('is-error')`), false);
   assert.deepEqual(pagina.peticiones.filter((p) => /^(POST|PUT|DELETE|PATCH) /.test(p)), []);
   assert.deepEqual(pagina.respuestasError.slice(errores), []);

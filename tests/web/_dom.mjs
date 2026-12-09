@@ -1,3 +1,11 @@
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Los módulos propios se importan con el token `?v=` de index.html (ADR 0033): hay que usar
+// la MISMA instancia de auth.js que api.js, o el estado de sesión sería otro.
+const version = /\?v=(\d+)/.exec(fs.readFileSync(fileURLToPath(new URL('../../app/web/index.html', import.meta.url)), 'utf8'))[1];
+export const auth = await import(`../../app/web/static/js/auth.js?v=${version}`);
+const { markSessionOpen, forgetSessionToken } = auth;
 // Minimal DOM double for panel tests: enough for the viewer's `element()` helpers.
 export function nodo(tag = 'div') {
   const clases = new Set();
@@ -52,12 +60,9 @@ export function instalarDocumento(ids = []) {
   return paneles;
 }
 
-export function memoriaSesion(token) {
-  const datos = new Map(token ? [['fj_token', token]] : []);
-  return {
-    getItem: c => datos.get(c) ?? null, setItem: (c, v) => datos.set(c, v),
-    removeItem: c => datos.delete(c), has: c => datos.has(c),
-  };
+/** Deja el visor con (`true`) o sin (`false`) sesión por cookie, sin tocar la red: la clave ya no se guarda en el navegador. */
+export function conSesion(abierta) {
+  if (abierta) markSessionOpen(); else forgetSessionToken();
 }
 
 export function respuestaJson(cuerpo, estado = 200) {

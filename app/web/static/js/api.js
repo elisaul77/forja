@@ -1,18 +1,14 @@
 // Forja — cliente HTTP mínimo contra el backend FastAPI.
 // Contrato: la malla siempre viaja binaria (STL), nunca como arreglo JSON.
 
-import { requestSessionToken } from "./auth.js?v=20261208";
+import { requestSessionToken, forgetSessionToken } from "./auth.js?v=20261208";
 
 const BASE = "";
 
-// Fase 4 (fix-review): `restaurar` exige el token compartido (ADR-0005: toda
-// ruta que muta estado lo exige). El visor web no lo conoce de antemano, asi
-// que se pide una sola vez por pestaña del navegador y se recuerda en
-// sessionStorage (nunca en localStorage: no debe sobrevivir a cerrar el
-// navegador).
-const CLAVE_TOKEN_SESION = "fj_token";
+// La clave nunca vive en el visor: auth.js la cambia una vez por la sesión por cookie
+// (ADR 0039) y cada petición protegida la lleva sola (cookie HttpOnly, mismo origen).
 
-/** Clave de la pestaña; si falta, la pide con el diálogo propio de Forja ("" si se cancela). */
+/** Sesión del navegador; si falta, pide la clave con el diálogo propio de Forja ("" si se cancela). */
 export function obtenerTokenSesion(motivo = "") {
   return requestSessionToken(motivo);
 }
@@ -36,9 +32,9 @@ export const esCancelacion = (error) => Boolean(error && error.cancelado === tru
  * cancela, lanza `OperacionCancelada` ANTES de que salga ninguna petición.
  */
 export async function cabecerasConClave(motivo = "", extra = {}) {
-  const token = ((await obtenerTokenSesion(motivo)) || "").trim();
-  if (!token) throw new OperacionCancelada();
-  return { ...extra, "X-Forja-Token": token };
+  const sesion = ((await obtenerTokenSesion(motivo)) || "").trim();
+  if (!sesion) throw new OperacionCancelada();
+  return { ...extra };
 }
 
 /**
@@ -108,7 +104,7 @@ export async function eliminarDocumento(id) {
   const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}`, {
     method: "DELETE", headers,
   });
-  if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) throw await parseError(resp);
   return resp.json();
 }
@@ -117,7 +113,7 @@ export async function eliminarDocumento(id) {
 async function pedirConToken(metodo, ruta) {
   const headers = await cabecerasConClave();
   const resp = await fetch(`${BASE}${ruta}`, { method: metodo, headers });
-  if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) throw await parseError(resp);
   return resp.json();
 }
@@ -293,7 +289,7 @@ export async function aplicarParametros(id, valores) {
     headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify({ valores }),
   });
-  if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) throw await parseError(resp);
   return resp.json();
 }
@@ -306,7 +302,7 @@ export async function restaurarDocumento(id, snapshot) {
   });
   if (resp.status === 401) {
     // token vacio/incorrecto: se olvida para volver a pedirlo la proxima vez.
-    sessionStorage.removeItem(CLAVE_TOKEN_SESION);
+    forgetSessionToken();
   }
   if (!resp.ok) throw await parseError(resp);
   return resp.json();
@@ -336,7 +332,7 @@ async function moverHistoria(id, accion, esperado) {
     headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify({ esperado }),
   });
-  if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) throw await parseError(resp);
   return resp.json();
 }
@@ -365,7 +361,7 @@ export async function prepararCandidatoDiseno(id, cuerpo) {
     headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
     body: JSON.stringify(cuerpo),
   });
-  if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) throw await parseError(resp);
   return resp.json();
 }

@@ -3,7 +3,7 @@
 // La lógica pura (carriles, filtros, fechas, chips) vive en
 // `historial-grafo.js`; aquí solo DOM y peticiones.
 import { cabecerasConClave, esCancelacion, textoAviso, textoFallo, mensajeFallo } from "./api.js?v=20261208";
-import { requestText } from "./auth.js?v=20261208";
+import { requestText, forgetSessionToken } from "./auth.js?v=20261208";
 import {
   calcularCarriles, trazoArista, filtrarNodos, predicadoFiltros, fechaRelativa, fechaAbsoluta,
   chipsDeCambios, autor, coloresDeRamas, ramasPorPrimerPadre, PALETA_RAMAS, piezasTocadas, numeroEs, tituloPaso,
@@ -17,7 +17,7 @@ const LIMITE = 150;
 
 async function pedir(url, opciones = {}) {
   const resp = await fetch(url, opciones);
-  if (resp.status === 401) sessionStorage.removeItem("fj_token");
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) {
     let detalle = `${resp.status}`;
     try { const j = await resp.json(); detalle = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* sin cuerpo */ }

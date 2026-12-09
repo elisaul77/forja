@@ -40,7 +40,7 @@ test('el botón envía la pieza, abre el documento nuevo y ofrece Orca', async (
   await b.click();
   assert.equal(llamadas[0].url, '/documentos/abc/cupon');
   assert.deepEqual(JSON.parse(llamadas[0].op.body), { pieza: 'eje' });
-  assert.equal(llamadas[0].op.headers['X-Forja-Token'], 't');
+  assert.equal('X-Forja-Token' in llamadas[0].op.headers, false);
   assert.deepEqual(abiertos, ['n1']);
   const ultimo = mensajes.at(-1);
   assert.equal(ultimo.e, false);

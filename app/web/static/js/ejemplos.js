@@ -1,9 +1,9 @@
 // Forja — galería de ejemplos: tarjetas de GET /ejemplos y apertura con
 // POST /ejemplos/{id}/abrir (token, como el resto de rutas que crean o mutan).
+import { forgetSessionToken } from "./auth.js?v=20261208";
 import { cabecerasConClave, textoFallo } from "./api.js?v=20261208";
 
 // Misma clave que api.js (no exportada allí): se limpia cuando el token no sirve.
-const CLAVE_TOKEN_SESION = "fj_token";
 
 async function errorDe(resp) {
   let detalle = resp.statusText;
@@ -27,7 +27,7 @@ export async function abrirEjemplo(id) {
   const resp = await fetch(`/ejemplos/${encodeURIComponent(id)}/abrir`, {
     method: "POST", headers,
   });
-  if (resp.status === 401) sessionStorage.removeItem(CLAVE_TOKEN_SESION);
+  if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) throw await errorDe(resp);
   return resp.json();
 }

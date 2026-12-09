@@ -3,18 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { documentoQueResponde } from './_dialogo.mjs';
+import { documentoQueResponde, fetchConAcceso } from './_dialogo.mjs';
+import { conSesion } from './_dom.mjs';
 import { listarEjemplos, abrirEjemplo } from '../../app/web/static/js/ejemplos.js';
-
-function memoriaSesion(token) {
-  const datos = new Map(token ? [['fj_token', token]] : []);
-  return {
-    getItem: clave => datos.get(clave) ?? null,
-    setItem: (clave, valor) => datos.set(clave, valor),
-    removeItem: clave => datos.delete(clave),
-    has: clave => datos.has(clave),
-  };
-}
 
 test('listar ejemplos pide GET /ejemplos sin token', async () => {
   const llamadas = [];
@@ -29,16 +20,16 @@ test('listar ejemplos pide GET /ejemplos sin token', async () => {
 
 test('abrir sin token cancela sin enviar ninguna petición', async () => {
   let enviadas = 0;
-  globalThis.sessionStorage = memoriaSesion(null);
+  conSesion(false);
   documentoQueResponde(() => null);
-  globalThis.fetch = async () => { enviadas++; return { ok: true }; };
+  globalThis.fetch = fetchConAcceso(async () => { enviadas++; return { ok: true }; });
   await assert.rejects(abrirEjemplo('caja_tapa_encaje'), /cancelada/);
   assert.equal(enviadas, 0);
 });
 
-test('abrir envía POST con el token y devuelve la ficha creada', async () => {
+test('abrir envía POST autorizado solo por la cookie y devuelve la ficha creada', async () => {
   const llamadas = [];
-  globalThis.sessionStorage = memoriaSesion('token-de-prueba');
+  conSesion(true);
   globalThis.fetch = async (url, opciones) => {
     llamadas.push({ url, opciones });
     return { ok: true, json: async () => ({ id: 'nuevo', nombre: 'Ejemplo — Caja.step' }) };
@@ -47,19 +38,24 @@ test('abrir envía POST con el token y devuelve la ficha creada', async () => {
   assert.equal(ficha.id, 'nuevo');
   assert.equal(llamadas[0].url, '/ejemplos/caja_tapa_encaje/abrir');
   assert.equal(llamadas[0].opciones.method, 'POST');
-  assert.equal(llamadas[0].opciones.headers['X-Forja-Token'], 'token-de-prueba');
+  assert.equal(llamadas.length, 1, 'con sesión no hay diálogo ni consulta de acceso');
+  assert.equal(JSON.stringify(llamadas[0].opciones.headers ?? {}).includes('Forja-Token'), false);
 });
 
-test('401 borra el token guardado; un id desconocido se reporta con su código', async () => {
-  globalThis.sessionStorage = memoriaSesion('token-viejo');
+test('401 olvida la sesión (el siguiente intento pregunta de nuevo); un 404 la conserva', async () => {
+  conSesion(true);
   globalThis.fetch = async () => ({ ok: false, status: 401, statusText: 'Unauthorized', json: async () => ({ detail: 'token requerido' }) });
   await assert.rejects(abrirEjemplo('caja_tapa_encaje'), /401 token requerido/);
-  assert.equal(globalThis.sessionStorage.has('fj_token'), false);
+  let dialogos = 0;
+  documentoQueResponde(() => { dialogos++; return null; });
+  globalThis.fetch = fetchConAcceso(async () => { throw new Error('no debe enviarse'); });
+  await assert.rejects(abrirEjemplo('caja_tapa_encaje'), /cancelada/);
+  assert.equal(dialogos, 1);
 
-  globalThis.sessionStorage = memoriaSesion('token-bueno');
+  conSesion(true);
   globalThis.fetch = async () => ({ ok: false, status: 404, statusText: 'Not Found', json: async () => ({ detail: 'ejemplo no encontrado' }) });
   await assert.rejects(abrirEjemplo('no-existe'), /404 ejemplo no encontrado/);
-  assert.equal(globalThis.sessionStorage.has('fj_token'), true);
+  await assert.rejects(abrirEjemplo('no-existe'), /404 ejemplo no encontrado/);
 });
 
 // Bienvenida con la galería: el contenedor es desplazable y arranca desde
