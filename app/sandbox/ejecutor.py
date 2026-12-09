@@ -55,6 +55,16 @@ Containment choices:
   script left there (symlinks, FIFOs, directories — even mode 000 ones —,
   extra files) is removed, by dir fds and without recursion. The server
   still re-checks them with ``O_NOFOLLOW`` + ``lstat`` + size cap.
+- **Warm template** (ADR 0037, `sandbox.zigoto`): unless
+  ``FORJA_SANDBOX_PRECALENTADO=0``, a thread keeps one template process that
+  already imported build123d; a job child is forked from it instead of
+  spawned, and runs the same `bootstrap.main` (every protection above still
+  applies to the child before the script). The template is checked (alive,
+  one thread, no growth) before every fork and replaced when it fails; a job
+  whose fork fails, or that arrives while there is no healthy template,
+  runs cold (``posix_spawn`` of a fresh interpreter, as always). The answer
+  says which path ran in ``modo`` (``caliente``/``frio``); ``"frio": true``
+  in the request forces the cold path.
 """
 from __future__ import annotations
 
@@ -72,7 +82,7 @@ import threading
 import time
 from pathlib import Path
 
-from sandbox import bootstrap, protocolo
+from sandbox import bootstrap, protocolo, zigoto
 
 _RE_ID = re.compile(r"^[0-9a-f]{32}$")
 MAX_TIMEOUT_S = 600.0
@@ -89,6 +99,18 @@ _activos: set[int] = set()  # process-group ids of running children
 _activos_lock = threading.Lock()
 _trabajo_lock = threading.Lock()  # one job at a time
 _parar = threading.Event()
+
+# Warm template (ADR 0037). `_plantillas`: process groups of template
+# processes, spared by the sweep (guarded by `_activos_lock`, like `_activos`).
+INTERRUPTOR_PLANTILLA = "FORJA_SANDBOX_PRECALENTADO"
+ESPERA_PLANTILLA_S = 30.0  # a job arriving while the template warms up waits this much at most
+PLAZO_ARRANQUE_PLANTILLA_S = 120.0
+PLAZO_FORK_S = 15.0
+_plantillas: set[int] = set()
+_plantilla: zigoto.Plantilla | None = None
+_estado_plantilla = "desactivada"  # desactivada | construyendo | lista | fallida
+_plantilla_cond = threading.Condition()
+_rehacer = threading.Event()
 
 
 def _log(mensaje: str) -> None:
@@ -165,6 +187,13 @@ def _proc_stat(pid: int) -> tuple[int, int] | None:
         return None
 
 
+def _escapado(ppid: int, pgrp: int) -> bool:
+    """A process to sweep: not entered from outside (``ppid 0``: docker exec,
+    healthcheck), not in a live job's group, not the warm template's group.
+    Called with `_activos_lock` held."""
+    return ppid != 0 and pgrp not in _activos and pgrp not in _plantillas
+
+
 def barrer() -> int:
     """Kill processes that escaped their job's process group. Only as PID 1
     (in the sandbox container every other process descends from us)."""
@@ -179,8 +208,8 @@ def barrer() -> int:
             if datos is None:
                 continue
             ppid, pgrp = datos
-            if ppid == 0 or pgrp in _activos:
-                continue  # entered via docker exec / healthcheck, or a live job
+            if not _escapado(ppid, pgrp):
+                continue
             try:
                 os.kill(int(entrada), signal.SIGKILL)
                 muertos += 1
@@ -438,34 +467,132 @@ def _limpiar_dir_ejecutor() -> None:
 
 
 def _limpiar_tmp() -> None:
-    """Our leftovers in /tmp (only job homes live there; jobs run one at a time)."""
-    vaciar_dir("/tmp")
+    """Our leftovers in /tmp (only job homes live there; jobs run one at a
+    time). The warm template's own HOME stays: it may be importing right now
+    (it is emptied before every new template instead)."""
+    vaciar_dir("/tmp", {os.path.basename(zigoto.HOME_PLANTILLA)})
 
 
-def ejecutar_trabajo(id_trabajo: str, timeout: float, espera: float | None = None) -> dict:
+def ejecutar_trabajo(id_trabajo: str, timeout: float, espera: float | None = None, frio: bool = False) -> dict:
     """Run one job. Without ``espera`` (legacy, ADR-0013) the deadline is
     ``arrival + timeout`` and the queue wait eats into it. With ``espera``
     (ADR-0034) the lock wait is bounded by it and the run deadline starts
     once the lock is held; if the lock is not obtained in time the answer is
-    ``ocupado`` and the script never runs."""
+    ``ocupado`` and the script never runs. ``frio`` forces the cold path
+    (fresh interpreter) for this job (ADR 0037)."""
     llegada = time.monotonic()
+    extra = {"frio": True} if frio else {}
     if espera is None:
         if not _trabajo_lock.acquire(timeout=timeout):
             return {"codigo_salida": 1, "tiempo_agotado": True, "stderr": "sandbox ocupado"}
         try:
-            return _ejecutar_trabajo(id_trabajo, llegada + timeout)
+            return _ejecutar_trabajo(id_trabajo, llegada + timeout, **extra)
         finally:
             _trabajo_lock.release()
     if not _trabajo_lock.acquire(timeout=espera):
         _log(f"{id_trabajo[:8]} ocupado tras {time.monotonic() - llegada:.1f}s de espera")
         return {"codigo_salida": 1, "tiempo_agotado": True, "ocupado": True, "stderr": "sandbox ocupado"}
     try:
-        return _ejecutar_trabajo(id_trabajo, time.monotonic() + timeout)
+        return _ejecutar_trabajo(id_trabajo, time.monotonic() + timeout, **extra)
     finally:
         _trabajo_lock.release()
 
 
-def _ejecutar_trabajo(id_trabajo: str, limite: float) -> dict:
+def _tubos() -> tuple[int, int, int, int]:
+    """(stdin read, stdin write, stderr read, stderr write) for one child."""
+    entrada_lectura, entrada_escritura = os.pipe()
+    try:
+        lectura, escritura = os.pipe()
+    except OSError:
+        os.close(entrada_lectura)
+        os.close(entrada_escritura)
+        raise
+    return entrada_lectura, entrada_escritura, lectura, escritura
+
+
+def _plantilla_para_trabajo(limite: float) -> bool:
+    """True if a template is (or becomes, within a short wait) ready."""
+    with _plantilla_cond:
+        fin = min(limite, time.monotonic() + ESPERA_PLANTILLA_S)
+        while _estado_plantilla == "construyendo":
+            restante = fin - time.monotonic()
+            if restante <= 0:
+                break
+            _plantilla_cond.wait(restante)
+        return _estado_plantilla == "lista" and _plantilla is not None
+
+
+def _descartar_plantilla(plantilla, motivo: str) -> None:
+    """Kill a template that failed and ask for a new one. Called with
+    `_activos_lock` held (no fork can be in flight on it)."""
+    global _plantilla, _estado_plantilla
+    _log(f"plantilla descartada: {motivo}")
+    plantilla.matar()
+    _plantillas.discard(plantilla.pid)
+    with _plantilla_cond:
+        if _plantilla is plantilla:
+            _plantilla = None
+            if _estado_plantilla != "desactivada":
+                _estado_plantilla = "construyendo"
+                _rehacer.set()
+        _plantilla_cond.notify_all()
+
+
+def _arrancar_hijo(home: str, limite: float, frio: bool = False) -> tuple[int, int, int, str]:
+    """Start the job's child: forked from the warm template when there is a
+    healthy one (``caliente``), otherwise a fresh interpreter with
+    ``posix_spawn`` (``frio``, ADR-0013). Returns (pid, stdin write end,
+    stderr read end, modo); the pid is already in `_activos`. The job path
+    is NOT written yet: the child cannot start the script until then."""
+    if not frio and _plantilla_para_trabajo(limite):
+        tubos = _tubos()
+        entrada_lectura, entrada_escritura, lectura, escritura = tubos
+        pid = None
+        with _activos_lock:
+            plantilla = _plantilla
+            if plantilla is not None:
+                try:
+                    pid = plantilla.bifurcar(home, entrada_lectura, escritura, PLAZO_FORK_S)
+                except zigoto.PlantillaNoValida as exc:
+                    _descartar_plantilla(plantilla, str(exc))
+                else:
+                    _activos.add(pid)
+                    if plantilla.trabajos >= zigoto.MAX_TRABAJOS_PLANTILLA:
+                        _rehacer.set()  # replaced in the background; this one keeps serving
+        if pid is not None:
+            os.close(entrada_lectura)
+            os.close(escritura)
+            return pid, entrada_escritura, lectura, "caliente"
+        for fd in tubos:  # a child forked before the failure reads EOF and exits; the sweep kills it
+            os.close(fd)
+    entrada_lectura, entrada_escritura, lectura, escritura = _tubos()
+    acciones = [
+        (os.POSIX_SPAWN_DUP2, entrada_lectura, 0),
+        (os.POSIX_SPAWN_OPEN, 1, "/dev/null", os.O_WRONLY, 0),
+        (os.POSIX_SPAWN_DUP2, escritura, 2),
+    ]
+    argv = [sys.executable, "-P", bootstrap.__file__]
+    with _activos_lock:
+        try:
+            pid = os.posix_spawn(
+                sys.executable,
+                argv,
+                bootstrap.entorno_minimo(home),
+                file_actions=acciones,
+                setsid=True,
+                setsigmask=(),  # our SIGTERM/SIGINT block must not be inherited
+            )
+        except OSError:
+            for fd in (entrada_lectura, entrada_escritura, lectura, escritura):
+                os.close(fd)
+            raise
+        _activos.add(pid)
+    os.close(entrada_lectura)
+    os.close(escritura)
+    return pid, entrada_escritura, lectura, "frio"
+
+
+def _ejecutar_trabajo(id_trabajo: str, limite: float, frio: bool = False) -> dict:
     trabajo = protocolo.TRABAJOS_DIR / id_trabajo
     salida = trabajo / protocolo.SALIDA_DIR
     try:
@@ -477,33 +604,12 @@ def _ejecutar_trabajo(id_trabajo: str, limite: float) -> dict:
     vaciar_dir(salida)  # clean slate, whatever was planted there before
 
     home = tempfile.mkdtemp(prefix="forja-trabajo-", dir="/tmp")
-    entrada_lectura, entrada_escritura = os.pipe()
-    lectura, escritura = os.pipe()
-    acciones = [
-        (os.POSIX_SPAWN_DUP2, entrada_lectura, 0),
-        (os.POSIX_SPAWN_OPEN, 1, "/dev/null", os.O_WRONLY, 0),
-        (os.POSIX_SPAWN_DUP2, escritura, 2),
-    ]
-    argv = [sys.executable, "-P", bootstrap.__file__]
     inicio = time.monotonic()
-    with _activos_lock:
-        try:
-            pid = os.posix_spawn(
-                sys.executable,
-                argv,
-                bootstrap.entorno_minimo(home),
-                file_actions=acciones,
-                setsid=True,
-                setsigmask=(),  # our SIGTERM/SIGINT block must not be inherited
-            )
-        except OSError as exc:
-            for fd in (entrada_lectura, entrada_escritura, lectura, escritura):
-                os.close(fd)
-            borrar_arbol(home)
-            return {"codigo_salida": 1, "tiempo_agotado": False, "stderr": f"no se pudo lanzar el script: {exc}"}
-        _activos.add(pid)
-    os.close(entrada_lectura)
-    os.close(escritura)
+    try:
+        pid, entrada_escritura, lectura, modo = _arrancar_hijo(home, limite, frio)
+    except OSError as exc:
+        borrar_arbol(home)
+        return {"codigo_salida": 1, "tiempo_agotado": False, "stderr": f"no se pudo lanzar el script: {exc}"}
     try:
         os.write(entrada_escritura, str(trabajo).encode() + b"\n")
     except OSError:
@@ -542,8 +648,8 @@ def _ejecutar_trabajo(id_trabajo: str, limite: float) -> dict:
         agotado = False
         stderr = f"{stderr.rstrip()}\n{motivo[0]}".lstrip()
         codigo = codigo if codigo != 0 else 1
-    _log(f"{id_trabajo[:8]} codigo={codigo} agotado={agotado} {time.monotonic() - inicio:.2f}s")
-    return {"codigo_salida": codigo, "tiempo_agotado": agotado, "stderr": stderr}
+    _log(f"{id_trabajo[:8]} codigo={codigo} agotado={agotado} {time.monotonic() - inicio:.2f}s modo={modo}")
+    return {"codigo_salida": codigo, "tiempo_agotado": agotado, "stderr": stderr, "modo": modo}
 
 
 def _leer_linea(conn: socket.socket) -> bytes:
@@ -578,6 +684,12 @@ def atender(conn: socket.socket) -> None:
                 timeout = float(pedido.get("timeout", 30))
                 if not _RE_ID.match(id_trabajo) or not 0 < timeout <= MAX_TIMEOUT_S:
                     raise ValueError("pedido invalido")
+                extra = {}
+                if "frio" in pedido:
+                    if not isinstance(pedido["frio"], bool):
+                        raise ValueError("pedido invalido: frio")
+                    if pedido["frio"]:
+                        extra["frio"] = True
                 if "espera" in pedido:
                     espera = pedido["espera"]
                     if (
@@ -585,9 +697,9 @@ def atender(conn: socket.socket) -> None:
                         or not 0 < espera <= protocolo.MAX_ESPERA_COLA_S
                     ):
                         raise ValueError("pedido invalido: espera")
-                    respuesta = ejecutar_trabajo(id_trabajo, timeout, espera=float(espera))
+                    respuesta = ejecutar_trabajo(id_trabajo, timeout, espera=float(espera), **extra)
                 else:
-                    respuesta = ejecutar_trabajo(id_trabajo, timeout)
+                    respuesta = ejecutar_trabajo(id_trabajo, timeout, **extra)
             else:
                 raise ValueError("operacion desconocida")
         except (ValueError, TypeError, OSError) as exc:
@@ -596,6 +708,61 @@ def atender(conn: socket.socket) -> None:
             conn.sendall(json.dumps(respuesta).encode() + b"\n")
         except OSError:
             pass
+
+
+def plantilla_activada(entorno) -> bool:
+    """Warm mode unless the switch says otherwise. Only unset or ``1``
+    enable it; ``0`` and any unknown value keep the cold path (fail closed:
+    the cold path is the ADR-0013 status quo)."""
+    return entorno.get(INTERRUPTOR_PLANTILLA, "1").strip() == "1"
+
+
+def _cuidar_plantilla() -> None:
+    """Build the template, and a new one whenever `_rehacer` is set (death,
+    failure, recycling). Failures back off up to 5 min; jobs run cold
+    meanwhile."""
+    global _plantilla, _estado_plantilla
+    fallos = 0
+    while not _parar.is_set():
+        _rehacer.wait()
+        _rehacer.clear()
+        if _parar.is_set():
+            return
+        borrar_arbol(zigoto.HOME_PLANTILLA)  # nothing a job could have planted survives
+        nueva = zigoto.Plantilla()
+        try:
+            with _activos_lock:
+                nueva.lanzar()
+                _plantillas.add(nueva.pid)
+            nueva.esperar_lista(PLAZO_ARRANQUE_PLANTILLA_S)
+        except (OSError, zigoto.PlantillaNoValida) as exc:
+            fallos += 1
+            with _activos_lock:
+                nueva.matar()
+                _plantillas.discard(nueva.pid)
+            pausa = min(300.0, 5.0 * 2 ** min(fallos, 6))
+            _log(f"plantilla no disponible ({exc}); trabajos en frio, reintento en {pausa:.0f}s")
+            with _plantilla_cond:
+                if _plantilla is None:
+                    _estado_plantilla = "fallida"
+                _plantilla_cond.notify_all()
+            if _parar.wait(pausa):
+                return
+            with _plantilla_cond:
+                if _plantilla is None:
+                    _estado_plantilla = "construyendo"
+            _rehacer.set()
+            continue
+        fallos = 0
+        with _activos_lock:
+            with _plantilla_cond:
+                vieja, _plantilla = _plantilla, nueva
+                _estado_plantilla = "lista"
+                _plantilla_cond.notify_all()
+            if vieja is not None:
+                vieja.matar()
+                _plantillas.discard(vieja.pid)
+        _log(f"plantilla lista (pid {nueva.pid}, {nueva.rss_inicial_kb // 1024} MB)")
 
 
 def _barrido_periodico() -> None:
@@ -697,6 +864,13 @@ def main() -> None:
     threading.Thread(target=_esperar_senales, daemon=True).start()
     threading.Thread(target=_segador, daemon=True).start()
     threading.Thread(target=_barrido_periodico, daemon=True).start()
+    global _estado_plantilla
+    if plantilla_activada(os.environ):
+        _estado_plantilla = "construyendo"
+        threading.Thread(target=_cuidar_plantilla, daemon=True).start()
+        _rehacer.set()
+    else:
+        _log(f"plantilla desactivada ({INTERRUPTOR_PLANTILLA}); todos los trabajos en frio")
     servir()
     _log("parado")
 

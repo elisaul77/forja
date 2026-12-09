@@ -1,7 +1,8 @@
 """First code of every sandboxed child (F0.2, ADR-0013).
 
 Started by `sandbox.ejecutor` as ``python -P /app/sandbox/bootstrap.py``
-inside `forja-sandbox` (``-P``: neither the cwd nor the script dir is
+(cold path) or forked from the warm template `sandbox.zigoto`, which then
+calls this same `main` (ADR 0037), inside `forja-sandbox` (``-P``: neither the cwd nor the script dir is
 prepended to ``sys.path``, so nothing planted in the shared ``/tmp`` by an
 earlier job can shadow ``kernel``/``solids``). The job directory arrives as
 one line on stdin (a pipe from the executor), never in argv: argv is
@@ -64,6 +65,7 @@ ENTORNO_MINIMO = {
 }
 
 
+PR_GET_DUMPABLE = 3
 PR_SET_DUMPABLE = 4
 PR_SET_NO_NEW_PRIVS = 38
 
@@ -122,6 +124,24 @@ def no_volcable() -> None:
         pass
 
 
+def subir_oom_score_adj(valor: int) -> None:
+    """Write ``/proc/self/oom_score_adj``. While non-dumpable that file
+    belongs to root and uid 65534 cannot open it (measured: EACCES; before
+    ADR 0037 this write failed silently and children kept 0), so the process
+    is dumpable for this one write only: no user code has run yet and no
+    other job is alive. Raises OSError if it still fails."""
+    libc = _libc()
+    volcable = libc.prctl(PR_GET_DUMPABLE, 0, 0, 0, 0)
+    if volcable == 0:
+        libc.prctl(PR_SET_DUMPABLE, 1, 0, 0, 0)
+    try:
+        with open("/proc/self/oom_score_adj", "w") as f:
+            f.write(str(valor))
+    finally:
+        if volcable == 0:
+            libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0)
+
+
 def confinar(escribibles: list[str], archivos_escribibles: list[str] = ()) -> int:
     """Landlock: from now on this process (and its descendants) may only
     write/remove/create beneath ``escribibles`` (directories) and write to
@@ -176,10 +196,9 @@ def aplicar_limites(timeout: float) -> None:
         resource.setrlimit(limite, (valor, valor))
     resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 5))
     try:
-        with open("/proc/self/oom_score_adj", "w") as f:
-            f.write("1000")
-    except OSError:
-        pass  # best effort: raising it never needs privileges, but /proc may be odd
+        subir_oom_score_adj(1000)
+    except OSError as exc:  # never silent: the child keeps running, but says so
+        print(f"aviso: oom_score_adj no aplicado: {exc}", file=sys.stderr)
     home = os.environ.get("HOME", "")
     if not home.startswith("/tmp/"):
         home = "/tmp"

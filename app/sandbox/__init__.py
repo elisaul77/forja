@@ -7,6 +7,8 @@ read-only root, no data/fonts/secret mounts), never inside `forja`:
   listening on a Unix socket in the shared `staging` volume.
 - `bootstrap` — the first code of every child: minimal env, rlimits,
   `oom_score_adj`, then the user's script.
+- `zigoto` — the warm template (ADR 0037): imports the geometry stack once
+  and forks one child per job, which then runs `bootstrap.main`.
 
 `protocolo` holds the constants both containers share (paths, file names,
 caps). It imports nothing heavy so `scripts_runner` can use it too.

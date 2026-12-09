@@ -103,6 +103,10 @@ services:
     mem_limit: 2560m
     memswap_limit: 2560m
     cpus: 2.0
+    environment:
+      # Plantilla precalentada (ADR 0037): "0" vuelve al interprete nuevo por
+      # trabajo (ADR 0013). Lo lee solo el ejecutor; ningun hijo lo hereda.
+      FORJA_SANDBOX_PRECALENTADO: "1"
     volumes:
       - staging:/staging
     depends_on:
