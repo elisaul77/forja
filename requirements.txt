@@ -1,4 +1,4 @@
-fastapi
+fastapi==0.165.2
 uvicorn[standard]
 python-multipart
 build123d==0.13.0
