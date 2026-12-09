@@ -12,7 +12,7 @@ Las pruebas se ejecutan con `scripts/test.sh`, nunca con `docker exec forja pyth
 
 | Comando | Qué hace |
 |---|---|
-| `scripts/test.sh` | La suite de Python completa, hermética (≈ 8,5 a 9,5 min con 4 workers: 7 a 8 min en paralelo y ≈ 1 min los `vivo` en serie) |
+| `scripts/test.sh` | La suite de Python completa, hermética (≈ 2,5 min con 4 workers: ≈ 2 min en paralelo y ≈ 20 s los `vivo` en serie, con el sandbox precalentado de la [ADR 0037](../../decisions/0037-sandbox-precalentado.md); antes eran 8,5 a 9,5 min) |
 | `scripts/test.sh rapida` | La tanda rápida (≈ 1,3 min, 4 workers): `-m "not sandbox and not vivo"`, sin sandbox. **Selecciona, no convierte**: un fallo sigue siendo un fallo. No sustituye a la completa (ver abajo) |
 | `scripts/test.sh test_papelera.py -k algo` | Argumentos de pytest, relativos a `/tests` (en serie, 1 sandbox) |
 | `FORJA_PRUEBAS_N=2 scripts/test.sh ...` | Número de workers y sandboxes (1 a 4). Sin argumentos y en `rapida` son 4 |
@@ -29,7 +29,7 @@ El contenedor `test`:
 
 - **No monta** `documentos_data` ni el volumen de secretos.
 - Ejecuta `tests/hermetico.sh`, que levanta **su propio** backend `uvicorn` en `127.0.0.1:8001` con datos temporales (`/work/datos-backend`) y un token desechable generado al vuelo.
-- Usa el volumen `staging_pruebas`, propio de la ejecución, y un sandbox propio (`forja-sandbox-t1`) con el mismo endurecimiento que el vivo (usuario 65534, sin red, raíz de solo lectura, sin capacidades), construido con el código del árbol actual. Reiniciar `forja` en vivo a mitad de una ejecución ya no destruye los trabajos de la prueba.
+- Usa el volumen `staging_pruebas`, propio de la ejecución, y un sandbox propio (`forja-sandbox-t1`) con el mismo endurecimiento que el vivo (usuario 65534, sin red, raíz de solo lectura, sin capacidades), construido con el código del árbol actual. Reiniciar `forja` en vivo a mitad de una ejecución ya no destruye los trabajos de la prueba. Como el vivo, corre los trabajos desde su plantilla precalentada; `tests/test_sandbox_caliente.py` compara además cada caso con el camino frío (petición `"frio": true`).
 - Con N > 1 corre pytest-xdist (`--dist loadfile`): cada worker usa su sandbox (`forja-sandbox-t1..t4`) y su directorio de datos. Los tests que hablan con el backend en `127.0.0.1:8001` (los que piden `token_vivo`, marca `vivo`) son el **grupo en serie**: corren aparte, tras la fase paralela, porque solo cabe un cliente. Decisión: [ADR 0036](../../decisions/0036-sandbox-de-pruebas-y-limites.md).
 - Antes de borrar, imprime siempre una línea con cuántas líneas del ejecutor dicen `ocupado tras` y `trabajo inexistente` (si no son 0, el plazo de cola de ADR-0034 se está agotando). Si la ejecución falla o se interrumpe, o con `FORJA_PRUEBAS_LOGS=1`, vuelca antes los logs de los sandboxes de pruebas.
 - Para comprobar que la limpieza no deja nada: `scripts/probar-limpieza-test.sh` (≈ 3 min; SIGINT al grupo sin tty, SIGTERM al shell, salida normal y fallo; verifica que no queda contenedor ni volumen `forja-test-*`, que las redes no cambian y que los vivos no se tocan).
@@ -39,7 +39,7 @@ El contenedor `test`:
 
 ## La tanda rápida: qué cubre y qué no
 
-Elige pruebas, no cambia resultados: corre `-m "not sandbox and not vivo"` con el `ejecutar_script` real y sin sandbox (≈ 1051 de ≈ 1520 pruebas). Las excluidas son las que llegan al ejecutor del sandbox (marca `sandbox`, ≈ 415) y las que usan el backend de `127.0.0.1:8001` (marca `vivo`, 57). **No cubre** nada que ejecute un script de usuario de verdad (geometría construida por scripts, exportaciones que dependen de ellos, el propio sandbox): eso solo lo prueba la completa. Lo que sí cubre falla de verdad: si se rompe una ruta, esa prueba falla.
+Elige pruebas, no cambia resultados: corre `-m "not sandbox and not vivo"` con el `ejecutar_script` real y sin sandbox (≈ 1280 de ≈ 1775 pruebas). Las excluidas son las que llegan al ejecutor del sandbox (marca `sandbox`, ≈ 438) y las que usan el backend de `127.0.0.1:8001` (marca `vivo`, 57). **No cubre** nada que ejecute un script de usuario de verdad (geometría construida por scripts, exportaciones que dependen de ellos, el propio sandbox): eso solo lo prueba la completa. Lo que sí cubre falla de verdad: si se rompe una ruta, esa prueba falla.
 
 La marca `sandbox` sale de `tests/sandbox_pruebas.txt`, generada por una ejecución completa instrumentada. Un fixture automático de `tests/conftest.py` falla (con el mensaje de qué hacer) a cualquier prueba que llegue al sandbox sin estar en la lista, o que esté en ella y ya no llegue; `tests/test_marcas_sandbox.py` falla si la lista tiene entradas sin prueba. Tras añadir o cambiar pruebas que usen scripts, regenera la lista: `FORJA_REGISTRAR_SANDBOX=1 scripts/test.sh` (completa), ordena `tests/sandbox_registro.raw` con `LC_ALL=C sort -u` en `tests/sandbox_pruebas.txt` y borra el `.raw`.
 
