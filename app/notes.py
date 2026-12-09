@@ -29,9 +29,11 @@ from functools import wraps
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
 from pydantic import BaseModel, Field, field_validator
 
+import origen
 import versioning
 import parametros
 import eventos
@@ -359,21 +361,21 @@ def listar_notas_y_trazos(doc_id: str, detalle: bool = False) -> dict[str, Any]:
     return {"resumen": resumen(doc_id, detalle=detalle)}
 
 
-@router.post("/documentos/{doc_id}/notas")
+@router.post("/documentos/{doc_id}/notas", dependencies=[Depends(origen.solo_desde_forja)])
 def crear_nota_ruta(doc_id: str, body: NotaBody) -> dict[str, Any]:
     if not _existe_documento(doc_id):
         raise HTTPException(status_code=404, detail="documento no encontrado")
     return crear_nota(doc_id, body)
 
 
-@router.delete("/documentos/{doc_id}/notas/{nota_id}")
+@router.delete("/documentos/{doc_id}/notas/{nota_id}", dependencies=[Depends(origen.solo_desde_forja)])
 def borrar_nota_ruta(doc_id: str, nota_id: str) -> dict[str, Any]:
     if not borrar_nota(doc_id, nota_id):
         raise HTTPException(status_code=404, detail="nota no encontrada")
     return {"ok": True}
 
 
-@router.patch("/documentos/{doc_id}/notas/{nota_id}")
+@router.patch("/documentos/{doc_id}/notas/{nota_id}", dependencies=[Depends(origen.solo_desde_forja)])
 def actualizar_nota_ruta(doc_id: str, nota_id: str, body: VisibilidadBody) -> dict[str, Any]:
     nota = actualizar_visibilidad_nota(doc_id, nota_id, body.visible)
     if nota is None:
@@ -381,21 +383,21 @@ def actualizar_nota_ruta(doc_id: str, nota_id: str, body: VisibilidadBody) -> di
     return nota
 
 
-@router.post("/documentos/{doc_id}/trazos")
+@router.post("/documentos/{doc_id}/trazos", dependencies=[Depends(origen.solo_desde_forja)])
 def crear_trazo_ruta(doc_id: str, body: TrazoBody) -> dict[str, Any]:
     if not _existe_documento(doc_id):
         raise HTTPException(status_code=404, detail="documento no encontrado")
     return crear_trazo(doc_id, body)
 
 
-@router.delete("/documentos/{doc_id}/trazos/{trazo_id}")
+@router.delete("/documentos/{doc_id}/trazos/{trazo_id}", dependencies=[Depends(origen.solo_desde_forja)])
 def borrar_trazo_ruta(doc_id: str, trazo_id: str) -> dict[str, Any]:
     if not borrar_trazo(doc_id, trazo_id):
         raise HTTPException(status_code=404, detail="trazo no encontrado")
     return {"ok": True}
 
 
-@router.patch("/documentos/{doc_id}/trazos/{trazo_id}")
+@router.patch("/documentos/{doc_id}/trazos/{trazo_id}", dependencies=[Depends(origen.solo_desde_forja)])
 def actualizar_trazo_ruta(doc_id: str, trazo_id: str, body: VisibilidadBody) -> dict[str, Any]:
     trazo = actualizar_visibilidad_trazo(doc_id, trazo_id, body.visible)
     if trazo is None:

@@ -45,6 +45,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0033 | [El visor se revalida siempre y cada módulo tiene una sola URL](../decisions/0033-revalidar-archivos-del-visor.md) | Accepted |
 | 0034 | [El plazo del trabajo cuenta desde que corre, no desde que llega](../decisions/0034-plazo-desde-que-corre.md) | Accepted |
 | 0035 | [El MCP de Forja se sirve solo por HTTP; el transporte stdio se retira](../decisions/0035-mcp-solo-http.md) | Accepted |
+| 0040 | [Las rutas abiertas que modifican solo aceptan la propia página de Forja](../decisions/0040-mismo-origen-rutas-abiertas.md) | Accepted; sustituye en parte a 0005 y 0031 |
 
 ## Ver también
 

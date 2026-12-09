@@ -308,14 +308,19 @@ def test_sec_fetch_site_cross_site_rechazado(caplog):
     c = _cliente()
     resp = c.post(RUTA, content=json.dumps(OK), headers={"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"})
     assert resp.status_code == 403
-    assert resp.json() == {"detail": "origen no permitido"}
+    assert resp.json() == {"detail": "Esta acción solo se acepta desde la página de Forja."}
     assert _registros(caplog) == []
-    for i, valor in enumerate(("same-origin", "same-site", "none", None)):
+    # ADR 0040: regla compartida; solo same-origin (o sin cabeceras) escribe
+    for valor in ("same-site", "none", "raro"):
+        r = c.post(RUTA, content=json.dumps(OK), headers={"Content-Type": "application/json", "Sec-Fetch-Site": valor})
+        assert r.status_code == 403 and r.json() == resp.json()
+    assert _registros(caplog) == []
+    for i, valor in enumerate(("same-origin", None)):
         cab = {"Content-Type": "application/json"}
         if valor:
             cab["Sec-Fetch-Site"] = valor
         assert c.post(RUTA, content=json.dumps({**OK, "mensaje": f"sf{i}"}), headers=cab).status_code == 204
-    assert len(_registros(caplog)) == 4
+    assert len(_registros(caplog)) == 2
 
 
 def test_huella_ip_con_sal_por_proceso(monkeypatch):

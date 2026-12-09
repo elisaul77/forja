@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 
 import assemblies
 import auth
+import origen
 import design_geometry as geo
 import documents
 import eventos
@@ -89,7 +90,7 @@ def _vista_con_nombre(posicion: Vec3, objetivo: Vec3) -> str:
     return "desde " + " y ".join(partes)
 
 
-@router.post("/agente/presencia")
+@router.post("/agente/presencia", dependencies=[Depends(origen.solo_desde_forja)])
 def publicar_presencia(body: _PresenciaBody) -> dict[str, bool]:
     global _presencia
     if body.documento_id is not None and not _ID_DOC.match(body.documento_id):

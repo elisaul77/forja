@@ -30,6 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import assemblies
 import avisos
 import auth
+import origen
 import cotas
 import cotas_geometria
 import deshacer
@@ -468,7 +469,7 @@ def _con_ensamble_snapshot(archivos: dict[str, bytes], doc_id: str) -> dict[str,
     return archivos
 
 
-@router.post("/documentos")
+@router.post("/documentos", dependencies=[Depends(origen.solo_desde_forja)])
 async def crear_documento(request: Request, file: UploadFile = File(...)) -> dict[str, Any]:
     nombre = file.filename or "documento"
     ext = Path(nombre).suffix.lower()

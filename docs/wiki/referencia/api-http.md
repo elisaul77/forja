@@ -101,9 +101,15 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 
 ### Rutas que modifican y no piden token
 
-Estas rutas escriben algo y están abiertas a quien alcance el puerto 8710:
+Estas rutas escriben algo y no piden clave, pero **solo se aceptan desde la propia página de Forja** ([ADR 0040](../../decisions/0040-mismo-origen-rutas-abiertas.md)):
 
-| Ruta | Por qué está abierta |
+- `Host` ha de ser una IP, `localhost`, `forja.lan`, el equipo de `FORJA_PUBLIC_URL` o un nombre de `FORJA_NOMBRES`; si no, 403 «Forja no reconoce el nombre de equipo de esta dirección. Entra por la IP del equipo o añade el nombre a FORJA_NOMBRES.»
+- Si el navegador manda `Sec-Fetch-Site`, solo vale `same-origin`; `same-site` (otro puerto local), `cross-site` y `none` dan 403 «Esta acción solo se acepta desde la página de Forja.» Sin esa cabecera pero con `Origin`, ha de coincidir con el `Host` (por `http://IP:8710` y por `https://IP:8711`).
+- Sin ninguna de las dos cabeceras (`curl`, el servidor MCP, scripts) se atiende como antes: la red local sigue siendo de confianza.
+
+Los `GET`/`HEAD` (visor, página AR, descargas para OrcaSlicer, eventos) y `POST /mcp` no se comprueban.
+
+| Ruta | Por qué no pide clave |
 |---|---|
 | `POST /documentos` (subida del visor) | [ADR 0005](../../decisions/0005-mcp-backend-http-boundary.md): solo ejecutar código y leer rutas arbitrarias exigen token; la subida se protege con el tope `FORJA_MAX_UPLOAD_MB` |
 | `POST .../notas`, `DELETE\|PATCH .../notas/{id}`, `POST .../trazos`, `DELETE\|PATCH .../trazos/{id}` | `app/notes.py`: contenido de editor acotado por los modelos de entrada, no ejecuta código ni lee rutas |
@@ -115,7 +121,7 @@ Las rutas `POST .../ensamble/comprobar-escena`, `.../comprobar-recorrido` y `...
 
 ## Límites
 
-- Las rutas abiertas, también las que modifican, están al alcance de toda la red local: no pongas Forja en una red no confiable ([Configuración](configuracion.md)).
+- Las rutas abiertas, también las que modifican, están al alcance de cualquier cliente que no sea un navegador en la red local (`curl`): no pongas Forja en una red no confiable ([Configuración](configuracion.md)).
 - Una edición que no se puede verificar responde 422 y no escribe nada; un cambio concurrente responde 409.
 - `POST /cliente/errores` es interno del visor y no forma parte del contrato; se lista arriba solo porque modifica sin token.
 

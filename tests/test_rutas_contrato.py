@@ -24,9 +24,9 @@ TABLA = (
     "DELETE /documentos/{doc_id}/design/candidates/{key} token",
     "DELETE /documentos/{doc_id}/ensamble token",
     "DELETE /documentos/{doc_id}/hitos/{nombre} token",
-    "DELETE /documentos/{doc_id}/notas/{nota_id}",
+    "DELETE /documentos/{doc_id}/notas/{nota_id} origen:solo_desde_forja",
     "DELETE /documentos/{doc_id}/ramas/{rama} token",
-    "DELETE /documentos/{doc_id}/trazos/{trazo_id}",
+    "DELETE /documentos/{doc_id}/trazos/{trazo_id} origen:solo_desde_forja",
     "DELETE /papelera/{doc_id} token",
     "DELETE /taller/{entrada_id} token",
     "GET /",
@@ -96,13 +96,13 @@ TABLA = (
     "HEAD /openapi.json oculta",
     "HEAD /redoc oculta",
     "Mount /static",
-    "PATCH /documentos/{doc_id}/notas/{nota_id}",
-    "PATCH /documentos/{doc_id}/trazos/{trazo_id}",
-    "POST /agente/presencia",
+    "PATCH /documentos/{doc_id}/notas/{nota_id} origen:solo_desde_forja",
+    "PATCH /documentos/{doc_id}/trazos/{trazo_id} origen:solo_desde_forja",
+    "POST /agente/presencia origen:solo_desde_forja",
     "POST /agente/senal token",
     "POST /cliente/errores oculta",
     "POST /design/jobs/{key}/cancel token",
-    "POST /documentos",
+    "POST /documentos origen:solo_desde_forja",
     "POST /documentos/desde_ruta token",
     "POST /documentos/script token",
     "POST /documentos/{doc_id}/conservar token",
@@ -112,9 +112,9 @@ TABLA = (
     "POST /documentos/{doc_id}/design/candidates token",
     "POST /documentos/{doc_id}/design/candidates/{key}/apply token",
     "POST /documentos/{doc_id}/design/images token",
-    "POST /documentos/{doc_id}/design/intents",
+    "POST /documentos/{doc_id}/design/intents origen:solo_desde_forja",
     "POST /documentos/{doc_id}/design/intents/{iid}/agent token",
-    "POST /documentos/{doc_id}/design/intents/{iid}/user",
+    "POST /documentos/{doc_id}/design/intents/{iid}/user origen:solo_desde_forja",
     "POST /documentos/{doc_id}/design/query token",
     "POST /documentos/{doc_id}/ensamble token",
     "POST /documentos/{doc_id}/ensamble/barrido",
@@ -125,7 +125,7 @@ TABLA = (
     "POST /documentos/{doc_id}/incorporar token",
     "POST /documentos/{doc_id}/incorporar_archivo token",
     "POST /documentos/{doc_id}/materiales token",
-    "POST /documentos/{doc_id}/notas",
+    "POST /documentos/{doc_id}/notas origen:solo_desde_forja",
     "POST /documentos/{doc_id}/papelera token",
     "POST /documentos/{doc_id}/parametros token",
     "POST /documentos/{doc_id}/pasos/ocultar token",
@@ -137,7 +137,7 @@ TABLA = (
     "POST /documentos/{doc_id}/ramas/{rama}/renombrar token",
     "POST /documentos/{doc_id}/rehacer token",
     "POST /documentos/{doc_id}/restaurar token",
-    "POST /documentos/{doc_id}/trazos",
+    "POST /documentos/{doc_id}/trazos origen:solo_desde_forja",
     "POST /ejemplos/{ejemplo_id}/abrir token",
     "POST /mcp",
     "POST /papelera/{doc_id}/restaurar token",
@@ -158,6 +158,13 @@ def _requiere_token(dependant) -> bool:
     )
 
 
+def _guardas_de_origen(dependant) -> list[str]:
+    """Dependencias de `app/origen.py` (ADR 0040), por nombre: perder una rompe la tabla."""
+    return sorted(
+        d.call.__name__ for d in dependant.dependencies if getattr(d.call, "__module__", None) == "origen"
+    )
+
+
 def _filas() -> list[str]:
     filas = []
     for ruta in iter_route_contexts(app.routes):
@@ -169,6 +176,8 @@ def _filas() -> list[str]:
             fila = f"{metodo} {ruta.path}"
             if dependant is not None and _requiere_token(dependant):
                 fila += " token"
+            if dependant is not None:
+                fila += "".join(f" origen:{n}" for n in _guardas_de_origen(dependant))
             if not getattr(ruta, "include_in_schema", True):
                 fila += " oculta"
             filas.append(fila)

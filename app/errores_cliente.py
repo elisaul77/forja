@@ -24,6 +24,8 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+import origen
+
 router = APIRouter()
 log = logging.getLogger("forja.cliente")
 
@@ -208,9 +210,11 @@ def _fijo(codigo: int, detalle: str, **cab: str) -> JSONResponse:
 
 @router.post("/cliente/errores", include_in_schema=False)
 async def registrar_error(request: Request) -> Response:
-    # No usa requiere_token a proposito (ADR 0031). Solo lee Sec-Fetch-Site (no se registra).
-    if request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site":
-        return _fijo(403, "origen no permitido")
+    # No usa requiere_token a proposito (ADR 0031). Regla compartida con el resto de
+    # rutas abiertas que modifican (ADR 0040); no se registra ninguna cabecera.
+    motivo = origen.motivo_rechazo_peticion(request)
+    if motivo is not None:
+        return _fijo(403, motivo)
     ip = request.client.host if request.client else "?"
     espera = _permitir(ip)
     if espera is not None:

@@ -10,7 +10,7 @@ from fastapi.responses import Response, FileResponse
 from datetime import datetime, timezone
 import uuid
 import avisos as _avisos
-import auth, documents, parametros, papelera, ramas, versioning, eventos, notes
+import auth, origen, documents, parametros, papelera, ramas, versioning, eventos, notes
 import design_state as ds
 import design_geometry as geo
 import design_analysis as analysis
@@ -649,7 +649,7 @@ def _mutar_indicacion(doc_id: str, mensaje: str, cambiar) -> dict:
         return read(doc_id)
 
 
-@router.post("/documentos/{doc_id}/design/intents")
+@router.post("/documentos/{doc_id}/design/intents", dependencies=[Depends(origen.solo_desde_forja)])
 def crear_indicacion(doc_id: str, body: IntentCreate) -> dict:
     _doc_existe(doc_id)
     if not body.text.strip() and not body.marks:
@@ -696,7 +696,7 @@ def crear_indicacion(doc_id: str, body: IntentCreate) -> dict:
     return {**result, "created_intent": iid}
 
 
-@router.post("/documentos/{doc_id}/design/intents/{iid}/user")
+@router.post("/documentos/{doc_id}/design/intents/{iid}/user", dependencies=[Depends(origen.solo_desde_forja)])
 def accion_usuario(doc_id: str, iid: str, body: IntentUserAction) -> dict:
     _doc_existe(doc_id)
     accion = body.action
