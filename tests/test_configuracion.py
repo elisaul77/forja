@@ -317,6 +317,40 @@ def test_diez_codigos_incorrectos_lo_regeneran(capsys):
     assert estado == 200
 
 
+def test_el_mismo_codigo_incorrecto_repetido_no_regenera_y_el_limitador_lo_acota(capsys):
+    """Revision P3: solo cuenta hacia MAX_FALLOS el fallo que gasta una ficha del
+    limitador. Repetir UN codigo incorrecto (huella ya vista) no regenera nunca;
+    los distintos agotan el cubo (una regeneracion como mucho) y luego 429; el
+    codigo correcto sigue valiendo con el cubo vacio."""
+    codigo = _preparar(capsys)
+    huella = _archivo_codigo().read_text()
+    c = TestClient(app)
+    estados = {_configurar({"codigo": "WWWWW-WWWWW", "modo": "generar"}, c).status_code for _ in range(60)}
+    assert estados == {403}
+    sin_cambio = _archivo_codigo().read_text() == huella
+    assert sin_cambio, "un codigo incorrecto repetido regenero el codigo"
+    n_lineas = len(_lineas(capsys.readouterr().err))
+    assert n_lineas == 0, "lineas de configuracion inesperadas"
+    estado = _configurar({"codigo": codigo, "modo": "propia", "clave": "corta"}, c).status_code
+    assert estado == 422  # el codigo sigue valiendo (422 llega despues del codigo y no lo gasta)
+    for i in range(9):  # 1 + 9 distintos: cubo de la IP vacio y una sola regeneracion
+        r = _configurar({"codigo": f"WWWWW-WWW{i:02d}", "modo": "generar"}, c)
+        assert r.status_code == 403
+    lineas = _lineas(capsys.readouterr().err)
+    n_lineas = len(lineas)
+    assert n_lineas == 1, "se esperaba una sola regeneracion"
+    nuevo = _codigo_de(lineas[0])
+    for i in range(20):
+        r = _configurar({"codigo": f"WWWWW-WWX{i:02d}", "modo": "generar"}, c)
+        assert r.status_code == 429 and _sin_cache(r)
+    estados = {_configurar({"codigo": "WWWWW-WWWWW", "modo": "generar"}, c).status_code for _ in range(20)}
+    assert estados == {429}
+    n_lineas = len(_lineas(capsys.readouterr().err))
+    assert n_lineas == 0, "el limitador no acoto las regeneraciones"
+    estado = _configurar({"codigo": nuevo, "modo": "generar"}, c).status_code
+    assert estado == 200  # el correcto nunca se limita, ni con el cubo vacio
+
+
 def test_codigo_correcto_nunca_429_y_el_incorrecto_con_cubo_vacio_no_cuenta(capsys):
     codigo = _preparar(capsys)
     huella = _archivo_codigo().read_text()

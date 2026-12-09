@@ -271,7 +271,9 @@ class Intento:
 def verificar_codigo(candidato: str, ip: str) -> Intento:
     """Compara PRIMERO (sobre huellas): un codigo correcto nunca se limita. Uno
     incorrecto con el cubo vacio da ``espera`` sin evaluarse ni contar; si no,
-    cuenta, y el decimo regenera el codigo. Sin archivo de codigo (borrado a mano
+    cuenta solo si gasta una ficha del limitador (un valor repetido no), y el
+    decimo que la gasta regenera el codigo: el limitador acota las
+    regeneraciones. Sin archivo de codigo (borrado a mano
     con Forja en marcha) se genera y anuncia uno nuevo y el intento no vale."""
     normalizado = normalizar(candidato)
     with _lock:
@@ -286,10 +288,10 @@ def verificar_codigo(candidato: str, ip: str) -> Intento:
         espera = auth.limitador_acceso.espera(ip)
         if espera is not None:
             return Intento("espera", espera)
-        auth.limitador_acceso.fallo(ip, normalizado)
-        _estado.fallos += 1
-        if _estado.fallos >= MAX_FALLOS:
-            _nuevo_codigo_del_servidor()
+        if auth.limitador_acceso.fallo(ip, normalizado):
+            _estado.fallos += 1
+            if _estado.fallos >= MAX_FALLOS:
+                _nuevo_codigo_del_servidor()
         return Intento("incorrecto")
 
 

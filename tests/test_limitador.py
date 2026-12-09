@@ -44,6 +44,16 @@ def test_la_misma_clave_repetida_cuenta_una_vez():
         lim.fallo("1.1.1.1", "clave-vieja-del-agente")
 
 
+def test_fallo_dice_si_gasto_una_ficha():
+    """Revision P3 (ADR 0041): `fallo` devuelve True solo si el valor era nuevo
+    y gasto ficha; clave.verificar_codigo solo cuenta esos hacia MAX_FALLOS."""
+    lim, _ = _nuevo()
+    assert lim.fallo("1.1.1.1", "a") is True
+    assert lim.fallo("1.1.1.1", "a") is False
+    assert lim.fallo("2.2.2.2", "a") is False
+    assert lim.fallo("1.1.1.1", "b") is True
+
+
 def test_la_misma_clave_desde_otra_ip_tampoco_cuenta_de_nuevo():
     lim, _ = _nuevo()
     lim.fallo("1.1.1.1", "x")

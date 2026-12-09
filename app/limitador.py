@@ -96,14 +96,15 @@ class Limitador:
                     return n
             return self._global.espera(ahora)
 
-    def fallo(self, ip: str, valor: str) -> None:
-        """Anota un valor incorrecto; si ya se vio, no cuenta otra vez."""
+    def fallo(self, ip: str, valor: str) -> bool:
+        """Anota un valor incorrecto; si ya se vio, no cuenta otra vez. True solo si
+        era nuevo y gasto ficha (ADR 0041: solo esos cuentan para regenerar el codigo)."""
         huella = hmac.new(self._sal, valor.encode("utf-8", "surrogatepass"), hashlib.sha256).digest()[:8]
         ahora = self._reloj()
         with self._lock:
             if huella in self._huellas:
                 self._huellas.move_to_end(huella)
-                return
+                return False
             self._huellas[huella] = None
             while len(self._huellas) > self._max_huellas:
                 self._huellas.popitem(last=False)
@@ -116,3 +117,4 @@ class Limitador:
                 self._cubos.move_to_end(ip)
             cubo.gastar(ahora)
             self._global.gastar(ahora)
+            return True

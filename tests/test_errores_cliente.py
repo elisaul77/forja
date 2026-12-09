@@ -312,6 +312,53 @@ def test_redaccion_de_la_clave_exacta_y_del_codigo_de_configuracion(caplog, monk
     assert "[redactado]" in texto
 
 
+_CLAVES_PROPIAS = ("A" * 40 + ".MiSecretoPropio2026xyz", "mi.clave.de.casa~" + "b" * 33)  # ficticias
+
+
+@pytest.mark.parametrize("cual", [0, 1], ids=["larga-con-punto", "con-tilde"])
+def test_la_clave_exacta_se_redacta_antes_que_los_patrones_genericos(caplog, monkeypatch, cual):
+    """Revision P3 (ADR 0041): la clave exacta se sustituye justo tras decodificar y
+    limpiar, ANTES de quitar consultas de URL y de los patrones genericos; si no, el
+    patron de 32+ se come un trozo y el resto de la clave queda en el registro."""
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    propia = _CLAVES_PROPIAS[cual]  # por indice: un fallo de pytest no imprime la clave
+    monkeypatch.setenv("FORJA_TOKEN", propia)
+    codificada = propia.replace("~", "%7E").replace(".", "%2E")
+    cuerpo = {**OK,
+              "mensaje": f"fallo con {propia} al abrir",
+              "pila": f"at x (http://h/static/{codificada}/app.js:1:2) y {propia}?q=1",
+              "origen": f"/static/{propia}/tabs.js",
+              "pagina": f"/#{propia}"}
+    assert _enviar(_cliente(), cuerpo).status_code == 204
+    texto = caplog.text
+    fuga = any(propia[i:i + 6] in texto for i in range(len(propia) - 5))
+    assert not fuga, "sobrevive en el registro un trozo de 6+ caracteres de la clave"
+    hay_redaccion = "[redactado]" in texto
+    assert hay_redaccion, "no se redacto nada"
+
+
+@pytest.mark.parametrize("mensaje", [
+    "fallo con codigo ABCDEFGHJK al abrir",
+    "fallo con código: qwrtypasdf al abrir",
+    "configurar 0123456789 al abrir",
+    "codigo ABCDE FGHJK al abrir",
+], ids=["codigo", "codigo-tilde-minusculas", "configurar", "con-espacio"])
+def test_codigo_sin_guion_junto_a_codigo_o_configurar_se_redacta(caplog, mensaje):
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    assert _enviar(_cliente(), {**OK, "mensaje": mensaje}).status_code == 204
+    texto = caplog.text
+    for trozo in ("ABCDEFGHJK", "qwrtypasdf", "0123456789", "FGHJK"):
+        assert trozo not in texto
+    assert "[redactado]" in texto and "al abrir" in texto
+
+
+def test_codigo_y_palabras_de_diez_letras_no_se_redactan(caplog):
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    mensaje = "codigo incorrecto; configurar componente"
+    assert _enviar(_cliente(), {**OK, "mensaje": mensaje}).status_code == 204
+    assert mensaje in caplog.text
+
+
 def test_palabras_corrientes_no_se_redactan(caplog):
     caplog.set_level(logging.WARNING, logger=LOGGER)
     mensaje = "fallo de red al cargar la pieza soporte-movil 12345-6789 con el ensamble"

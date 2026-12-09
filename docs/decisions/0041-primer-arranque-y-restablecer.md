@@ -29,8 +29,9 @@ Este ADR fija los detalles de P3 y no edita el 0039, que sigue vigente.
 
 **Reclamar** con `POST /acceso/configurar` (`{"codigo","modo":"generar"|"propia","clave"?,"nombre_dispositivo"?}`, misma guarda de origen que `/acceso/sesion`, JSON de 2 KB como máximo y validado a mano). El orden es fijo: 415 → 400 → ya configurada 409 → limitador de acceso y código (403/429) → clave propia 422 → publicar.
 
-- Un código incorrecto se informa antes de mirar la clave. Un 422 después de un código correcto no gasta el código. Un código correcto nunca se limita. Uno incorrecto con el cubo vacío recibe 429 y no se evalúa ni cuenta.
-- Tras **10 códigos incorrectos evaluados**, el código se regenera y se anuncia una línea nueva.
+- Un código incorrecto se informa antes de mirar la clave. Un 422 después de un código correcto no gasta el código.
+- El código recibido **se compara siempre primero**, antes de consultar el limitador: un acierto vale aunque el cubo esté vacío. Es intencionado, para que un atacante que agota el cubo no pueda bloquear el código correcto de la persona. Solo un código incorrecto con el cubo vacío recibe 429, sin evaluarse ni contar.
+- Un código incorrecto cuenta hacia la regeneración solo si gasta una ficha del limitador de acceso (`Limitador.fallo` devuelve `True`). Repetir el mismo código incorrecto deja la misma huella, no gasta ficha y no cuenta. Tras **10 códigos incorrectos que gastaron ficha**, el código se regenera y se anuncia una línea nueva. Así el limitador acota las regeneraciones (con 60 fichas globales por minuto, el ritmo sostenido es de seis regeneraciones por minuto como mucho, sumando todas las IP) y las líneas que se escriben en el registro.
 - La clave generada es `secrets.token_urlsafe(32)`. La propia debe tener entre 20 y 128 caracteres de `A-Z a-z 0-9 . _ ~ -`. Con `modo:"generar"` no se acepta `clave` (400).
 - Se publica sin pisar nunca otra clave: temporal 0400 con `mkstemp` en el mismo directorio, `fsync` y `os.link` al secreto. Si el nombre ya existe, esa configuración perdió la carrera y recibe 409. Solo hay un ganador, también entre procesos. La clave se escribe **solo** en el secreto, nunca en el archivo legado de `documentos_data`. Si falta el directorio del secreto, se crea con 0700.
 - Después se abre la sesión del navegador con origen `configuracion` y se borra el código. Si la sesión no se puede crear, se retira la clave y el código sigue valiendo, de modo que nunca queda una clave que nadie vio.
@@ -46,7 +47,7 @@ Este ADR fija los detalles de P3 y no edita el 0039, que sigue vigente.
 
 **Arranque como root** (`app/entrypoint.sh`): `sesiones.json` y `configuracion.codigo` reciben `rechazar_enlace` antes de `chown -h 1000:1000` y `chmod 0600`, y su contenido nunca se lee.
 
-**Registro de errores del navegador:** `_limpio` redacta también la clave exacta en uso, sea cual sea su longitud (una clave propia de 20 a 31 caracteres escapa al patrón genérico), el código con la forma `XXXXX-XXXXX` y `configurar=…`.
+**Registro de errores del navegador:** `_limpio` sustituye la clave exacta en uso, sea cual sea su longitud, justo después de decodificar `%XX` y quitar los caracteres de control, **antes** del recorte de URLs y de los patrones genéricos. Una clave propia de 20 a 31 caracteres escapa al patrón genérico, y si el patrón de 32 o más caracteres o el recorte de URLs se comen antes una parte, lo que queda ya no es la clave exacta y se registraría. Después redacta también el código con la forma `XXXXX-XXXXX`, el código de 10 caracteres sin guion (o con un espacio) cuando va junto a «código» o «configurar», y `configurar=…`.
 
 ## Alternativas consideradas
 
@@ -61,7 +62,8 @@ Este ADR fija los detalles de P3 y no edita el 0039, que sigue vigente.
 
 - Un clon nuevo no tiene clave hasta que alguien usa el código. Mientras no llegue la pantalla del visor (P3, UI), solo se puede configurar con `curl` y el código del registro.
 - Quien vea la salida del contenedor mientras está sin configurar puede configurarlo. Es el mismo nivel de confianza que `docker compose logs`, que ya exige acceso a Docker.
-- Un atacante en la red local puede forzar que el código se regenere enviando códigos incorrectos (10 cada vez, dentro del límite de ritmo). Se acepta: basta con volver a ejecutar `scripts/configurar.sh`. Por 8711 todos los clientes comparten el cubo del proxy.
+- Un atacante en la red local puede forzar que el código se regenere enviando códigos incorrectos **distintos** (10 que gasten ficha por regeneración). El limitador lo acota: repetir un mismo código incorrecto no regenera nada, y con el cubo vacío los intentos reciben 429 sin contar. Se acepta: basta con volver a ejecutar `scripts/configurar.sh`, y el código correcto nunca se limita. Por 8711 todos los clientes comparten el cubo del proxy.
+- Mientras está sin configurar, una cookie de sesión que ya existía se sigue aceptando. Solo pasa si alguien borra a mano el archivo de la clave, porque `restablecer` borra también `sesiones.json`. Queda como seguimiento: rechazar las sesiones mientras esté `sin_configurar`.
 - La comprobación de terminal de `restablecer` frena los errores, pero no es una frontera (`script -qc` la imita), y quien maneja Docker ya es root en la máquina. Es una acción solo para personas: borra la clave y las sesiones.
 - Una instalación existente (secreto, archivo legado o `FORJA_TOKEN`) sigue configurada sin cambios, y el agente no lo nota.
 - Se comprueba con `tests/test_configuracion.py` (incluye un uvicorn real sin `FORJA_TOKEN`), `tests/test_clave_cli.py` (pty), `tests/web/scripts-acceso.test.mjs`, `tests/test_errores_cliente.py`, `tests/test_rutas_contrato.py` y `tests/test_mismo_origen.py`.
