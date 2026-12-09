@@ -457,7 +457,7 @@ function showEvidence(parent, data) {
 
 // ---------------- Controlador por documento ----------------
 
-class Workspace {
+export class Workspace {
   constructor(entry, root) {
     this.entry = entry;
     this.root = root;
