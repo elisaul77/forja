@@ -167,55 +167,126 @@ def id_creado(metodo: str, ruta: str, estado: int, cuerpo: object, pedido: objec
     return None
 
 
-# Tanda rapida (`scripts/test.sh rapida`): sin sandbox ni backend en vivo. Lo que
-# los necesita se SALTA con motivo (el resumen de pytest cuenta los saltados: un
-# salto no es un pase). La tanda completa (sin FORJA_TANDA) no salta nada de esto.
-TANDA_RAPIDA = os.environ.get("FORJA_TANDA") == "rapida"
-MOTIVO_RAPIDA = "necesita el sandbox: tanda completa"
+# Marca `sandbox` (ADR-0036): los tests que llegan al ejecutor del sandbox (una conexion
+# al socket `ejecutor.sock`, directa o por un fixture de modulo/clase/sesion). La lista
+# esta en `tests/sandbox_pruebas.txt` (un nodeid por linea), generada por UNA ejecucion
+# completa instrumentada (`FORJA_REGISTRAR_SANDBOX=1 scripts/test.sh`). La tanda rapida
+# (`scripts/test.sh rapida`) corre `-m "not sandbox and not vivo"` con el `ejecutar_script`
+# REAL: nada se sustituye ni se convierte en omitido. La vigilancia de abajo hace que la
+# lista no pueda quedar vieja sin que la suite lo diga a gritos.
+LISTA_SANDBOX = Path(__file__).with_name("sandbox_pruebas.txt")
+REGISTRO_SANDBOX = Path(__file__).with_name("sandbox_registro.raw")
+REGISTRANDO_SANDBOX = bool(os.environ.get("FORJA_REGISTRAR_SANDBOX"))
+AYUDA_MARCAS = (
+    "actualiza la marca: ejecuta `FORJA_REGISTRAR_SANDBOX=1 scripts/test.sh` (suite completa), "
+    "ordena (LC_ALL=C sort -u) tests/sandbox_registro.raw en tests/sandbox_pruebas.txt y borra el .raw"
+)
 
 
-# Estado de la tanda rapida: si el test (o un fixture suyo) llego a `ejecutar_script`
-# en esta fase, y las excepciones que ya se convirtieron en salto (un fixture de
-# modulo que fallo se vuelve a lanzar, con el mismo objeto, para cada test del modulo).
-_USO_SANDBOX = {"visto": False}
-_EXCEPCIONES_SIN_SANDBOX: list[BaseException] = []
+def leer_lista_sandbox(ruta: Path = LISTA_SANDBOX) -> set[str]:
+    if not ruta.exists():
+        return set()
+    return {linea.strip() for linea in ruta.read_text().splitlines() if linea.strip() and not linea.startswith("#")}
 
 
-def _instalar_tanda_rapida() -> None:
-    """Replace `scripts_runner.ejecutar_script` for the whole session (not with the
-    function-scoped `monkeypatch`: module-scoped fixtures also create documents
-    from scripts). It fails like a missing sandbox and notes it; the report hook
-    below turns that failure into a counted skip with a reason. A test that patches
-    it itself still works and restores this."""
-    import scripts_runner
+# Conexiones al ejecutor contadas en toda la sesion. `directo` excluye las que ocurren
+# mientras se prepara un fixture de ambito mayor que `function` (esas se atribuyen a
+# los tests que dependen de ese fixture, via `_FIXTURES_SANDBOX`).
+_SANDBOX = {"total": 0, "directo": 0, "profundidad": 0}
+_FIXTURES_SANDBOX: set = set()
 
-    def _sin_sandbox(*args, **kwargs):
-        _USO_SANDBOX["visto"] = True
-        raise scripts_runner.ScriptError(MOTIVO_RAPIDA)
 
-    scripts_runner.ejecutar_script = _sin_sandbox
+def _contar_conexiones_al_ejecutor() -> None:
+    import socket
+
+    original = socket.socket.connect
+
+    def connect(self, direccion):
+        if isinstance(direccion, (str, os.PathLike)) and os.fspath(direccion).endswith("ejecutor.sock"):
+            _SANDBOX["total"] += 1
+            if _SANDBOX["profundidad"] == 0:
+                _SANDBOX["directo"] += 1
+        return original(self, direccion)
+
+    socket.socket.connect = connect
 
 
 def pytest_configure(config):
-    if TANDA_RAPIDA:
-        _instalar_tanda_rapida()
+    _contar_conexiones_al_ejecutor()
     config.addinivalue_line(
         "markers",
         "vivo: usa el backend uvicorn de pruebas (puerto fijo, un solo cliente a la vez): "
         "tests/hermetico.sh lo ejecuta aparte, en serie, tras la fase en paralelo",
+    )
+    config.addinivalue_line(
+        "markers",
+        "sandbox: llega al ejecutor del sandbox (lista en tests/sandbox_pruebas.txt); "
+        "la tanda rapida los excluye",
     )
 
 
 def pytest_collection_modifyitems(config, items):
     """Mark the tests that talk to the live backend (they request `token_vivo`,
     directly or through `docs_propios`): only one process may use that backend,
-    so the runner runs them as a serial group (`-m vivo`), never skipped."""
+    so the runner runs them as a serial group (`-m vivo`), never skipped. Mark
+    `sandbox` the ones in the recorded list (tests/sandbox_pruebas.txt)."""
     vivo = pytest.mark.vivo
+    sandbox = pytest.mark.sandbox
+    lista = set() if REGISTRANDO_SANDBOX else leer_lista_sandbox()
     for item in items:
         if "token_vivo" in getattr(item, "fixturenames", ()):
             item.add_marker(vivo)
-            if TANDA_RAPIDA:
-                item.add_marker(pytest.mark.skip(reason=MOTIVO_RAPIDA))
+        if item.nodeid in lista:
+            item.add_marker(sandbox)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_fixture_setup(fixturedef, request):
+    """A fixture wider than `function` that reaches the sandbox taints every test using it."""
+    ancho = fixturedef.scope != "function"
+    antes = _SANDBOX["total"]
+    if ancho:
+        _SANDBOX["profundidad"] += 1
+    yield
+    if ancho:
+        _SANDBOX["profundidad"] -= 1
+        if _SANDBOX["total"] > antes:
+            _FIXTURES_SANDBOX.add(fixturedef)
+
+
+@pytest.fixture(autouse=True)
+def _vigilar_sandbox(request):
+    """Fails the test that reaches the sandbox without the `sandbox` mark (it would
+    leak into the fast tier) or that carries the mark without reaching it (stale list).
+    In recording mode it appends the node id to the raw record instead."""
+    item = request.node
+    antes = _SANDBOX["directo"]
+    yield
+    if item.get_closest_marker("vivo") is not None:
+        return  # their sandbox use happens in the backend process; not observable here
+    alcanza = _SANDBOX["directo"] > antes or any(
+        d in _FIXTURES_SANDBOX for defs in item._fixtureinfo.name2fixturedefs.values() for d in defs
+    )
+    if REGISTRANDO_SANDBOX:
+        if alcanza:
+            fd = os.open(REGISTRO_SANDBOX, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+            try:
+                os.write(fd, (item.nodeid + "\n").encode())
+            finally:
+                os.close(fd)
+        return
+    marcado = item.get_closest_marker("sandbox") is not None
+    if alcanza and not marcado:
+        pytest.fail(
+            f"{item.nodeid} llega al sandbox y no lleva la marca `sandbox` (la tanda rapida lo correria sin sandbox): "
+            + AYUDA_MARCAS,
+            pytrace=False,
+        )
+    if marcado and not alcanza and getattr(item, "_forja_paso", False):
+        pytest.fail(
+            f"{item.nodeid} lleva la marca `sandbox` pero ya no llega al sandbox (lista vieja): " + AYUDA_MARCAS,
+            pytrace=False,
+        )
 
 
 def pytest_report_header(config):
@@ -272,26 +343,13 @@ def _enmascarar_informe(rep: pytest.TestReport) -> None:
     rep.sections = [(titulo, enmascarar(contenido)) for titulo, contenido in rep.sections]
 
 
-def _saltar_si_necesita_sandbox(item, call, informe: pytest.TestReport) -> None:
-    """Tanda rapida: a failure caused by the missing sandbox is reported as a skip
-    (with its reason, counted by pytest). Any other failure stays a failure."""
-    visto, _USO_SANDBOX["visto"] = _USO_SANDBOX["visto"], False
-    if call.excinfo is None or not informe.failed:
-        return
-    exc = call.excinfo.value
-    if visto or any(exc is previa for previa in _EXCEPCIONES_SIN_SANDBOX):
-        _EXCEPCIONES_SIN_SANDBOX.append(exc)
-        informe.outcome = "skipped"
-        informe.longrepr = (str(item.path), (item.location[1] or 0) + 1, f"Skipped: {MOTIVO_RAPIDA}")
-
-
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     resultado = yield
     informe = resultado.get_result()
     _enmascarar_informe(informe)
-    if TANDA_RAPIDA:
-        _saltar_si_necesita_sandbox(item, call, informe)
+    if informe.when == "call":
+        item._forja_paso = informe.passed  # lo lee _vigilar_sandbox: solo exige "llega" a un test que paso
 
 
 def _leer_token_vivo() -> str:

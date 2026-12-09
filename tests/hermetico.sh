@@ -15,7 +15,8 @@
 # copia de la app (conftest.py). Los tests que usan el backend de 127.0.0.1:8001
 # llevan la marca `vivo`: solo cabe un cliente a la vez, asi que corren aparte,
 # en serie, DESPUES de la fase en paralelo (nunca se saltan). FORJA_TANDA=rapida:
-# sin sandboxes ni backend; lo que los necesita se salta con motivo y se cuenta.
+# sin sandboxes; corre `-m "not sandbox and not vivo"` con el ejecutar_script real (la
+# marca `sandbox` sale de tests/sandbox_pruebas.txt; ver tests/conftest.py).
 #
 # Argumentos: rutas y opciones de pytest, relativas a /tests
 # (p. ej. `scripts/test.sh test_papelera.py -k algo`). Sin argumentos, toda la suite.
@@ -102,7 +103,7 @@ PYTEST="python -m pytest -q -p no:cacheprovider"
 
 if [ "$TANDA" = "rapida" ]; then
     exec_rc=0
-    $PYTEST -n "$N" --dist loadfile "$@" || exec_rc=$?
+    $PYTEST -n "$N" --dist loadfile -m "not sandbox and not vivo" "$@" || exec_rc=$?
     exit "$exec_rc"
 elif [ "$N" -le 1 ]; then
     exec_rc=0
