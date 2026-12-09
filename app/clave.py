@@ -18,7 +18,8 @@ Una instalacion sin clave (``auth.fuente_clave() is None``) ya no la genera sola
   codigo aparece unicamente en la terminal de quien lo pidio.
 - **Reclamar** (``POST /acceso/configurar`` en ``app/acceso.py``):
   ``verificar_codigo`` compara primero (un codigo correcto nunca se limita),
-  aplica el limitador de acceso y regenera el codigo tras 10 incorrectos;
+  aplica el limitador de acceso y regenera el codigo tras 10 incorrectos, pero
+  nunca antes de 15 min desde que se genero (``MIN_INTERVALO_REGENERACION_S``);
   ``configurar`` publica la clave con ``publicar``: un temporal 0400 en el mismo
   directorio y ``os.link``, asi que nunca pisa una clave y solo gana una
   configuracion. Nunca se escribe el archivo legado de ``documentos_data``.
@@ -44,6 +45,7 @@ import secrets
 import sys
 import tempfile
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -59,6 +61,7 @@ ALFABETO = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # base32 de Crockford
 LARGO_CODIGO = 10
 MAX_FALLOS = 10
 INTERVALO_RECORDATORIO_S: float = 15 * 60
+MIN_INTERVALO_REGENERACION_S: float = 15 * 60
 CONFIRMACION = "RESTABLECER"
 ORIGEN_SESION = "configuracion"
 
@@ -120,9 +123,12 @@ registro = _registro_visible()
 class _Estado:
     codigo: str | None = None  # codigo normalizado que genero ESTE proceso
     fallos: int = 0
+    huella: str | None = None  # huella del codigo vigente que conoce este proceso
+    desde: float = 0.0  # ``_reloj()`` al generarlo o al verlo por primera vez
 
 
 _estado = _Estado()
+_reloj = time.monotonic  # las pruebas lo sustituyen
 _lock = threading.RLock()
 
 
@@ -131,6 +137,8 @@ def reiniciar() -> None:
     with _lock:
         _estado.codigo = None
         _estado.fallos = 0
+        _estado.huella = None
+        _estado.desde = 0.0
 
 
 # ------------------------------------------------------------------ codigo
@@ -211,6 +219,8 @@ def _nuevo_codigo_del_servidor() -> str:
         codigo = escribir_codigo_nuevo()
         _estado.codigo = codigo
         _estado.fallos = 0
+        _estado.huella = _huella(codigo)
+        _estado.desde = _reloj()
         registro.info(texto_codigo(codigo))
     return codigo
 
@@ -219,6 +229,7 @@ def _olvidar_codigo() -> None:
     """Ya configurada: fuera el codigo en memoria y el archivo (sin crear directorios)."""
     _estado.codigo = None
     _estado.fallos = 0
+    _estado.huella = None
     try:
         ruta_codigo().unlink(missing_ok=True)
     except OSError as exc:
@@ -271,10 +282,15 @@ class Intento:
 def verificar_codigo(candidato: str, ip: str) -> Intento:
     """Compara PRIMERO (sobre huellas): un codigo correcto nunca se limita. Uno
     incorrecto con el cubo vacio da ``espera`` sin evaluarse ni contar; si no,
-    cuenta solo si gasta una ficha del limitador (un valor repetido no), y el
-    decimo que la gasta regenera el codigo: el limitador acota las
-    regeneraciones. Sin archivo de codigo (borrado a mano
-    con Forja en marcha) se genera y anuncia uno nuevo y el intento no vale."""
+    cuenta solo si gasta una ficha del limitador (un valor repetido no). Se
+    regenera en un fallo que cuenta cuando ya van ``MAX_FALLOS`` Y han pasado
+    ``MIN_INTERVALO_REGENERACION_S`` desde que se genero el codigo: antes del
+    plazo la cuenta sigue subiendo sin regenerar, y el primer fallo que cuenta
+    tras el plazo regenera (una vez; la cuenta vuelve a 0). Asi un codigo vale
+    al menos 15 min aunque lleguen fallos de muchas IP. Un codigo que este
+    proceso no genero (``python -m clave``) empieza su plazo y su cuenta cuando
+    se ve por primera vez. Sin archivo de codigo (borrado a mano con Forja en
+    marcha) se genera y anuncia uno nuevo y el intento no vale."""
     normalizado = normalizar(candidato)
     with _lock:
         if configurada():
@@ -285,12 +301,17 @@ def verificar_codigo(candidato: str, ip: str) -> Intento:
             return Intento("incorrecto")
         if _mismas(_huella(normalizado), guardada):
             return Intento("ok")
+        if _estado.huella is None or not _mismas(_estado.huella, guardada):
+            _estado.huella = guardada
+            _estado.desde = _reloj()
+            _estado.fallos = 0
         espera = auth.limitador_acceso.espera(ip)
         if espera is not None:
             return Intento("espera", espera)
         if auth.limitador_acceso.fallo(ip, normalizado):
             _estado.fallos += 1
-            if _estado.fallos >= MAX_FALLOS:
+            if (_estado.fallos >= MAX_FALLOS
+                    and _reloj() - _estado.desde >= MIN_INTERVALO_REGENERACION_S):
                 _nuevo_codigo_del_servidor()
         return Intento("incorrecto")
 

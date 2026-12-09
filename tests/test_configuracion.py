@@ -79,6 +79,23 @@ def _aislar(monkeypatch, tmp_path):
         assert not secreto_conftest.parent.exists(), "se creo el directorio del secreto del conftest"
 
 
+class _Reloj:
+    """Reloj monotono de prueba para el plazo minimo entre regeneraciones."""
+
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+@pytest.fixture
+def reloj(monkeypatch) -> _Reloj:
+    r = _Reloj()
+    monkeypatch.setattr(clave, "_reloj", r)
+    return r
+
+
 # ------------------------------------------------------------------ utilidades
 
 def _h(valor: str) -> str:
@@ -293,8 +310,9 @@ def test_codigo_incorrecto_se_informa_antes_que_la_clave_invalida(capsys):
 
 # ------------------------------------------------------- codigos incorrectos
 
-def test_diez_codigos_incorrectos_lo_regeneran(capsys):
+def test_diez_codigos_incorrectos_lo_regeneran(reloj, capsys):
     codigo = _preparar(capsys)
+    reloj.t += clave.MIN_INTERVALO_REGENERACION_S  # el codigo ya tiene 15 min
     c = TestClient(app)
     for i in range(10):
         r = _configurar({"codigo": f"WWWWW-WWW{i:02d}", "modo": "generar"}, c)
@@ -317,12 +335,13 @@ def test_diez_codigos_incorrectos_lo_regeneran(capsys):
     assert estado == 200
 
 
-def test_el_mismo_codigo_incorrecto_repetido_no_regenera_y_el_limitador_lo_acota(capsys):
+def test_el_mismo_codigo_incorrecto_repetido_no_regenera_y_el_limitador_lo_acota(reloj, capsys):
     """Revision P3: solo cuenta hacia MAX_FALLOS el fallo que gasta una ficha del
     limitador. Repetir UN codigo incorrecto (huella ya vista) no regenera nunca;
     los distintos agotan el cubo (una regeneracion como mucho) y luego 429; el
     codigo correcto sigue valiendo con el cubo vacio."""
     codigo = _preparar(capsys)
+    reloj.t += clave.MIN_INTERVALO_REGENERACION_S  # el codigo ya tiene 15 min
     huella = _archivo_codigo().read_text()
     c = TestClient(app)
     estados = {_configurar({"codigo": "WWWWW-WWWWW", "modo": "generar"}, c).status_code for _ in range(60)}
@@ -349,6 +368,72 @@ def test_el_mismo_codigo_incorrecto_repetido_no_regenera_y_el_limitador_lo_acota
     assert n_lineas == 0, "el limitador no acoto las regeneraciones"
     estado = _configurar({"codigo": nuevo, "modo": "generar"}, c).status_code
     assert estado == 200  # el correcto nunca se limita, ni con el cubo vacio
+
+
+def test_sin_quince_minutos_los_fallos_no_regeneran(reloj, capsys):
+    """Revision 2 de P3: regenerar exige MAX_FALLOS fallos que gastan ficha Y
+    15 min desde que se genero el codigo. Antes de eso el codigo sigue valiendo
+    aunque lleguen fallos desde muchas IP; pasado el plazo, el siguiente fallo
+    que gasta ficha regenera una sola vez."""
+    codigo = _preparar(capsys)
+    huella = _archivo_codigo().read_text()
+    c = TestClient(app)
+    reloj.t += clave.MIN_INTERVALO_REGENERACION_S - 1
+    for i in range(10):
+        r = _configurar({"codigo": f"WWWWW-WWW{i:02d}", "modo": "generar"}, c)
+        assert r.status_code == 403 and r.json() == {"detail": TEXTO_403}
+    estado = _configurar({"codigo": "WWWWW-WWW99", "modo": "generar"}, c).status_code
+    assert estado == 429
+    auth.limitador_acceso.reiniciar()  # como si llegaran de otras IP
+    for i in range(10, 15):  # 15 fallos que gastan ficha, todos dentro del plazo
+        r = _configurar({"codigo": f"WWWWW-WWW{i:02d}", "modo": "generar"}, c)
+        assert r.status_code == 403
+    sin_cambio = _archivo_codigo().read_text() == huella
+    assert sin_cambio, "se regenero el codigo antes de 15 min"
+    n_lineas = len(_lineas(capsys.readouterr().err))
+    assert n_lineas == 0, "lineas de configuracion inesperadas"
+    estado = _configurar({"codigo": codigo, "modo": "propia", "clave": "corta"}, c).status_code
+    assert estado == 422  # el codigo sigue valiendo (422 llega despues del codigo y no lo gasta)
+    reloj.t += 1  # 15 min justos desde que se genero
+    r = _configurar({"codigo": "WWWWW-WWX00", "modo": "generar"}, c)
+    assert r.status_code == 403
+    lineas = _lineas(capsys.readouterr().err)
+    n_lineas = len(lineas)
+    assert n_lineas == 1, "se esperaba una sola regeneracion"
+    nuevo = _codigo_de(lineas[0])
+    distinto = clave.normalizar(nuevo) != clave.normalizar(codigo)
+    assert distinto, "el codigo regenerado es igual al anterior"
+    r = _configurar({"codigo": "WWWWW-WWX01", "modo": "generar"}, c)
+    assert r.status_code == 403
+    n_lineas = len(_lineas(capsys.readouterr().err))
+    assert n_lineas == 0, "se regenero mas de una vez"
+    estado = _configurar({"codigo": codigo, "modo": "generar"}, c).status_code
+    assert estado == 403  # el viejo ya no vale
+    estado = _configurar({"codigo": nuevo, "modo": "generar"}, c).status_code
+    assert estado == 200
+
+
+def test_el_codigo_del_terminal_tambien_dura_quince_minutos(reloj, capsys):
+    """Un codigo que escribio otro proceso (``clave.sh codigo``/``restablecer``)
+    cuenta su plazo desde que este proceso lo ve por primera vez: un servidor
+    arrancado hace horas no lo regenera con los primeros 10 fallos."""
+    _preparar(capsys)
+    reloj.t += 3600
+    externo = clave.escribir_codigo_nuevo()  # lo que hace `python -m clave codigo`
+    c = TestClient(app)
+    for i in range(10):
+        r = _configurar({"codigo": f"WWWWW-WWW{i:02d}", "modo": "generar"}, c)
+        assert r.status_code == 403
+    n_lineas = len(_lineas(capsys.readouterr().err))
+    assert n_lineas == 0, "se regenero el codigo del terminal antes de 15 min"
+    auth.limitador_acceso.reiniciar()
+    estado = _configurar({"codigo": externo, "modo": "propia", "clave": "corta"}, c).status_code
+    assert estado == 422  # sigue valiendo
+    reloj.t += clave.MIN_INTERVALO_REGENERACION_S
+    r = _configurar({"codigo": "WWWWW-WWX00", "modo": "generar"}, c)
+    assert r.status_code == 403
+    n_lineas = len(_lineas(capsys.readouterr().err))
+    assert n_lineas == 1, "pasado el plazo, el siguiente fallo debia regenerar"
 
 
 def test_codigo_correcto_nunca_429_y_el_incorrecto_con_cubo_vacio_no_cuenta(capsys):
