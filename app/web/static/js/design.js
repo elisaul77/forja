@@ -3,7 +3,7 @@
 // Nada de lo que aquí se guarda se envía a una IA: queda disponible para el
 // agente cuando el usuario le pide revisar Forja (contexto_diseno).
 import { requestSessionToken, forgetSessionToken } from "./auth.js?v=20261208";
-import { restaurarDocumento, OperacionCancelada, esCancelacion, textoAviso, crearRecolectorAviso } from "./api.js?v=20261208";
+import { restaurarDocumento, OperacionCancelada, esCancelacion, textoAviso, crearRecolectorAviso, mensajeFallo } from "./api.js?v=20261208";
 
 const controllers = new Map();
 const draftsByDocument = new Map();
@@ -574,7 +574,7 @@ export class Workspace {
       if (recolector.texto) this.notify(recolector.texto, false, true);
     } catch (error) {
       if (esCancelacion(error)) this.notify(error.message, false, true);
-      else this.notify(error.message, true);
+      else this.notify(mensajeFallo(error), true);
     } finally {
       this.busy = false;
       this.recolector = null;
@@ -1075,7 +1075,7 @@ export class Workspace {
         const task = mark.tipo === "nota" ? notes.eliminarNota(mark.n) : notes.eliminarTrazo(mark.n);
         task.then(
           () => this.notify("Marca borrada."),
-          (error) => this.notify(error.message, true),
+          (error) => this.notify(mensajeFallo(error), true),
         );
       });
       card.append(row);
@@ -1224,7 +1224,7 @@ export class Workspace {
       this.outputs.print = { type: "job", data: job };
       this._paintOutput("print");
     } catch (error) {
-      this.notify(error.message, true);
+      this.notify(mensajeFallo(error), true);
       return;
     }
     this._resumePolling();

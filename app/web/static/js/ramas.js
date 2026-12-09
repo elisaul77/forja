@@ -1,6 +1,6 @@
 // Forja — panel «Ramas» (Plan G · G2) y modo «Comparar» (G3).
 // Las mutaciones llevan el token de sesión, igual que restaurar.
-import { cabecerasConClave, esCancelacion, textoAviso, MENSAJE_CANCELADO } from "./api.js?v=20261208";
+import { cabecerasConClave, esCancelacion, textoAviso, MENSAJE_CANCELADO, textoFallo } from "./api.js?v=20261208";
 import { requestText } from "./auth.js?v=20261208";
 
 const panelRamas = document.getElementById("fj-panel-ramas");
@@ -137,7 +137,7 @@ function boton(texto, alClic, clase = "fj-btn fj-btn--ghost") {
   b.type = "button"; b.className = clase; b.textContent = texto;
   b.addEventListener("click", async () => {
     b.disabled = true;
-    try { await alClic(); } catch (err) { alert(esCancelacion(err) ? MENSAJE_CANCELADO : `No se pudo completar: ${err.message}`); } finally { b.disabled = false; }
+    try { await alClic(); } catch (err) { alert(esCancelacion(err) ? MENSAJE_CANCELADO : textoFallo(`No se pudo completar`, err)); } finally { b.disabled = false; }
   });
   return b;
 }
@@ -190,7 +190,7 @@ export function renderizarPanelRamas(ctl) {
   }
   selector.addEventListener("change", async () => {
     selector.disabled = true;
-    try { await ctl.cambiar(selector.value); } catch (err) { alert(esCancelacion(err) ? MENSAJE_CANCELADO : `No se pudo cambiar de rama: ${err.message}`); }
+    try { await ctl.cambiar(selector.value); } catch (err) { alert(esCancelacion(err) ? MENSAJE_CANCELADO : textoFallo(`No se pudo cambiar de rama`, err)); }
     finally { selector.disabled = false; renderizarPanelRamas(ctl); }
   });
   etiqueta.appendChild(selector);

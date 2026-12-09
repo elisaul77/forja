@@ -1,7 +1,7 @@
 // Forja — panel «Perfil de impresora» (fdm-A): ver el perfil de tolerancias
 // activo, generar la probeta de calibración y capturar las mediciones.
 // Las funciones puras (compensar, construirMediciones) no tocan el DOM.
-import { cabecerasConClave, describirFallo } from "./api.js?v=20261208";
+import { cabecerasConClave, describirFallo, mensajeFallo, textoFallo } from "./api.js?v=20261208";
 
 const CLAVE_TOKEN_SESION = "fj_token";
 
@@ -107,7 +107,7 @@ export function iniciarPanelPerfil({ boton, dialogo, abrirDocumento }) {
       perfil = await pedir("/perfiles/activo");
     } catch (err) {
       cuerpo.replaceChildren();
-      avisar(`No se pudo leer el perfil: ${err.message}`, true);
+      avisar(textoFallo("No se pudo leer el perfil", err), true);
       return;
     }
     const form = el("div", { class: "fj-perfil" });
@@ -184,7 +184,7 @@ export function iniciarPanelPerfil({ boton, dialogo, abrirDocumento }) {
           holgura_deslizante: deslizante.select.value, holgura_presion: presion.select.value,
         });
       } catch (err) {
-        avisar(err.message, true);
+        avisar(mensajeFallo(err), true);
         return;
       }
       const cuerpoPost = { nombre: nombre.value.trim(), material: material.value.trim() || null, mediciones };

@@ -1,5 +1,5 @@
 // Articulaciones y puente de suspensión: comparte la API utilizada por MCP.
-import { cabecerasConClave, esCancelacion, textoAviso, pintarEstado } from "./api.js?v=20261208";
+import { cabecerasConClave, esCancelacion, textoAviso, pintarEstado, mensajeFallo } from "./api.js?v=20261208";
 import { forgetSessionToken } from "./auth.js?v=20261208";
 
 async function request(path, method = "GET", data, withRevision = false) {
@@ -59,14 +59,14 @@ export class ForjaEnsambleControlador {
     }
     try {
       const result = await request(`/documentos/${this.docId}/ensamble`, "GET", undefined, true);
-      this.data = result.data; this.revision = result.revision; this.error = "";
-    } catch (error) { this.revision = null; this.error = error.message; }
+      this.data = result.data; this.revision = result.revision; this.error = ""; this.fallo = null;
+    } catch (error) { this.revision = null; this.fallo = error; this.error = mensajeFallo(error); }
   }
   async run(action, status) {
     if (this.busy) return;
     this.busy = true; this.aviso = ""; pintarEstado(status, "Procesando…");
     try { await action(); }
-    catch (error) { pintarEstado(status, error.message, esCancelacion(error) ? "aviso" : "error"); }
+    catch (error) { pintarEstado(status, mensajeFallo(error), esCancelacion(error) ? "aviso" : "error"); }
     finally { this.busy = false; }
   }
 }

@@ -3,7 +3,7 @@
 // o una característica reconocida en un documento importado) se edita con su
 // número y muestra qué hará la edición; las demás muestran su razón. Mismo
 // endpoint que la herramienta MCP `parametros(cotas=...)`. Todo texto va por textContent.
-import { cabecerasConClave, esCancelacion, pintarEstado } from "./api.js?v=20261208";
+import { cabecerasConClave, esCancelacion, pintarEstado, textoFallo } from "./api.js?v=20261208";
 
 const ETIQUETAS_TIPO = { tamano_total: "Tamaño", diametro: "Diámetro", posicion: "Posición" };
 const ETIQUETAS_EJE = { x: "X", y: "Y", z: "Z" };
@@ -204,7 +204,7 @@ export async function renderizarCotas(contenedor, docId, alAplicar, alListar = n
     datos = await obtenerCotas(docId);
   } catch (err) {
     if (!esGeneracionVigente(generacionPropia, generacion)) return;
-    estado.textContent = `No se pudieron leer las cotas: ${err.message}`;
+    estado.textContent = textoFallo(`No se pudieron leer las cotas`, err);
     estado.classList.add("is-error");
     return;
   }
@@ -234,7 +234,7 @@ export async function renderizarCotas(contenedor, docId, alAplicar, alListar = n
           return;
         }
         if (esCancelacion(err)) { pintarEstado(estado, err.message, "aviso"); return; }
-        pintarEstado(estado, `No se pudo aplicar: ${err.message}`, "error");
+        pintarEstado(estado, textoFallo(`No se pudo aplicar`, err), "error");
       }
     }));
   }

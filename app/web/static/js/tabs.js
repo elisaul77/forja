@@ -8,11 +8,15 @@ import { claseModo } from "./dibujo-indicacion.js?v=20261208";
 import { ForjaHistorialControlador, renderizarPanelHistorial } from "./historial.js?v=20261208";
 import { ForjaHistorial2Controlador, renderizarHistorial2 } from "./historial2.js?v=20261208";
 import { ForjaParametrosControlador, renderizarPanelParametros } from "./parametros.js?v=20261208";
-import { obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion, textoAviso } from "./api.js?v=20261208";
+import { obtenerDocumento, obtenerMallaConRevision, obtenerTokenSesion, textoAviso, esFalloDeRed, mensajeFallo } from "./api.js?v=20261208";
 import { crearBotonCupon } from "./cupon.js?v=20261208";
 import { ForjaEnsambleControlador, renderizarPanelEnsamble } from "./ensamble.js?v=20261208";
 import { AnimationView } from "./animation.js?v=20261208";
 import { renderPiecesPanel } from "./pieces.js?v=20261208";
+// Qué cargas secundarias pinta cada panel, y cómo se nombran en el aviso (tuteo, tono neutro).
+const CLAVES_POR_PANEL = { design: ["notas"], historial: ["historial", "ramas"], parametros: ["parametros"], ensamble: ["ensamble"], piezas: ["materiales"] };
+const NOMBRES_CARGA = { notas: "las notas", historial: "el historial", ramas: "las ramas", parametros: "los parámetros", ensamble: "el ensamble", materiales: "los materiales" };
+const PAUSA_REINTENTO_MS = 1500;
 import { coloresDePiezas, guardarMateriales, obtenerMateriales } from "./materiales.js?v=20261208";
 import { construirAnclas } from "./orca.js?v=20261208";
 import { abrirDialogoEspacio } from "./ar-qr.js?v=20261208";
@@ -63,6 +67,12 @@ export class TabManager {
     this.panelSeccionDesign = document.getElementById("fj-panel-design");
     // Indicaciones (antes «Diseño») es la lista única: notas, trazos y propuestas.
     this.panelActivo = "design";
+    // Aviso de los paneles secundarios que no cargaron (con «Reintentar»); vive bajo la cabecera.
+    this.avisoFallos = document.createElement("div");
+    this.avisoFallos.className = "fj-panel-lateral__vacio is-aviso fj-panel-fallo";
+    this.avisoFallos.setAttribute("role", "status");
+    this.avisoFallos.hidden = true;
+    this.panel.querySelector(".fj-panel-lateral__header")?.after(this.avisoFallos);
     document.getElementById("fj-panel-lateral-cerrar").addEventListener("click", () => {
       this.panel.hidden = true;
       this.panelReturnFocus?.focus();
@@ -121,6 +131,64 @@ export class TabManager {
     if (this.panelActivo === "ensamble") renderizarPanelEnsamble(entrada.ensamble);
     if (this.panelActivo === "piezas") renderPiecesPanel(entrada.viewer, entrada.ficha.nombre, entrada.materiales);
     if (this.panelActivo === "medidas") entrada.medidas.mostrar(entrada.revision);
+    this._pintarFallos(entrada);
+  }
+
+  /** Muestra, bajo la cabecera, qué carga del panel a la vista falló y deja reintentarla. */
+  _pintarFallos(entrada) {
+    const claves = (CLAVES_POR_PANEL[this.panelActivo] ?? []).filter(clave => entrada.fallos.has(clave));
+    this.avisoFallos.replaceChildren();
+    this.avisoFallos.hidden = claves.length === 0;
+    for (const clave of claves) {
+      const fallo = entrada.fallos.get(clave);
+      const texto = document.createElement("p");
+      texto.textContent = fallo.reintentando
+        ? `Cargando ${NOMBRES_CARGA[clave]}… tardó más de lo normal.`
+        : `No se pudo cargar ${NOMBRES_CARGA[clave]}. ${esFalloDeRed(fallo.error) ? "Parece que Forja no responde ahora mismo." : mensajeFallo(fallo.error)}`;
+      this.avisoFallos.append(texto);
+      if (!fallo.reintentando) {
+        const reintentar = document.createElement("button");
+        reintentar.type = "button";
+        reintentar.className = "fj-btn";
+        reintentar.textContent = "Reintentar";
+        reintentar.addEventListener("click", () => void this.reintentarCarga(entrada, clave));
+        this.avisoFallos.append(reintentar);
+      }
+    }
+  }
+
+  /** Carga de un panel secundario: si falla, el documento sigue abierto, se reintenta una vez sola
+   * tras una pausa corta y, si vuelve a fallar, el panel queda marcado hasta que cargue. */
+  async _cargarSecundario(entrada, clave, tarea) {
+    entrada.cargadores.set(clave, tarea);
+    try {
+      await tarea();
+      entrada.fallos.delete(clave);
+    } catch (error) {
+      entrada.fallos.set(clave, { error, reintentando: true });
+      entrada.reintentos.set(clave, setTimeout(async () => {
+        entrada.reintentos.delete(clave);
+        if (this.tabs.get(entrada.ficha.id) !== entrada) return;
+        await this.reintentarCarga(entrada, clave, { automatico: true });
+      }, PAUSA_REINTENTO_MS));
+    }
+    this._pintarFallos(entrada);
+  }
+
+  /** Recarga solo un panel secundario (botón «Reintentar» o reintento automático). */
+  async reintentarCarga(entrada, clave, { automatico = false } = {}) {
+    const tarea = entrada.cargadores.get(clave);
+    if (!tarea || this.tabs.get(entrada.ficha.id) !== entrada) return;
+    entrada.fallos.set(clave, { error: entrada.fallos.get(clave)?.error, reintentando: true });
+    this._pintarFallos(entrada);
+    try {
+      await tarea();
+      entrada.fallos.delete(clave);
+      if (this.activeId === entrada.ficha.id && !this.panel.hidden) this._renderizarPanelPestanaActiva();
+    } catch (error) {
+      entrada.fallos.set(clave, { error, reintentando: false });
+    }
+    if (this.tabs.get(entrada.ficha.id) === entrada) this._pintarFallos(entrada);
   }
 
   /** Abre (o reactiva si ya existe) una pestaña para el documento dado. */
@@ -463,7 +531,7 @@ export class TabManager {
       contenedor: this.panelSeccionMedidas,
       visible: () => this.activeId === ficha.id && !this.panel.hidden && this.panelActivo === "medidas",
     });
-    const entry = { boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, btnParametros,
+    const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, btnParametros,
       medidas, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
     entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion };
@@ -516,13 +584,28 @@ export class TabManager {
     });
     entry.scheduler.setShown(revision);
     this.tabs.set(ficha.id, entry);
-    try {
-      await Promise.all([notas.cargarInicial(), historial.cargarInicial(), ramas.cargarInicial().catch(() => {}), parametros.cargarInicial(), ensamble.cargarInicial(), this._cargarMateriales(entry)]);
-    } catch (error) {
-      this.cerrar(ficha.id);
-      throw error;
-    }
-    btnParametros.hidden = !parametros.tieneParametros();
+    // Esenciales: el registro del documento y la malla (ya cargados por quien llama). El resto son
+    // paneles secundarios: si uno falla el modelo se abre igual y ese panel muestra «Reintentar».
+    await Promise.all([
+      this._cargarSecundario(entry, "notas", () => notas.cargarInicial()),
+      this._cargarSecundario(entry, "historial", () => historial.cargarInicial()),
+      this._cargarSecundario(entry, "ramas", () => ramas.cargarInicial()),
+      this._cargarSecundario(entry, "parametros", async () => {
+        await parametros.cargarInicial();
+        btnParametros.hidden = !parametros.tieneParametros();
+      }),
+      this._cargarSecundario(entry, "ensamble", async () => {
+        await ensamble.cargarInicial();
+        if (ensamble.fallo) { const fallo = ensamble.fallo; ensamble.fallo = null; throw fallo; }
+        animation.setAssembly(ensamble.data, ensamble.revision, entry.revision);
+      }),
+      this._cargarSecundario(entry, "materiales", async () => {
+        const respuesta = await obtenerMateriales(ficha.id);
+        this._aplicarMateriales(entry, respuesta.materiales);
+      }),
+    ]);
+    // Sin saber si hay parámetros, el botón se deja visible: el panel explica qué falló.
+    if (entry.fallos.has("parametros")) btnParametros.hidden = false;
     animation.setAssembly(ensamble.data, ensamble.revision, entry.revision);
     this.activar(ficha.id);
     viewer.ajustarVista();
@@ -692,7 +775,12 @@ export class TabManager {
     try {
       const respuesta = await obtenerMateriales(entry.ficha.id);
       this._aplicarMateriales(entry, respuesta.materiales);
-    } catch { /* se reintenta con el próximo cambio */ }
+      entry.fallos.delete("materiales");
+    } catch (error) {
+      // No se traga: el panel Piezas lo marca con «Reintentar» hasta que cargue.
+      entry.fallos.set("materiales", { error, reintentando: false });
+      entry.cargadores.set("materiales", async () => this._aplicarMateriales(entry, (await obtenerMateriales(entry.ficha.id)).materiales));
+    }
   }
 
   _aplicarMateriales(entry, materiales) {
@@ -813,6 +901,7 @@ export class TabManager {
     const hadFocus = entrada.boton.contains(document.activeElement);
 
     entrada.scheduler.dispose();
+    for (const temporizador of entrada.reintentos.values()) clearTimeout(temporizador);
 
     entrada.notas.destruir();
     entrada.parametros.destruir();

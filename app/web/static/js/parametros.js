@@ -4,7 +4,7 @@
 // para re-calcular. Cada cambio se agrupa 300 ms antes de enviarse; si llega
 // otro cambio mientras el servidor re-calcula, se envía uno solo al terminar
 // con los últimos valores.
-import { aplicarParametros, obtenerParametros, esCancelacion, pintarEstado, textoAviso } from "./api.js?v=20261208";
+import { aplicarParametros, obtenerParametros, esCancelacion, pintarEstado, textoAviso, textoFallo } from "./api.js?v=20261208";
 import { renderizarCotas } from "./cotas.js?v=20261208";
 
 const panelParametros = document.getElementById("fj-panel-parametros");
@@ -90,7 +90,7 @@ export class ForjaParametrosControlador {
       }
     } catch (err) {
       if (esCancelacion(err)) this._mostrarEstado(err.message, "aviso");
-      else this._mostrarEstado(`No se pudo recalcular: ${err.message}`, true);
+      else this._mostrarEstado(textoFallo(`No se pudo recalcular`, err), true);
     } finally {
       this._enVuelo = false;
       if (this._pendiente) {

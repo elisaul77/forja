@@ -1,3 +1,4 @@
+import { textoFallo } from "./api.js?v=20261208";
 // Forja — «Cupón de prueba» (fdm-B): pide al servidor un documento nuevo con
 // solo las zonas donde las piezas encajan, lo abre en una pestaña y ofrece
 // abrirlo en Orca. Funciones puras salvo `crearBotonCupon`, que recibe el
@@ -53,7 +54,7 @@ export function crearBotonCupon(doc, opciones) {
       const orca = buildOrcaLink(origin, datos.id_nuevo, datos.nombre, "3mf");
       mostrar(resumenCupon(datos), false, orca ? { texto: "Abrir en Orca", href: orca } : null);
     } catch (error) {
-      mostrar(`No se pudo crear el cupón: ${error.message}.`, true);
+      mostrar(textoFallo(`No se pudo crear el cupón`, error), true);
     } finally {
       boton.disabled = false;
     }

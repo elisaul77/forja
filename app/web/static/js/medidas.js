@@ -1,3 +1,4 @@
+import { textoFallo } from "./api.js?v=20261208";
 // Forja — panel «Medidas» (fase 21): pares más cercanos del documento, en vivo.
 // Sin imports: ni red ni DOM a nivel de módulo, para que las pruebas lo carguen
 // en Node. El documento de render se pasa como argumento.
@@ -177,7 +178,7 @@ export class ForjaMedidasControlador {
       if (error instanceof MedidasError && error.status === 400) {
         this.error = "sin desglose de sólidos";
       } else {
-        this.error = `No se pudieron calcular las medidas: ${error.message}`;
+        this.error = textoFallo(`No se pudieron calcular las medidas`, error);
       }
     } finally {
       if (seq === this.seq) this.cargando = false;

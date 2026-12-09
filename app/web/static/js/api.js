@@ -47,7 +47,29 @@ export async function cabecerasConClave(motivo = "", extra = {}) {
  */
 export function describirFallo(prefijo, error) {
   if (esCancelacion(error)) return { texto: MENSAJE_CANCELADO, tipo: "aviso" };
+  if (esFalloDeRed(error)) return { texto: MENSAJE_SIN_CONEXION, tipo: "error" };
   return { texto: `${prefijo}: ${error.message}`, tipo: "error" };
+}
+
+/** Frase única para cuando el navegador no llega a Forja (el servidor apagado, la red caída). */
+export const MENSAJE_SIN_CONEXION = "No se pudo conectar con Forja. Comprueba que esté en marcha y vuelve a intentarlo.";
+
+const TEXTO_RED = /failed to fetch|networkerror|network request failed|load failed|fetch failed/i;
+
+/** ¿El fallo es de red (no hubo respuesta del servidor)? Un `detail` del servidor nunca lo es. */
+export function esFalloDeRed(error) {
+  if (!error || error.status !== undefined || error.cancelado === true) return false;
+  return error.name === "TypeError" || TEXTO_RED.test(String(error.message ?? ""));
+}
+
+/** Texto de un fallo para la persona: la frase de red o el mensaje del propio error. */
+export function mensajeFallo(error) {
+  return esFalloDeRed(error) ? MENSAJE_SIN_CONEXION : String(error?.message ?? error);
+}
+
+/** `prefijo: mensaje`, o solo la frase de red (sin prefijo que la haga ruidosa). */
+export function textoFallo(prefijo, error) {
+  return esFalloDeRed(error) ? MENSAJE_SIN_CONEXION : `${prefijo}: ${error?.detalle ?? error?.message ?? error}`;
 }
 
 /** `aviso` del servidor (frase corta: la operación salió bien pero no cambió nada) o "". */

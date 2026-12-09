@@ -1,6 +1,6 @@
 // Forja — orquestación de la página: barra superior, lista de documentos
 // del servidor, subida de archivos y apertura de pestañas.
-import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion } from "./api.js?v=20261208";
+import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion, textoFallo, esFalloDeRed, MENSAJE_SIN_CONEXION } from "./api.js?v=20261208";
 import { createLibrary, latestStep } from "./library.js?v=20261208";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=20261208";
 import { TabManager } from "./tabs.js?v=20261208";
@@ -55,7 +55,7 @@ async function withLoading(message, action) {
       feedback.textContent = error.message;
     } else {
       feedback.classList.add("is-error");
-      feedback.textContent = `No se pudo abrir el documento: ${error.message}. Puedes volver a intentarlo.`;
+      feedback.textContent = esFalloDeRed(error) ? MENSAJE_SIN_CONEXION : `No se pudo abrir el documento: ${error.message}. Puedes volver a intentarlo.`;
     }
   } finally {
     busy = false;
@@ -175,7 +175,7 @@ async function refrescarListaDocumentos() {
     listaDocumentos.replaceChildren();
     const aviso = document.createElement("div");
     aviso.className = "fj-dropdown__empty";
-    aviso.textContent = `Error al listar: ${err.message}`;
+    aviso.textContent = textoFallo(`Error al listar`, err);
     listaDocumentos.appendChild(aviso);
     return;
   }

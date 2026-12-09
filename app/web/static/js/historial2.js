@@ -2,7 +2,7 @@
 // detalle por paso, historial por pieza y restaurar una pieza o todo.
 // La lógica pura (carriles, filtros, fechas, chips) vive en
 // `historial-grafo.js`; aquí solo DOM y peticiones.
-import { cabecerasConClave, esCancelacion, textoAviso } from "./api.js?v=20261208";
+import { cabecerasConClave, esCancelacion, textoAviso, textoFallo, mensajeFallo } from "./api.js?v=20261208";
 import { requestText } from "./auth.js?v=20261208";
 import {
   calcularCarriles, trazoArista, filtrarNodos, predicadoFiltros, fechaRelativa, fechaAbsoluta,
@@ -72,7 +72,7 @@ export class ForjaHistorial2Controlador {
       if (this.seleccionado && !datos.nodos.some(x => x.sha_corto === this.seleccionado)) this.seleccionado = null;
     } catch (err) {
       if (n !== this._peticion) return;
-      this.error = err.message;
+      this.error = mensajeFallo(err);
     } finally {
       if (n === this._peticion) { this.cargando = false; this._notificar(); }
     }
@@ -210,8 +210,8 @@ let _vistaActual = null;
 function mostrarError(_origen, err) {
   const ctl = _vistaActual?.ctl;
   const cancelado = esCancelacion(err);
-  if (ctl) { ctl.aviso = cancelado ? { tipo: "info", texto: err.message } : { tipo: "error", texto: `No se pudo completar: ${err.message}` }; ctl._notificar(); }
-  else alert(cancelado ? err.message : `No se pudo completar: ${err.message}`);
+  if (ctl) { ctl.aviso = cancelado ? { tipo: "info", texto: err.message } : { tipo: "error", texto: textoFallo(`No se pudo completar`, err) }; ctl._notificar(); }
+  else alert(cancelado ? err.message : textoFallo(`No se pudo completar`, err));
 }
 
 function chip(c) {

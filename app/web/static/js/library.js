@@ -1,4 +1,4 @@
-import { esCancelacion, describirFallo, textoAviso, pintarEstado, listarDocumentos, conservarDocumento, enviarDocumentoAPapelera, listarPapelera, restaurarDePapelera, purgarDePapelera } from "./api.js?v=20261208";
+import { esCancelacion, describirFallo, textoAviso, pintarEstado, listarDocumentos, conservarDocumento, enviarDocumentoAPapelera, listarPapelera, restaurarDePapelera, purgarDePapelera, textoFallo } from "./api.js?v=20261208";
 
 export function latestStep(documents) {
   return documents.filter(doc => /^(step|stp)$/i.test(doc.formato ?? doc.nombre.split('.').pop()))
@@ -301,7 +301,7 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
       documents = next.filter(doc => !deleted.has(doc.id));
       render();
     } catch (error) {
-      if (epoch === refreshEpoch && dialog.open) status.textContent = `No se pudo cargar: ${error.message}`;
+      if (epoch === refreshEpoch && dialog.open) status.textContent = textoFallo(`No se pudo cargar`, error);
     }
   }
 
@@ -313,7 +313,7 @@ export function createLibrary({ openDocument, onDeleted, onRestored, onEjemplos 
       trashed = next;
       renderTrash();
     } catch (error) {
-      if (epoch === refreshEpoch && dialog.open) status.textContent = `No se pudo cargar la papelera: ${error.message}`;
+      if (epoch === refreshEpoch && dialog.open) status.textContent = textoFallo(`No se pudo cargar la papelera`, error);
     }
   }
 

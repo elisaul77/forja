@@ -176,3 +176,24 @@ test("8. cancelar la clave en una accion de la interfaz no envia la peticion ni 
   assert.deepEqual(pagina.respuestasError.slice(errores), []);
   assert.deepEqual(pagina.dialogosNativos, []);
 });
+
+test("9. si falla un panel secundario el documento abre igual y ese panel ofrece Reintentar", async () => {
+  await pagina.navegar(`${BASE}/?abrir=`);
+  await pagina.send("Network.setBlockedURLs", { urls: ["*/documentos/*/materiales"] });
+  try {
+    await pagina.navegar(`${BASE}/?abrir=${idStep}`);
+    // El documento abre (pestana + Explosionar) aunque /materiales no llegue.
+    await pagina.esperar(ESTADO_BTN, 30000, "boton Explosionar con /materiales bloqueado");
+    assert.equal((await pagina.evaluar(ESTADO_BTN)).hidden, false);
+    assert.equal(await pagina.evaluar(`/No se pudo abrir/.test(document.getElementById('fj-feedback').textContent)`), false);
+    await pagina.evaluar(`document.querySelector('.fj-panel-lateral__tab[data-panel="piezas"]').click()`);
+    // Tras el reintento automatico (una vez) el aviso queda con su boton.
+    await pagina.esperar(`(() => { const a = document.querySelector('.fj-panel-fallo'); return !!a && !a.hidden && /No se pudo cargar los materiales/.test(a.textContent) && [...a.querySelectorAll('button')].some(b => b.textContent === 'Reintentar'); })()`, 15000, "aviso de materiales con Reintentar");
+    assert.match(await pagina.evaluar(`document.querySelector('.fj-panel-fallo').textContent`), /Forja no responde/);
+  } finally {
+    await pagina.send("Network.setBlockedURLs", { urls: [] });
+  }
+  await pagina.evaluar(`[...document.querySelectorAll('.fj-panel-fallo button')].find(b => b.textContent === 'Reintentar').click()`);
+  await pagina.esperar(`document.querySelector('.fj-panel-fallo').hidden === true`, 10000, "aviso retirado tras recargar");
+  assert.equal(await pagina.evaluar(`${BTN}.length > 0`), true);
+});

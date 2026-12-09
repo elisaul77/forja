@@ -1,6 +1,6 @@
 // Forja — galería de ejemplos: tarjetas de GET /ejemplos y apertura con
 // POST /ejemplos/{id}/abrir (token, como el resto de rutas que crean o mutan).
-import { cabecerasConClave } from "./api.js?v=20261208";
+import { cabecerasConClave, textoFallo } from "./api.js?v=20261208";
 
 // Misma clave que api.js (no exportada allí): se limpia cuando el token no sirve.
 const CLAVE_TOKEN_SESION = "fj_token";
@@ -69,7 +69,7 @@ export async function cargarEjemplos(contenedor, abrir) {
   } catch (error) {
     const aviso = document.createElement("p");
     aviso.className = "fj-ejemplos__aviso";
-    aviso.textContent = `No se pudieron cargar los ejemplos: ${error.message}`;
+    aviso.textContent = textoFallo(`No se pudieron cargar los ejemplos`, error);
     contenedor.append(aviso);
   }
 }

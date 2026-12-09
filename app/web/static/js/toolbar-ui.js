@@ -10,7 +10,7 @@ import {
   repartirGrupos, visibleEnCinta, pestanasConBotones, pistaDePestana,
 } from "./toolbar.js?v=20261208";
 import { buildDescargaUrl, buildDescargaPlanoUrl, buildOrcaLink, slugDescarga, AVISO_ORCA } from "./orca.js?v=20261208";
-import { obtenerEstadoDeshacer, deshacerDocumento, rehacerDocumento, esCancelacion, textoAviso } from "./api.js?v=20261208";
+import { obtenerEstadoDeshacer, deshacerDocumento, rehacerDocumento, esCancelacion, textoAviso, textoFallo } from "./api.js?v=20261208";
 import { abrirRasgo } from "./features.js?v=20261208";
 import { prepararOperacion, pedirCambioPieza } from "./design.js?v=20261208";
 
@@ -62,7 +62,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     try {
       cursores.set(docId, await api.obtenerEstadoDeshacer(docId));
     } catch (error) {
-      cursores.set(docId, { error: `No se pudo leer el historial: ${error.detalle ?? error.message}` });
+      cursores.set(docId, { error: textoFallo(`No se pudo leer el historial`, error) });
     }
     renderizar();
   }
