@@ -12,6 +12,9 @@
 # se copia a un directorio temporal propio y se monta de solo lectura: funciona
 # desde un clon limpio sin crear nada dentro del repo. Al terminar para solo lo
 # que arranco. Fuera de `scripts/test.sh web`: los archivos son *.e2e.mjs.
+#
+# Diagnostico (opcional): E2E_ARGS="--test-name-pattern=^3\." corre solo ese escenario;
+# E2E_COPIA_LOG=<archivo> conserva el log de Chrome y su net-log antes de borrar el temporal.
 set -eu
 cd "$(dirname "$0")/.."
 REPO=$PWD
@@ -38,6 +41,8 @@ cleanup() {
         sleep 1; kill "$CHROME_PID" 2>/dev/null || true
         CHROME_PID=
     fi
+    # Diagnostico: E2E_COPIA_LOG=<archivo> conserva el log del navegador antes de borrar el directorio temporal.
+    if [ -n "${E2E_COPIA_LOG:-}" ] && [ -f "$DIR/chrome.log" ]; then cp "$DIR/chrome.log" "$E2E_COPIA_LOG" 2>/dev/null || true; cp "$DIR/net.json" "$E2E_COPIA_LOG.net.json" 2>/dev/null || true; fi
     if [ -n "$CONTENEDOR" ]; then docker stop "$CONTENEDOR" >/dev/null 2>&1 || true; CONTENEDOR=; fi
     rm -rf "$DIR"
 }
@@ -74,7 +79,7 @@ done
 
 flatpak run --share=network --filesystem="$DIR" com.google.Chrome --headless=new --no-sandbox \
     --use-angle=swiftshader --enable-unsafe-swiftshader --remote-debugging-port="$CDP" \
-    --remote-allow-origins='*' --user-data-dir="$DIR/prof" --window-size=1440,900 about:blank \
+    --remote-allow-origins='*' ${E2E_COPIA_LOG:+--enable-logging=stderr --v=0 --log-net-log=$DIR/net.json} --user-data-dir="$DIR/prof" --window-size=1440,900 about:blank \
     >"$DIR/chrome.log" 2>&1 &
 CHROME_PID=$!
 i=0
@@ -85,4 +90,4 @@ until curl -fsS "http://127.0.0.1:$CDP/json/version" >/dev/null 2>&1; do
 done
 
 E2E_BASE="http://127.0.0.1:$PUERTO" E2E_CDP_PORT="$CDP" E2E_TMP="$DIR" \
-    node --test tests/e2e/*.e2e.mjs
+    node --test ${E2E_ARGS:-} tests/e2e/*.e2e.mjs

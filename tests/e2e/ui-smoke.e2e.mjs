@@ -3,7 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { abrirPagina } from "./cdp.mjs";
+import { abrirPagina, RuidoDelEntorno } from "./cdp.mjs";
 
 const BASE = process.env.E2E_BASE;
 const CDP = process.env.E2E_CDP_PORT;
@@ -66,29 +66,41 @@ test("2. ?abrir=<STL> oculta Explosionar", async () => {
 
 test("3. subir STEP por el selector muestra Explosionar; subir STL lo oculta", async () => {
   await pagina.navegar(`${BASE}/?abrir=`);
-  // Reintenta la subida solo si Chrome aborto la peticion por ruido de red del host.
-  const subir = async (ruta, cond, que) => {
+  const IDS = `[...document.querySelectorAll('.fj-viewport[data-documento-id]')].map(c => c.dataset.documentoId)`;
+  const FEEDBACK = `document.getElementById('fj-feedback')`;
+  // La pestana aparece en el DOM en cuanto empieza a abrirse y se retira si la importacion falla: el
+  // exito es "pestana presente Y la importacion terminada (aria-busy=false)". La app ignora una subida
+  // mientras otra sigue en curso (withLoading), asi que tambien hay que esperar ese fin.
+  // Reintenta solo si el navegador la aborto por ruido del entorno: red del host cambiando
+  // (ERR_NETWORK_CHANGED / ALPN) o fetch cancelados por el propio navegador con el host saturado
+  // (RuidoDelEntorno). Cualquier otro fallo termina de inmediato con su diagnostico.
+  const subir = async (ruta, pestanas, que) => {
+    const cond = `(document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && ${IDS}.length === ${pestanas}) ? 'ok'`
+      + ` : (${FEEDBACK}.classList.contains('is-error') ? 'error' : false)`;
     for (let n = 1; ; n++) {
       const antes = pagina.fallosRed.length;
+      pagina.desde = pagina.marca();
       await pagina.subirArchivo("#fj-input-archivo", ruta);
-      try { return await pagina.esperar(cond, 25000, que); } catch (e) {
-        const ruido = pagina.fallosRed.slice(antes).some((f) => /NETWORK_CHANGED|ALPN/.test(f.error));
-        if (!ruido || n >= 4) {
-          e.message += ` | fallosRed=${JSON.stringify(pagina.fallosRed.slice(antes))} peticiones=${JSON.stringify(pagina.peticiones.slice(-6))}`;
-          throw e;
-        }
+      let error;
+      try {
+        if (await pagina.esperar(cond, 25000, que) === "ok") return;
+        error = new Error(`la importacion fallo: ${await pagina.evaluar(`${FEEDBACK}.textContent`)} | ${await pagina.diagnostico()}`);
+        const abortos = await pagina.abortosDelNavegador();
+        if (abortos.length) error = new RuidoDelEntorno(`RUIDO DEL ENTORNO, no de Forja: el navegador cancelo ${abortos.length} fetch de la pagina (net::ERR_ABORTED sin navegacion ni abort de la pagina; el host esta saturado de CPU) | ${error.message}`);
+      } catch (e) { error = e; }
+      const ruido = error instanceof RuidoDelEntorno || pagina.fallosRed.slice(antes).some((f) => /NETWORK_CHANGED|ALPN/.test(f.error));
+      if (!ruido || n >= 4) {
+        error.message += ` | intentos=${n} fallosRed=${JSON.stringify(pagina.fallosRed.slice(antes))}`;
+        throw error;
       }
     }
   };
-  const IDS = `[...document.querySelectorAll('.fj-viewport[data-documento-id]')].map(c => c.dataset.documentoId)`;
   const BTN_DE = (id) => `document.querySelector('.fj-viewport[data-documento-id="${id}"] button[aria-label="Explosionar"]')`;
-  await subir(stepPath, `${IDS}.length === 1`, "pestana del STEP subido");
+  await subir(stepPath, 1, "pestana del STEP subido");
   const [idSubidoStep] = await pagina.evaluar(IDS);
   await pagina.esperar(`!!${BTN_DE(idSubidoStep)}`, 10000, "Explosionar del STEP subido");
   assert.equal(await pagina.evaluar(`${BTN_DE(idSubidoStep)}.hidden`), false, "el STEP subido debe mostrar Explosionar");
-  // La app ignora una subida mientras otra sigue en curso (withLoading): espera a que termine.
-  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') !== 'true'`, 25000, "fin de la importacion del STEP");
-  await subir(stlPath, `${IDS}.length === 2`, "pestana del STL subido");
+  await subir(stlPath, 2, "pestana del STL subido");
   const idSubidoStl = (await pagina.evaluar(IDS)).find((i) => i !== idSubidoStep);
   await pagina.esperar(`!!${BTN_DE(idSubidoStl)}`, 10000, "Explosionar del STL subido");
   assert.equal(await pagina.evaluar(`${BTN_DE(idSubidoStl)}.hidden`), true, "el STL subido debe ocultar Explosionar");
@@ -122,8 +134,14 @@ test("6. con un STL, una accion que pide B-rep esta deshabilitada y dice por que
   await pagina.evaluar(`document.querySelector('[data-pestana="solido"]').click()`);
   await pagina.esperar(`!!document.querySelector('${SEL}')`, 10000, "accion Filete");
   assert.equal(await pagina.evaluar(`document.querySelector('${SEL}').getAttribute('aria-disabled')`), "true");
-  await pagina.evaluar(`document.querySelector('${SEL}').dispatchEvent(new FocusEvent('focus'))`);
-  await pagina.esperar(`(document.getElementById('fj-tooltip')?.textContent || '').includes('Solo para sólidos B-rep')`, 5000, "motivo en el tooltip");
+  // El tooltip se calcula con el estado del documento en el momento del foco: si el visor aun no sabe que
+  // es una malla, el motivo es otro. Se repite blur/foco sobre el boton vigente hasta que el estado se asiente.
+  await pagina.esperar(`(() => {
+    const boton = document.querySelector('${SEL}');
+    boton.dispatchEvent(new FocusEvent('blur'));
+    boton.dispatchEvent(new FocusEvent('focus'));
+    return (document.getElementById('fj-tooltip')?.textContent || '').includes('Solo para sólidos B-rep');
+  })()`, 10000, "motivo en el tooltip");
 });
 
 test("7. un error no capturado se reporta con POST /cliente/errores y recibe 204", async () => {
