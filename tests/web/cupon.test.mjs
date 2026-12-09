@@ -58,3 +58,33 @@ test('sin token no llama al servidor', async () => {
   // Cancelar la clave es neutro ("aviso"), no un fallo.
   assert.deepEqual(mensajes, ['aviso']);
 });
+
+test('un 401 del cupón olvida la sesión: el siguiente clic vuelve a pedir la clave', async () => {
+  const { auth, conSesion } = await import('./_dom.mjs');
+  conSesion(true);
+  globalThis.fetch = async (url) => {
+    if (url === '/acceso/estado') return { ok: true, status: 200, json: async () => ({ estado: 'configurada', sesion: false }) };
+    throw new Error(`no debe llamarse ${url}`);
+  };
+  let preguntas = 0;
+  globalThis.document = {
+    body: { append() {} },
+    createElement(tag) {
+      return { tag, value: '', children: [], append(...h) { this.children.push(...h); }, setAttribute() {},
+        showModal() { preguntas += 1; queueMicrotask(() => this.oncancel?.({ preventDefault() {} })); },
+        close() {}, remove() {}, focus() {} };
+    },
+  };
+  const mensajes = [];
+  let envios = 0;
+  const b = crearBotonCupon(docFalso(), {
+    id: 'abc', obtenerToken: auth.requestSessionToken, mostrar: (t, e) => mensajes.push({ t, e }),
+    fetchFn: async () => { envios += 1; return { ok: false, status: 401, json: async () => ({ detail: 'token requerido' }) }; },
+  });
+  await b.click();
+  assert.equal(envios, 1);
+  assert.equal(mensajes.at(-1).t, 'Clave de edición incorrecta.');
+  await b.click();
+  assert.equal(preguntas, 1, 'tras el 401 se vuelve a pedir la clave');
+  assert.equal(envios, 1, 'cancelar el diálogo no envía nada');
+});

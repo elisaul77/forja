@@ -15,6 +15,7 @@
 #
 # Diagnostico (opcional): E2E_ARGS="--test-name-pattern=^3\." corre solo ese escenario;
 # E2E_COPIA_LOG=<archivo> conserva el log de Chrome y su net-log antes de borrar el temporal.
+# E2E_CAPTURAS=<directorio> guarda capturas PNG de cada paso del primer arranque (acceso.e2e.mjs).
 set -eu
 cd "$(dirname "$0")/.."
 REPO=$PWD
@@ -34,6 +35,7 @@ if curl -fsS "http://127.0.0.1:$CDP/json/version" >/dev/null 2>&1; then echo "e2
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/forja-e2e.XXXXXX")
 CHROME_PID=
 CONTENEDOR=
+CONTENEDOR2=
 cleanup() {
     # Cierra SOLO el Chrome que arranco este script: Browser.close por su puerto CDP
     # (matar el PID de `flatpak run` deja huerfano al Chrome del sandbox).
@@ -44,6 +46,7 @@ cleanup() {
     # Diagnostico: E2E_COPIA_LOG=<archivo> conserva el log del navegador antes de borrar el directorio temporal.
     if [ -n "${E2E_COPIA_LOG:-}" ] && [ -f "$DIR/chrome.log" ]; then cp "$DIR/chrome.log" "$E2E_COPIA_LOG" 2>/dev/null || true; cp "$DIR/net.json" "$E2E_COPIA_LOG.net.json" 2>/dev/null || true; fi
     if [ -n "$CONTENEDOR" ]; then docker stop "$CONTENEDOR" >/dev/null 2>&1 || true; CONTENEDOR=; fi
+    if [ -n "$CONTENEDOR2" ]; then docker stop "$CONTENEDOR2" >/dev/null 2>&1 || true; CONTENEDOR2=; fi
     rm -rf "$DIR"
 }
 trap 'exit 130' INT
@@ -70,6 +73,21 @@ docker run -d --rm --name "$NOMBRE" --user 1000:1000 --entrypoint "" \
     forja-forja:latest sh -c 'mkdir -p /work/datos /work/sin-secreto && exec uvicorn main:app --host 0.0.0.0 --port 8000' >/dev/null
 CONTENEDOR=$NOMBRE
 
+# Segundo backend DESECHABLE, SIN clave (ADR 0041): el primer arranque de una instalacion
+# nueva. Sin FORJA_TOKEN y con la carpeta de secretos vacia; el codigo de configuracion
+# se saca de su log y pasa a la prueba por el entorno (nunca se imprime). Se sirve como
+# `localhost` y el otro como `127.0.0.1`: las cookies no distinguen puertos, y con el mismo
+# nombre de host cada backend borraria la cookie de sesion del otro (pruebas en paralelo).
+PUERTO2=${E2E_PORT_SIN_CONFIGURAR:-$(puerto_libre)}
+docker run -d --rm --name "$NOMBRE-nuevo" --user 1000:1000 --entrypoint "" \
+    -p "127.0.0.1:$PUERTO2:8000" \
+    -e FORJA_DATA_DIR=/work/datos -e FORJA_SECRET_FILE=/work/secretos/forja_token \
+    -e FORJA_PUBLIC_URL="http://localhost:$PUERTO2" -e PYTHONPATH=/app -e PYTHONDONTWRITEBYTECODE=1 \
+    -v "$DIR/arbol/app:/app:ro" \
+    --tmpfs /work:uid=1000,gid=1000,mode=755 -w /app \
+    forja-forja:latest sh -c 'mkdir -p /work/datos /work/secretos && chmod 700 /work/secretos && exec uvicorn main:app --host 0.0.0.0 --port 8000' >/dev/null
+CONTENEDOR2=$NOMBRE-nuevo
+
 i=0
 until curl -fsS "http://127.0.0.1:$PUERTO/salud" >/dev/null 2>&1; do
     i=$((i + 1))
@@ -89,5 +107,16 @@ until curl -fsS "http://127.0.0.1:$CDP/json/version" >/dev/null 2>&1; do
     sleep 1
 done
 
+i=0
+until curl -fsS "http://127.0.0.1:$PUERTO2/salud" >/dev/null 2>&1; do
+    i=$((i + 1))
+    if [ "$i" -gt 90 ]; then echo "e2e-ui: el backend sin configurar no arranco." >&2; exit 1; fi
+    sleep 1
+done
+E2E_CODIGO=$(docker logs "$CONTENEDOR2" 2>&1 | sed -n 's/.*\[acceso\] Forja sin configurar\. .*(código \([A-Z0-9-]*\)).*/\1/p' | tail -n 1)
+[ -n "$E2E_CODIGO" ] || { echo "e2e-ui: el backend sin configurar no anuncio su codigo." >&2; exit 1; }
+export E2E_CODIGO
+
+E2E_BASE_SIN_CONFIGURAR="http://localhost:$PUERTO2" \
 E2E_BASE="http://127.0.0.1:$PUERTO" E2E_CDP_PORT="$CDP" E2E_TMP="$DIR" \
     node --test ${E2E_ARGS:-} tests/e2e/*.e2e.mjs

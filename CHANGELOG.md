@@ -21,6 +21,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 ### Added
 
 - Primer arranque con código de configuración (ADR 0041): una instalación sin clave ya no la genera; escribe en su salida un código de un solo uso (`[acceso] Forja sin configurar. Abre …/#configurar=…`, repetido cada 15 min) y `POST /acceso/configurar` publica la clave generada o la propia, la devuelve una sola vez con el comando de registro y abre sesión en ese navegador. `sh scripts/configurar.sh` imprime el enlace; `sh scripts/clave.sh` restablece la clave y las sesiones desde una terminal real.
+- Pantalla «Configura Forja» en el visor (ADR 0041): el enlace `/#configurar=…` abre una pantalla que se lleva el código de la URL antes de nada, deja generar la clave o escribir una propia, la enseña una sola vez (oculta hasta «Mostrar») junto al comando para conectar Claude Code, y al pulsar «Ya la guardé» la borra de la página; ese navegador queda con sesión. Avisa si la conexión no está cifrada fuera del propio equipo.
+- El visor usa la sesión por cookie (ADR 0039): la clave se escribe una vez por navegador, nunca se guarda en el navegador ni se envía con cada petición, y recargar o abrir otra pestaña ya no la vuelve a pedir.
 - El MCP se sirve solo por HTTP (`POST /mcp`); `python -m mcp_server.server` ya no arranca el transporte stdio y sale con un mensaje que indica registrar `forja-http` (ADR 0035). Las 47 herramientas no cambian.
 - Diálogo propio para la clave y para los nombres de rama e hito, en lugar de `window.prompt`.
 - Barra de vista con nombres (Encuadrar, Rejilla, Alambre, Explosionar) y ayuda al pasar el cursor.

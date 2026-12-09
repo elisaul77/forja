@@ -5,6 +5,7 @@ import { textoFallo } from "./api.js?v=20261208";
 // `document` y el `fetch` (inyectables en las pruebas).
 
 import { buildOrcaLink } from "./orca.js?v=20261208";
+import { forgetSessionToken } from "./auth.js?v=20261208";
 
 /** Cuerpo JSON de `POST /documentos/{id}/cupon`: solo la pieza si la hay. */
 export function cuerpoCupon(pieza) {
@@ -49,7 +50,12 @@ export function crearBotonCupon(doc, opciones) {
         body: JSON.stringify(cuerpoCupon(obtenerPieza ? obtenerPieza() : null)),
       });
       const datos = await resp.json().catch(() => ({}));
-      if (!resp.ok) { mostrar(errorCupon(resp.status, datos.detail), true); return; }
+      if (!resp.ok) {
+        // Sesión caducada o revocada: la próxima vez se vuelve a pedir la clave.
+        if (resp.status === 401) forgetSessionToken();
+        mostrar(errorCupon(resp.status, datos.detail), true);
+        return;
+      }
       if (typeof abrirDocumento === "function") await abrirDocumento(datos.id_nuevo);
       const orca = buildOrcaLink(origin, datos.id_nuevo, datos.nombre, "3mf");
       mostrar(resumenCupon(datos), false, orca ? { texto: "Abrir en Orca", href: orca } : null);

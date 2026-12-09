@@ -9,6 +9,7 @@ import { montarBarraHerramientas } from "./toolbar-ui.js?v=20261208";
 import { startLive } from "./live.js?v=20261208";
 import { iniciarAgente } from "./agente.js?v=20261208";
 import { iniciarPanelPerfil } from "./perfil.js?v=20261208";
+import { iniciarConfiguracion } from "./acceso.js?v=20261208";
 
 const tabs = new TabManager({
   tabsEl: document.getElementById("fj-tabs"),
@@ -316,5 +317,14 @@ async function abrirDesdeQueryParam() {
   const panel = params.get("panel");
   if (panel && ["notas", "historial", "ramas", "parametros", "ensamble", "piezas", "design", "medidas"].includes(panel)) tabs.abrirPanel(panel);
 }
+
+// ADR 0041: sin clave, el visor abre primero «Configura Forja».
+iniciarConfiguracion({
+  avisar: (texto) => {
+    feedback.hidden = false;
+    feedback.classList.remove("is-error", "is-aviso");
+    feedback.textContent = texto;
+  },
+});
 
 abrirDesdeQueryParam();

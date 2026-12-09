@@ -1297,3 +1297,35 @@ a.fj-btn { text-decoration: none; }
 
 /* Barras de desplazamiento del visor: finas y del color del tema, no las blancas del sistema. */
 .fj-app * { scrollbar-width: thin; scrollbar-color: var(--fj-line-strong) transparent; }
+
+/* ------------------------------------------------------------
+   P3 (ADR 0041) — «Configura Forja», primer arranque
+   ------------------------------------------------------------ */
+.fj-configurar { width: min(34rem, calc(100vw - var(--fj-space-6))); border-top: 3px solid var(--fj-accent); }
+.fj-configurar::backdrop { background: var(--fj-bg); }
+.fj-configurar__paso { gap: var(--fj-space-4); padding: var(--fj-space-5); }
+.fj-configurar__paso h2 { margin: 0; color: var(--fj-ink-1); font-size: var(--fj-text-xl); line-height: 1.2; }
+.fj-configurar__marca { margin: 0; color: var(--fj-accent); font-size: var(--fj-text-xs); letter-spacing: .08em; text-transform: uppercase; }
+.fj-configurar__texto { margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-sm); line-height: 1.5; }
+.fj-configurar__recibido { display: flex; align-items: center; justify-content: space-between; gap: var(--fj-space-2); margin: 0; padding: var(--fj-space-2) var(--fj-space-3); color: var(--fj-ink-1); font-size: var(--fj-text-sm); background: var(--fj-run-soft); border: 1px solid var(--fj-run); border-radius: var(--fj-r-md); }
+.fj-configurar__codigo { font-family: var(--fj-mono); letter-spacing: .12em; text-transform: uppercase; }
+.fj-configurar__modos { display: flex; flex-direction: column; gap: var(--fj-space-2); margin: 0; padding: 0; border: 0; }
+.fj-configurar__modos legend { margin-bottom: var(--fj-space-1); color: var(--fj-ink-3); font-size: var(--fj-text-sm); }
+.fj-configurar__modo { display: flex; align-items: flex-start; gap: var(--fj-space-3); padding: var(--fj-space-3); cursor: pointer; background: var(--fj-sunk); border: 1px solid var(--fj-line-strong); border-radius: var(--fj-r-md); }
+.fj-configurar__modo:has(input:checked) { border-color: var(--fj-accent); background: var(--fj-accent-soft); }
+.fj-configurar__modo input { margin-top: 3px; accent-color: var(--fj-accent); }
+.fj-configurar__modo-texto { display: flex; flex-direction: column; gap: 2px; }
+.fj-configurar__modo-texto strong { color: var(--fj-ink-1); font-size: var(--fj-text-sm); font-weight: 600; }
+.fj-configurar__modo-texto span { color: var(--fj-ink-3); font-size: var(--fj-text-xs); line-height: 1.4; }
+.fj-configurar__aviso { margin: 0; padding: var(--fj-space-2) var(--fj-space-3); color: var(--fj-ink-1); font-size: var(--fj-text-xs); line-height: 1.45; background: var(--fj-warn-soft); border: 1px solid var(--fj-warn); border-radius: var(--fj-r-md); }
+.fj-configurar .fj-input { width: 100%; box-sizing: border-box; }
+.fj-configurar .fj-pregunta__clave { display: flex; gap: var(--fj-space-2); }
+.fj-configurar .fj-pregunta__clave .fj-input { flex: 1; min-width: 0; font-family: var(--fj-mono); }
+.fj-configurar__bloque { display: flex; flex-direction: column; gap: var(--fj-space-2); padding: var(--fj-space-3); background: var(--fj-sunk); border: 1px solid var(--fj-line-strong); border-radius: var(--fj-r-md); }
+.fj-configurar__etiqueta { color: var(--fj-ink-3); font-size: var(--fj-text-xs); letter-spacing: .06em; text-transform: uppercase; }
+.fj-configurar__secreto, .fj-configurar__comando { display: block; color: var(--fj-ink-1); font-family: var(--fj-mono); font-size: var(--fj-text-sm); overflow-wrap: anywhere; word-break: break-all; user-select: all; }
+.fj-configurar__secreto { font-size: var(--fj-text-base); letter-spacing: .04em; color: var(--fj-accent); }
+.fj-configurar__comando { font-size: var(--fj-text-xs); line-height: 1.5; color: var(--fj-ink-2); }
+.fj-configurar__botones { display: flex; flex-wrap: wrap; gap: var(--fj-space-2); }
+.fj-configurar__estado { min-height: 1.2em; margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-xs); }
+.fj-configurar__estado:empty { display: none; }
