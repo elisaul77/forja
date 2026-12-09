@@ -65,6 +65,10 @@ Containment choices:
   runs cold (``posix_spawn`` of a fresh interpreter, as always). The answer
   says which path ran in ``modo`` (``caliente``/``frio``); ``"frio": true``
   in the request forces the cold path.
+  OOM ordering: the kernel ranks victims by ``rss + oom_score_adj * limit
+  / 1000``, so a job process (1000) dies before the template (900) only if it
+  holds more than ~200 MB RSS; a job can get the template OOM-killed, and the
+  executor recovers by running the next job cold and rebuilding the template.
 """
 from __future__ import annotations
 

@@ -7,8 +7,12 @@ Two halves live here:
 - **the template** (``python -P -m sandbox.zigoto``, started by the executor
   with ``posix_spawn``: own session, minimal environment, BLAS/OMP at one
   thread, empty signal mask). It marks itself non-dumpable, sets
-  ``oom_score_adj`` 900 (a job, at 1000, dies first; the executor, at 0,
-  last), ``umask 077``, confines itself with Landlock to writing only
+  ``oom_score_adj`` 900 (the kernel ranks victims by
+  ``rss + oom_score_adj * limit / 1000``, so a job process dies before the
+  template only if it holds more than ~200 MB RSS; a job holding memory
+  outside its RSS, e.g. in memfds, can get the template OOM-killed, and the
+  executor then runs the next job cold and rebuilds it; the executor, at 0,
+  goes last), ``umask 077``, confines itself with Landlock to writing only
   beneath ``/tmp``, ``staging/trabajos`` and ``/proc`` (so the imports see
   the same refusals a cold child sees, and nothing it does could write
   elsewhere; ``/proc`` so a child can still raise its own

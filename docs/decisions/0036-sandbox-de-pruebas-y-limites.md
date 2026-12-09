@@ -15,8 +15,8 @@ limitada por un único sandbox. ADR-0013 dejó sin `mem_limit` ni CPU a los cont
 ## Decision
 
 - **Límites** (perfil moderado), con `mem_limit`, `memswap_limit` igual (sin swap) y `cpus`:
-  `forja` 4 GB / 4 CPU, `forja-sandbox` 2560 MB / 2 CPU, `test` 4 GB / 4 CPU, cada sandbox
-  de pruebas 2560 MB / 1,5 CPU.
+  `forja` 4 GB / 4 CPU, `forja-sandbox` 3 GB / 2 CPU, `test` 4 GB / 4 CPU, cada sandbox
+  de pruebas 3 GB / 1,5 CPU.
 - **Sandbox de pruebas**: el ancla `x-sandbox` reúne el endurecimiento de ADR-0013 (usuario
   65534, `network_mode: none`, raíz de solo lectura, tmpfs, `pids_limit`, `cap_drop ALL`,
   `no-new-privileges`) y lo usan `forja-sandbox` y `forja-sandbox-t1..t4` (perfil `test`).
@@ -55,9 +55,9 @@ Las ejecuciones simultáneas no se pisan. La suite completa baja de unos 30 min 
 `vivo` en serie ≈ 1 min; 1520 pasadas y 1 omitida cuando se midió); la tanda rápida tarda
 ≈ 1,3 min (1051 pruebas).
 
-Techo de recursos en el peor caso durante una ejecución completa: `test` 4 GB + 4 × 2,5 GB
-de sandboxes = 14 GB y 4 + 4 × 1,5 = 10 CPU de límite, además de la pila viva (`forja` 4 GB /
-4 CPU + `forja-sandbox` 2,5 GB / 2 CPU = 6,5 GB y 6 CPU). Son límites, no consumo medido.
+Techo de recursos en el peor caso durante una ejecución completa: `test` 4 GB + 4 × 3 GB
+de sandboxes = 16 GB y 4 + 4 × 1,5 = 10 CPU de límite, además de la pila viva (`forja` 4 GB /
+4 CPU + `forja-sandbox` 3 GB / 2 CPU = 7 GB y 6 CPU). Son límites, no consumo medido.
 Un cambio en `app/sandbox/` se prueba sin reconstruir el sandbox vivo. `pytest-xdist` entra
 en la imagen de producción (dependencia solo de pruebas). Una ejecución abortada con
 `kill -9` (que no se puede atender) puede dejar el proyecto `forja-test-<pid>`: `docker compose -p <nombre> --profile test down -v`.

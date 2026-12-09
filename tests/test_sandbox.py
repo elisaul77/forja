@@ -348,14 +348,23 @@ def test_trabajos_concurrentes_no_se_ven_ni_se_tocan():
     )
     id_a, trabajo_a = _trabajo_crudo(codigo_a, 60)
     respuestas: dict[str, dict] = {}
+
+    def pedir_frio(id_trabajo: str) -> dict:
+        # "frio": the warm child's cmdline is the template's, so the sibling
+        # count above only means something on the cold (rollback) path.
+        return scripts_runner.pedir_al_ejecutor(
+            {"op": "ejecutar", "id": id_trabajo, "timeout": 60, "frio": True}, 80
+        )
+
     try:
-        hilo_b = threading.Thread(target=lambda: respuestas.__setitem__("b", _pedir(id_b, 60)))
-        hilo_a = threading.Thread(target=lambda: respuestas.__setitem__("a", _pedir(id_a, 60)))
+        hilo_b = threading.Thread(target=lambda: respuestas.__setitem__("b", pedir_frio(id_b)))
+        hilo_a = threading.Thread(target=lambda: respuestas.__setitem__("a", pedir_frio(id_a)))
         hilo_b.start()
         time.sleep(0.5)
         hilo_a.start()
         hilo_b.join(90)
         hilo_a.join(90)
+        assert respuestas["a"].get("modo") == "frio" and respuestas["b"].get("modo") == "frio", respuestas
         assert respuestas["b"]["codigo_salida"] == 0, respuestas["b"]
         assert "VISTOS=0 HERMANOS=0 ESCRITO=PermissionError" in respuestas["a"]["stderr"], respuestas["a"]
         contenido = (trabajo_b / protocolo.SALIDA_DIR / protocolo.RESULTADO).read_bytes()

@@ -45,7 +45,7 @@ La marca `sandbox` sale de `tests/sandbox_pruebas.txt`, generada por una ejecuci
 
 ## Recursos
 
-En el peor caso, durante una ejecución completa corren `test` (4 GB, 4 CPU) y 4 sandboxes (2,5 GB y 1,5 CPU cada uno): 14 GB y 10 CPU de límites, además de la pila viva (6,5 GB y 6 CPU). Son techos, no consumo medido.
+En el peor caso, durante una ejecución completa corren `test` (4 GB, 4 CPU) y 4 sandboxes (3 GB y 1,5 CPU cada uno): 16 GB y 10 CPU de límites, además de la pila viva (7 GB y 6 CPU). Son techos, no consumo medido.
 
 ## La guarda de `tests/conftest.py`
 

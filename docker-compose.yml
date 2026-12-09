@@ -97,11 +97,14 @@ services:
   forja-sandbox:
     <<: *sandbox
     container_name: forja-sandbox
-    # Limites (perfil "moderado", T5): el hijo tiene RLIMIT_DATA 1,5 GB (con
-    # ~0,42 GB de imports medidos) + /tmp tmpfs 512 MB, que cuenta en el cgroup,
-    # + ejecutor ~90 MB. El hijo tiene un solo hilo: 2 CPU sobran. Sin swap.
-    mem_limit: 2560m
-    memswap_limit: 2560m
+    # Limites (perfil "moderado", T5; ADR-0037): peor caso = plantilla
+    # precalentada ~0,45 GB residentes + hijo con RLIMIT_DATA 1,5 GB (incluye
+    # ~0,39 GB heredados de la plantilla) + /tmp tmpfs 512 MB, que cuenta en el
+    # cgroup, + ejecutor ~90 MB = ~2,6 GB; durante ~3 s de reciclaje hay una
+    # segunda plantilla (+~0,45 GB). De ahi 3 GB. El hijo tiene un solo hilo:
+    # 2 CPU sobran. Sin swap.
+    mem_limit: 3g
+    memswap_limit: 3g
     cpus: 2.0
     environment:
       # Plantilla precalentada (ADR 0037): "0" vuelve al interprete nuevo por
@@ -127,8 +130,8 @@ services:
   forja-sandbox-t1:
     <<: *sandbox
     profiles: ["test"]
-    mem_limit: 2560m
-    memswap_limit: 2560m
+    mem_limit: 3g
+    memswap_limit: 3g
     cpus: 1.5
     volumes:
       - staging_pruebas:/staging
@@ -138,8 +141,8 @@ services:
   forja-sandbox-t2:
     <<: *sandbox
     profiles: ["test"]
-    mem_limit: 2560m
-    memswap_limit: 2560m
+    mem_limit: 3g
+    memswap_limit: 3g
     cpus: 1.5
     volumes:
       - staging_pruebas:/staging
@@ -149,8 +152,8 @@ services:
   forja-sandbox-t3:
     <<: *sandbox
     profiles: ["test"]
-    mem_limit: 2560m
-    memswap_limit: 2560m
+    mem_limit: 3g
+    memswap_limit: 3g
     cpus: 1.5
     volumes:
       - staging_pruebas:/staging
@@ -160,8 +163,8 @@ services:
   forja-sandbox-t4:
     <<: *sandbox
     profiles: ["test"]
-    mem_limit: 2560m
-    memswap_limit: 2560m
+    mem_limit: 3g
+    memswap_limit: 3g
     cpus: 1.5
     volumes:
       - staging_pruebas:/staging
