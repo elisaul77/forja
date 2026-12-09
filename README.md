@@ -32,10 +32,10 @@ flowchart LR
 git clone https://github.com/elisaul77/forja.git
 cd forja
 cp .env.example .env          # opcional: carpeta de modelos en solo lectura
-docker compose up -d --build
+docker compose up -d --build && sh scripts/configurar.sh
 ```
 
-Abre **http://localhost:8710**. Para que tu agente diseñe contigo, registra el servidor MCP una sola vez; HTTP es el único transporte (`http://localhost:8710/mcp`, cabecera `X-Forja-Token`): [Conectar un agente](docs/wiki/guia/conectar-agente.md).
+La primera vez, `scripts/configurar.sh` imprime un enlace con un código de un solo uso: ábrelo y la pantalla de configuración te da la clave y el comando para registrar tu agente. Después abre **http://localhost:8710**. Para que tu agente diseñe contigo, registra el servidor MCP una sola vez; HTTP es el único transporte (`http://localhost:8710/mcp`, cabecera `X-Forja-Token`): [Conectar un agente](docs/wiki/guia/conectar-agente.md).
 
 ## 📸 Capturas
 

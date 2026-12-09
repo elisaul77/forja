@@ -20,6 +20,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- Primer arranque con código de configuración (ADR 0041): una instalación sin clave ya no la genera; escribe en su salida un código de un solo uso (`[acceso] Forja sin configurar. Abre …/#configurar=…`, repetido cada 15 min) y `POST /acceso/configurar` publica la clave generada o la propia, la devuelve una sola vez con el comando de registro y abre sesión en ese navegador. `sh scripts/configurar.sh` imprime el enlace; `sh scripts/clave.sh` restablece la clave y las sesiones desde una terminal real.
 - El MCP se sirve solo por HTTP (`POST /mcp`); `python -m mcp_server.server` ya no arranca el transporte stdio y sale con un mensaje que indica registrar `forja-http` (ADR 0035). Las 47 herramientas no cambian.
 - Diálogo propio para la clave y para los nombres de rama e hito, en lugar de `window.prompt`.
 - Barra de vista con nombres (Encuadrar, Rejilla, Alambre, Explosionar) y ayuda al pasar el cursor.
@@ -36,6 +37,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Changed
 
+- Sin clave configurada, todas las rutas con clave y `/mcp` responden 401 y nada escribe una clave en `documentos_data`. El registro de errores del navegador redacta también la clave exacta y el código de configuración, y las líneas `[acceso]` del servidor ya llegan a `docker compose logs` (ADR 0041).
 - `forja` y `forja-sandbox` tienen límites de memoria y CPU (4 GB / 4 CPU y 2,5 GB / 2 CPU).
 - Las pruebas usan su propio sandbox y su propio volumen por ejecución, en un proyecto de compose que se borra al terminar; la suite corre en paralelo (un sandbox por worker) y hay una tanda rápida sin sandbox con `scripts/test.sh rapida` (ADR 0036).
 - Las rutas de análisis (`/fdm`, `/colisiones`, `/percibir`, `/medidas`, `/captura`, `/caras`, `/caras_triangulos`) pasan de `app/documents.py` a `app/rutas_analisis.py`, sin cambiar su contrato (refactor interno).

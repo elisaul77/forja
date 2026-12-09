@@ -50,6 +50,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0038 | [Caché en memoria de la forma importada, una por revisión del documento](../decisions/0038-cache-de-formas-por-revision.md) | Aceptada |
 | 0039 | [Clave del agente, sesiones del navegador y primer arranque](../decisions/0039-clave-sesiones-y-primer-arranque.md) | aceptada; sustituye en parte a 0005, 0008 y 0013 |
 | 0040 | [Las rutas abiertas que modifican solo aceptan la propia página de Forja](../decisions/0040-mismo-origen-rutas-abiertas.md) | Accepted; sustituye en parte a 0005 y 0031 |
+| 0041 | [Primer arranque con código de configuración y restablecer desde la terminal](../decisions/0041-primer-arranque-y-restablecer.md) | aceptada; detalla 0039 (D-A) |
 
 ## Ver también
 
