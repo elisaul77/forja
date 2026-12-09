@@ -138,10 +138,24 @@ test("sin código ni enlace: pide escribirlo y no llama al servidor", async () =
   assert.match(doc.todos.find((n) => n.attrs.role === "alert").textContent, /Escribe el código/);
 });
 
-test("409: Forja ya estaba configurada, la pantalla se cierra sin sesión nueva", async () => {
+test("409: Forja ya estaba configurada, la pantalla se cierra sin sesión nueva y lo dice", async () => {
   const doc = documentoFalso();
-  const fin = abrirConfiguracion({ doc, codigo: "ABCDE-FGHJK", ubicacion: {}, fetchFn: async () => respuesta({ detail: "Forja ya está configurada. Inicia sesión con tu clave." }, 409) });
+  const avisos = [];
+  const fin = abrirConfiguracion({ doc, codigo: "ABCDE-FGHJK", ubicacion: {}, avisar: (t) => avisos.push(t),
+    fetchFn: async () => respuesta({ detail: "Forja ya está configurada. Inicia sesión con tu clave." }, 409) });
   await doc.todos.find((n) => n.tag === "form").onsubmit({ preventDefault() {} });
   assert.equal(await fin, false);
+  assert.deepEqual(avisos, ["Forja ya está configurada. Inicia sesión con tu clave."]);
   await tick();
+});
+
+test("403 con el código del enlace: se oculta «recibido» y se pide escribir otro", async () => {
+  const doc = documentoFalso();
+  abrirConfiguracion({ doc, codigo: "ABCDE-FGHJK", ubicacion: {}, fetchFn: async () => respuesta({ detail: "Código de configuración incorrecto." }, 403) });
+  await doc.todos.find((n) => n.tag === "form").onsubmit({ preventDefault() {} });
+  const recibido = doc.todos.find((n) => n.className === "fj-configurar__recibido");
+  const codigo = doc.todos.find((n) => n.tag === "input");
+  assert.equal(recibido.hidden, true);
+  assert.equal(codigo.value, "");
+  assert.match(doc.todos.find((n) => n.attrs.role === "alert").textContent, /incorrecto/);
 });

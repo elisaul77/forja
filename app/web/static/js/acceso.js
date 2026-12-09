@@ -69,7 +69,7 @@ export async function enviarConfiguracion(fetchFn, cuerpo) {
  * (`true`) o cuando Forja resulta estar ya configurada (`false`).
  */
 export function abrirConfiguracion({ doc = document, fetchFn = fetch, codigo = "", ubicacion = globalThis.location,
-  portapapeles = globalThis.navigator?.clipboard } = {}) {
+  portapapeles = globalThis.navigator?.clipboard, avisar = () => {} } = {}) {
   return new Promise((resolver) => {
     const dialogo = nodo(doc, "dialog", "fj-dialogo fj-configurar");
     dialogo.setAttribute("aria-labelledby", "fj-configurar-titulo");
@@ -107,8 +107,9 @@ export function abrirConfiguracion({ doc = document, fetchFn = fetch, codigo = "
     entradaCodigo.value = codigo;
     campoCodigo.append(nodo(doc, "span", "", "Código de configuración"), entradaCodigo);
     const ayudaCodigo = nodo(doc, "p", "fj-dialogo__ayuda", TEXTOS.codigoAyuda);
+    let recibido = null;
     if (codigo) {
-      const recibido = nodo(doc, "p", "fj-configurar__recibido");
+      recibido = nodo(doc, "p", "fj-configurar__recibido");
       const cambiar = boton(doc, "Escribir otro", "fj-btn fj-btn--ghost");
       recibido.append(nodo(doc, "span", "", `✓ ${TEXTOS.codigoRecibido}`), cambiar);
       campoCodigo.hidden = true;
@@ -210,10 +211,12 @@ export function abrirConfiguracion({ doc = document, fetchFn = fetch, codigo = "
       enviar.disabled = false;
       enviar.textContent = "Configurar Forja";
       if (!r.ok) {
-        if (r.status === 409) { terminar(false); return; }
+        if (r.status === 409) { avisar(r.error); terminar(false); return; }
         mostrarError(r.error);
         if (r.status === 403) {
-          // Código incorrecto: se deja escribir otro.
+          // Código incorrecto: se deja escribir otro (el del enlace ya no vale).
+          if (recibido) recibido.hidden = true;
+          entradaCodigo.value = "";
           campoCodigo.hidden = false;
           ayudaCodigo.hidden = false;
         }
@@ -310,7 +313,7 @@ export async function iniciarConfiguracion({ avisar = () => {}, ...opciones } = 
     return false;
   }
   if (estado?.estado !== "sin_configurar") return false;
-  const configurada = await abrirConfiguracion({ ...opciones, codigo });
+  const configurada = await abrirConfiguracion({ ...opciones, codigo, avisar });
   if (configurada) avisar(TEXTOS.listo);
   return configurada;
 }
