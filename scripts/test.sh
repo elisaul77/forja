@@ -3,7 +3,12 @@
 #
 #   scripts/test.sh                          suite Python completa, hermetica
 #   scripts/test.sh test_papelera.py -k algo  argumentos de pytest, relativos a /tests
+#   scripts/test.sh rapida [args pytest]     tanda rapida (< 3 min): sin sandbox ni backend en vivo
 #   scripts/test.sh web [archivo.test.mjs]   tests de la UI (node:22-bookworm-slim)
+#
+# Sin argumentos y en `rapida`, pytest corre en paralelo (FORJA_PRUEBAS_N workers,
+# por defecto 4, maximo 4; cada uno con su sandbox). Con argumentos, en serie
+# salvo que se pida FORJA_PRUEBAS_N=<n>.
 #
 # Cada ejecucion tiene su PROPIO proyecto de compose (forja-test-<pid>): su
 # contenedor de pruebas, sus sandboxes (forja-sandbox-tK) y su volumen
@@ -23,7 +28,19 @@ if [ "${1:-}" = "web" ]; then
         node --test "$@"
 fi
 
-N="${FORJA_PRUEBAS_N:-1}"
+TANDA=""
+if [ "${1:-}" = "rapida" ]; then
+    TANDA=rapida
+    shift
+fi
+
+if [ -n "${FORJA_PRUEBAS_N:-}" ]; then
+    N="$FORJA_PRUEBAS_N"
+elif [ -n "$TANDA" ] || [ "$#" -eq 0 ]; then
+    N=4
+else
+    N=1
+fi
 case "$N" in 1|2|3|4) ;; *) echo "FORJA_PRUEBAS_N debe ser 1, 2, 3 o 4 (hay $N)" >&2; exit 2 ;; esac
 
 PROYECTO="forja-test-$$"
@@ -38,11 +55,12 @@ trap limpiar EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-SANDBOXES=""
-k=1
-while [ "$k" -le "$N" ]; do SANDBOXES="$SANDBOXES forja-sandbox-t$k"; k=$((k + 1)); done
-
 compose build test
-# shellcheck disable=SC2086
-compose up -d --force-recreate --no-deps $SANDBOXES
-compose run --rm --no-deps -e FORJA_PRUEBAS_N="$N" test "$@"
+if [ -z "$TANDA" ]; then
+    SANDBOXES=""
+    k=1
+    while [ "$k" -le "$N" ]; do SANDBOXES="$SANDBOXES forja-sandbox-t$k"; k=$((k + 1)); done
+    # shellcheck disable=SC2086
+    compose up -d --force-recreate --no-deps $SANDBOXES
+fi
+compose run --rm --no-deps -e FORJA_PRUEBAS_N="$N" -e FORJA_TANDA="$TANDA" test "$@"

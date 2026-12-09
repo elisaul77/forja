@@ -10,9 +10,19 @@
 # creados por scripts/test.sh con la imagen recien construida): nunca en el
 # sandbox vivo.
 #
+# Paralelo (T3b): FORJA_PRUEBAS_N workers de pytest-xdist (1 = en serie, como
+# antes), cada uno con su sandbox (ejecutor-tK), su directorio de datos y su
+# copia de la app (conftest.py). Los tests que usan el backend de 127.0.0.1:8001
+# llevan la marca `vivo`: solo cabe un cliente a la vez, asi que corren aparte,
+# en serie, DESPUES de la fase en paralelo (nunca se saltan). FORJA_TANDA=rapida:
+# sin sandboxes ni backend; lo que los necesita se salta con motivo y se cuenta.
+#
 # Argumentos: rutas y opciones de pytest, relativas a /tests
 # (p. ej. `scripts/test.sh test_papelera.py -k algo`). Sin argumentos, toda la suite.
 set -eu
+
+N="${FORJA_PRUEBAS_N:-1}"
+TANDA="${FORJA_TANDA:-}"
 
 PUERTO=8001
 DATOS=/work/datos-backend
@@ -24,13 +34,16 @@ export FORJA_DATA_DIR="$DATOS" FORJA_SECRET_FILE=/work/sin-secreto/forja_token
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app
 mkdir -p "$DATOS" /work/sin-secreto
 
-# Sandbox de pruebas: /staging/ejecutor-t1 es suyo (65534, 0755) y hay que ver su
-# ping antes de empezar; sin sandbox no hay prueba (nunca un skip silencioso).
+# Sandboxes de pruebas: /staging/ejecutor-tK es suyo (65534, 0755) y hay que ver
+# su ping antes de empezar; sin sandbox no hay prueba (nunca un skip silencioso).
+# El backend y la fase en serie usan el primero (la fase en paralelo ya acabo).
 SOCKET=/staging/ejecutor-t1/ejecutor.sock
-mkdir -p /staging/ejecutor-t1
-chown 65534:65534 /staging/ejecutor-t1
-chmod 0755 /staging/ejecutor-t1
-export FORJA_SANDBOX_SOCKET="$SOCKET"
+if [ "$TANDA" = "rapida" ]; then
+    export FORJA_SANDBOX_SOCKET=/staging/sin-sandbox/ejecutor.sock
+else
+    export FORJA_SANDBOX_SOCKET="$SOCKET"
+    export FORJA_SANDBOX_SOCKET_PLANTILLA='/staging/ejecutor-t{n}/ejecutor.sock'
+fi
 
 esperar_sandbox() {
     python - "$1" <<'PY'
@@ -53,7 +66,16 @@ while True:
     time.sleep(0.5)
 PY
 }
-esperar_sandbox "$SOCKET"
+if [ "$TANDA" != "rapida" ]; then
+    k=1
+    while [ "$k" -le "$N" ]; do
+        mkdir -p "/staging/ejecutor-t$k"
+        chown 65534:65534 "/staging/ejecutor-t$k"
+        chmod 0755 "/staging/ejecutor-t$k"
+        esperar_sandbox "/staging/ejecutor-t$k/ejecutor.sock"
+        k=$((k + 1))
+    done
+fi
 
 cd /app
 uvicorn main:app --host 127.0.0.1 --port "$PUERTO" >/work/uvicorn.log 2>&1 &
@@ -75,4 +97,28 @@ if [ "$#" -eq 0 ]; then
     set -- /tests
 fi
 cd /tests
-python -m pytest -q -p no:cacheprovider "$@"
+PYTEST="python -m pytest -q -p no:cacheprovider"
+
+if [ "$TANDA" = "rapida" ]; then
+    exec_rc=0
+    $PYTEST -n "$N" --dist loadfile "$@" || exec_rc=$?
+    exit "$exec_rc"
+elif [ "$N" -le 1 ]; then
+    exec_rc=0
+    $PYTEST "$@" || exec_rc=$?
+    exit "$exec_rc"
+fi
+
+# Fase 1: todo menos `vivo`, en paralelo (un archivo entero por worker).
+# Fase 2: los `vivo`, en serie. Pytest sale con 5 si una fase no selecciona nada
+# (p. ej. al pasar un solo archivo): eso es correcto mientras la otra si corra.
+rc1=0
+$PYTEST -n "$N" --dist loadfile -m "not vivo" "$@" || rc1=$?
+rc2=0
+$PYTEST -m vivo "$@" || rc2=$?
+echo "hermetico: fase paralela rc=$rc1, fase en serie (vivo) rc=$rc2"
+for rc in "$rc1" "$rc2"; do
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 5 ]; then exit "$rc"; fi
+done
+if [ "$rc1" -eq 5 ] && [ "$rc2" -eq 5 ]; then exit 5; fi
+exit 0

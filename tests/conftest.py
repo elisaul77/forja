@@ -54,6 +54,22 @@ from pathlib import Path
 import httpx
 import pytest
 
+# Unico sitio para los ajustes de entorno SOLO de pruebas que la app lee al importarse
+# (p. ej. el nombre de equipo que acepta la guarda de mismo origen, cuando exista).
+# Se aplican antes de importar la app; no pises lo que ya venga del runner.
+ENTORNO_PRUEBAS: dict[str, str] = {}
+for _clave, _valor in ENTORNO_PRUEBAS.items():
+    os.environ.setdefault(_clave, _valor)
+
+# Paralelo (T3b, ADR-0036): cada worker de pytest-xdist (gwK) habla con SU sandbox
+# de pruebas (ejecutor-t<K+1>), que tests/hermetico.sh crea. `protocolo` lee
+# FORJA_SANDBOX_SOCKET al importarse, asi que esto va antes de importar la app.
+# Sin xdist o sin plantilla (ejecucion en serie) no cambia nada.
+_PLANTILLA_SOCKET = os.environ.get("FORJA_SANDBOX_SOCKET_PLANTILLA")
+_WORKER = os.environ.get("PYTEST_XDIST_WORKER", "")
+if _PLANTILLA_SOCKET and _WORKER.startswith("gw") and _WORKER[2:].isdigit():
+    os.environ["FORJA_SANDBOX_SOCKET"] = _PLANTILLA_SOCKET.format(n=int(_WORKER[2:]) + 1)
+
 import auth as _auth  # imported before FORJA_DATA_DIR is overridden
 
 # Paths only; contents not read here. The secret wins when it exists (F0.2).
@@ -149,6 +165,57 @@ def id_creado(metodo: str, ruta: str, estado: int, cuerpo: object, pedido: objec
     return None
 
 
+# Tanda rapida (`scripts/test.sh rapida`): sin sandbox ni backend en vivo. Lo que
+# los necesita se SALTA con motivo (el resumen de pytest cuenta los saltados: un
+# salto no es un pase). La tanda completa (sin FORJA_TANDA) no salta nada de esto.
+TANDA_RAPIDA = os.environ.get("FORJA_TANDA") == "rapida"
+MOTIVO_RAPIDA = "necesita el sandbox: tanda completa"
+
+
+# Estado de la tanda rapida: si el test (o un fixture suyo) llego a `ejecutar_script`
+# en esta fase, y las excepciones que ya se convirtieron en salto (un fixture de
+# modulo que fallo se vuelve a lanzar, con el mismo objeto, para cada test del modulo).
+_USO_SANDBOX = {"visto": False}
+_EXCEPCIONES_SIN_SANDBOX: list[BaseException] = []
+
+
+def _instalar_tanda_rapida() -> None:
+    """Replace `scripts_runner.ejecutar_script` for the whole session (not with the
+    function-scoped `monkeypatch`: module-scoped fixtures also create documents
+    from scripts). It fails like a missing sandbox and notes it; the report hook
+    below turns that failure into a counted skip with a reason. A test that patches
+    it itself still works and restores this."""
+    import scripts_runner
+
+    def _sin_sandbox(*args, **kwargs):
+        _USO_SANDBOX["visto"] = True
+        raise scripts_runner.ScriptError(MOTIVO_RAPIDA)
+
+    scripts_runner.ejecutar_script = _sin_sandbox
+
+
+def pytest_configure(config):
+    if TANDA_RAPIDA:
+        _instalar_tanda_rapida()
+    config.addinivalue_line(
+        "markers",
+        "vivo: usa el backend uvicorn de pruebas (puerto fijo, un solo cliente a la vez): "
+        "tests/hermetico.sh lo ejecuta aparte, en serie, tras la fase en paralelo",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    """Mark the tests that talk to the live backend (they request `token_vivo`,
+    directly or through `docs_propios`): only one process may use that backend,
+    so the runner runs them as a serial group (`-m vivo`), never skipped."""
+    vivo = pytest.mark.vivo
+    for item in items:
+        if "token_vivo" in getattr(item, "fixturenames", ()):
+            item.add_marker(vivo)
+            if TANDA_RAPIDA:
+                item.add_marker(pytest.mark.skip(reason=MOTIVO_RAPIDA))
+
+
 def pytest_report_header(config):
     if os.environ.get("FORJA_TEST_BACKEND") != "hermetico":
         return "forja: suite NO hermetica; los tests en vivo se negaran. Usa scripts/test.sh"
@@ -203,10 +270,26 @@ def _enmascarar_informe(rep: pytest.TestReport) -> None:
     rep.sections = [(titulo, enmascarar(contenido)) for titulo, contenido in rep.sections]
 
 
+def _saltar_si_necesita_sandbox(item, call, informe: pytest.TestReport) -> None:
+    """Tanda rapida: a failure caused by the missing sandbox is reported as a skip
+    (with its reason, counted by pytest). Any other failure stays a failure."""
+    visto, _USO_SANDBOX["visto"] = _USO_SANDBOX["visto"], False
+    if call.excinfo is None or not informe.failed:
+        return
+    exc = call.excinfo.value
+    if visto or any(exc is previa for previa in _EXCEPCIONES_SIN_SANDBOX):
+        _EXCEPCIONES_SIN_SANDBOX.append(exc)
+        informe.outcome = "skipped"
+        informe.longrepr = (str(item.path), (item.location[1] or 0) + 1, f"Skipped: {MOTIVO_RAPIDA}")
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     resultado = yield
-    _enmascarar_informe(resultado.get_result())
+    informe = resultado.get_result()
+    _enmascarar_informe(informe)
+    if TANDA_RAPIDA:
+        _saltar_si_necesita_sandbox(item, call, informe)
 
 
 def _leer_token_vivo() -> str:

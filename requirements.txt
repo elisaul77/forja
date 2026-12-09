@@ -9,5 +9,7 @@ trimesh==5.1.0
 rtree
 numpy
 pytest
+# Solo para las pruebas (scripts/test.sh, paralelo): la imagen es la misma, no se usa en produccion.
+pytest-xdist==3.8.0
 httpx
 mcp==2.2.0
