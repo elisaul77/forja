@@ -1,5 +1,6 @@
 // Forja — orquestación de la página: barra superior, lista de documentos
 // del servidor, subida de archivos y apertura de pestañas.
+import { recibirArchivo, lanzarSiguiente } from "./cola-archivos.js?v=20261208";
 import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion, textoFallo, esFalloDeRed, MENSAJE_SIN_CONEXION } from "./api.js?v=20261208";
 import { createLibrary, latestStep } from "./library.js?v=20261208";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=20261208";
@@ -38,6 +39,7 @@ async function abrirDocumentoPorId(id) {
 
 const feedback = document.getElementById("fj-feedback");
 let busy = false;
+const colaArchivos = [];
 async function withLoading(message, action) {
   if (busy) return;
   busy = true;
@@ -61,6 +63,7 @@ async function withLoading(message, action) {
     busy = false;
     btnAbrirArchivo.disabled = false;
     document.getElementById("fj-main").setAttribute("aria-busy", "false");
+    lanzarSiguiente(colaArchivos, importarArchivo);
   }
 }
 
@@ -71,15 +74,29 @@ const inputArchivo = document.getElementById("fj-input-archivo");
 btnAbrirArchivo.addEventListener("click", () => inputArchivo.click());
 document.getElementById("fj-empty-open").addEventListener("click", () => btnAbrirArchivo.click());
 
-inputArchivo.addEventListener("change", async () => {
-  const archivo = inputArchivo.files[0];
-  inputArchivo.value = "";
-  if (!archivo) return;
-  await withLoading(`Importando ${archivo.name}…`, async () => {
+function importarArchivo(archivo) {
+  return withLoading(`Importando ${archivo.name}…`, async () => {
     const ficha = await subirDocumento(archivo);
     const malla = await obtenerMallaConRevision(ficha.id);
     await tabs.abrirTab(ficha, malla.buffer, malla.revision);
     if (ficha.revision && ficha.revision !== malla.revision) tabs.aplicarCambioExterno(ficha.id, ["geometria"], ficha.revision);
+  });
+}
+
+inputArchivo.addEventListener("change", () => {
+  const archivo = inputArchivo.files[0];
+  inputArchivo.value = "";
+  if (!archivo) return;
+  recibirArchivo(archivo, {
+    ocupado: () => busy,
+    cola: colaArchivos,
+    importar: importarArchivo,
+    avisar: texto => {
+      feedback.hidden = false;
+      feedback.classList.remove("is-error");
+      feedback.classList.add("is-aviso");
+      feedback.textContent = texto;
+    },
   });
 });
 

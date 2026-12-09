@@ -197,3 +197,15 @@ test("9. si falla un panel secundario el documento abre igual y ese panel ofrece
   await pagina.esperar(`document.querySelector('.fj-panel-fallo').hidden === true`, 10000, "aviso retirado tras recargar");
   assert.equal(await pagina.evaluar(`${BTN}.length > 0`), true);
 });
+
+test("10. un archivo elegido durante otra importacion espera su turno en vez de perderse", async () => {
+  await pagina.navegar(`${BASE}/?abrir=`);
+  const IDS = `[...document.querySelectorAll('.fj-viewport[data-documento-id]')].map(c => c.dataset.documentoId)`;
+  // Alarga la subida para que la segunda eleccion llegue con la primera en curso.
+  await pagina.evaluar(`(() => { const f = window.fetch.bind(window); window.fetch = async (u, o) => { if (o && o.method === 'POST' && /\\/documentos$/.test(String(u))) await new Promise(r => setTimeout(r, 1500)); return f(u, o); }; return true; })()`);
+  await pagina.subirArchivo("#fj-input-archivo", stepPath);
+  await pagina.subirArchivo("#fj-input-archivo", stlPath);
+  await pagina.esperar(`/cuando termine la importaci/.test(document.getElementById('fj-feedback').textContent)`, 5000, "aviso de archivo en espera");
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && ${IDS}.length === 2`, 40000, "las dos importaciones terminadas");
+  assert.equal(await pagina.evaluar(`document.getElementById('fj-feedback').classList.contains('is-error')`), false);
+});
