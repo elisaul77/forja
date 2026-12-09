@@ -209,3 +209,57 @@ test("10. un archivo elegido durante otra importacion espera su turno en vez de 
   await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && ${IDS}.length === 2`, 40000, "las dos importaciones terminadas");
   assert.equal(await pagina.evaluar(`document.getElementById('fj-feedback').classList.contains('is-error')`), false);
 });
+
+test("11. el aviso de fallo de un panel solo aparece en la pestana a la que pertenece", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStl}`);
+  const IDS = `[...document.querySelectorAll('.fj-viewport[data-documento-id]')].map(c => c.dataset.documentoId)`;
+  const AVISO = `(() => { const a = document.querySelector('.fj-panel-fallo'); return !!a && !a.hidden && /No se pudo cargar los materiales/.test(a.textContent); })()`;
+  const TAB = (i) => `document.querySelectorAll('#fj-tabs .fj-tab')[${i}].click()`;
+  await pagina.esperar(`${IDS}.length === 1 && document.getElementById('fj-main').getAttribute('aria-busy') === 'false'`, 30000, "pestana A abierta");
+  await pagina.evaluar(`document.querySelector('.fj-panel-lateral__tab[data-panel="piezas"]').click()`);
+  await pagina.send("Network.setBlockedURLs", { urls: ["*/documentos/*/materiales"] });
+  try {
+    await pagina.evaluar(`document.getElementById('fj-btn-documentos').click()`);
+    await pagina.esperar(`!!document.querySelector('.fj-doc-item')`, 15000, "lista de documentos");
+    await pagina.evaluar(`[...document.querySelectorAll('.fj-doc-item')].find(b => /tuerca/.test(b.textContent)).click()`);
+    // B se activa al terminar de abrirse; se vuelve a A enseguida, antes o durante el reintento automatico de B (1.5 s).
+    await pagina.esperar(`${IDS}.length === 2 && document.getElementById('fj-main').getAttribute('aria-busy') === 'false'`, 30000, "pestana B abierta");
+    await pagina.evaluar(TAB(0));
+    await pagina.esperar(`document.querySelectorAll('#fj-tabs .fj-tab')[0].classList.contains('is-active')`, 5000, "A activa");
+    await new Promise((ok) => setTimeout(ok, 4000));
+    assert.equal(await pagina.evaluar(AVISO), false, "A no debe mostrar el fallo de B");
+    await pagina.evaluar(TAB(1));
+    await pagina.esperar(AVISO, 10000, "fallo de B al volver a B");
+    assert.equal(await pagina.evaluar(`[...document.querySelectorAll('.fj-panel-fallo button')].some(b => b.textContent === 'Reintentar')`), true);
+    await pagina.evaluar(TAB(0));
+    await pagina.esperar(`document.querySelector('.fj-panel-fallo').hidden === true`, 5000, "aviso retirado al volver a A");
+  } finally {
+    await pagina.send("Network.setBlockedURLs", { urls: [] });
+  }
+});
+
+test("12. un archivo invalido en la cola deja visible su error durante y despues de la siguiente importacion", async () => {
+  await pagina.navegar(`${BASE}/?abrir=`);
+  const malo = `${TMP}/roto-e2e.step`;
+  writeFileSync(malo, "esto no es un STEP\n");
+  await pagina.evaluar(`(() => { const f = window.fetch.bind(window); window.fetch = async (u, o) => { if (o && o.method === 'POST' && /\\/documentos$/.test(String(u))) await new Promise(r => setTimeout(r, 1500)); return f(u, o); }; return true; })()`);
+  await pagina.subirArchivo("#fj-input-archivo", malo);
+  await pagina.subirArchivo("#fj-input-archivo", stlPath);
+  const FB = `document.getElementById('fj-feedback')`;
+  await pagina.esperar(`/roto-e2e\\.step» no se pudo importar/.test(${FB}.textContent) && /Importando «cubo-subida\\.stl»/.test(${FB}.textContent) && ${FB}.classList.contains('is-error')`, 20000, "error del primero durante el segundo");
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false'`, 30000, "cola terminada");
+  assert.match(await pagina.evaluar(`${FB}.textContent`), /roto-e2e\.step» no se pudo importar/);
+  assert.equal(await pagina.evaluar(`${FB}.classList.contains('is-error') && !${FB}.hidden`), true);
+});
+
+test("13. abrir un ejemplo con una subida en curso avisa y no se pierde nada", async () => {
+  await pagina.navegar(`${BASE}/?abrir=`);
+  await pagina.evaluar(`(() => { const f = window.fetch.bind(window); window.fetch = async (u, o) => { if (o && o.method === 'POST' && /\\/documentos$/.test(String(u))) await new Promise(r => setTimeout(r, 2500)); return f(u, o); }; return true; })()`);
+  const ABRIR = `[...document.querySelectorAll('#fj-ejemplos-lista button')].find(b => (b.getAttribute('aria-label') || '').startsWith('Abrir ejemplo'))`;
+  await pagina.esperar(`!!(${ABRIR})`, 15000, "boton Abrir de un ejemplo");
+  await pagina.subirArchivo("#fj-input-archivo", stlPath);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'true'`, 5000, "subida en curso");
+  await pagina.evaluar(`(${ABRIR}.click(), true)`);
+  await pagina.esperar(`/Espera a que termine la operaci/.test(document.getElementById('fj-feedback').textContent) && document.getElementById('fj-feedback').classList.contains('is-aviso')`, 3000, "aviso de operacion en curso");
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && document.querySelectorAll('.fj-viewport[data-documento-id]').length === 1`, 40000, "la subida termino y no se perdio");
+});

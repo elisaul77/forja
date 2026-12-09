@@ -136,6 +136,8 @@ export class TabManager {
 
   /** Muestra, bajo la cabecera, qué carga del panel a la vista falló y deja reintentarla. */
   _pintarFallos(entrada) {
+    // Solo la pestaña activa y vigente pinta el aviso compartido; las demás lo harán al activarse.
+    if (this.activeId !== entrada.ficha.id || this.tabs.get(entrada.ficha.id) !== entrada) return;
     const claves = (CLAVES_POR_PANEL[this.panelActivo] ?? []).filter(clave => entrada.fallos.has(clave));
     this.avisoFallos.replaceChildren();
     this.avisoFallos.hidden = claves.length === 0;
@@ -630,6 +632,7 @@ export class TabManager {
     entrada.viewer.resize();
     this._actualizarStatusBar(entrada.ficha);
     if (!this.panel.hidden) this._renderizarPanelPestanaActiva();
+    else this._pintarFallos(entrada);
     entrada.scheduler.flush(true);
     this.onEstadoCambio?.();
   }

@@ -1,6 +1,6 @@
 // Forja — orquestación de la página: barra superior, lista de documentos
 // del servidor, subida de archivos y apertura de pestañas.
-import { recibirArchivo, lanzarSiguiente } from "./cola-archivos.js?v=20261208";
+import { recibirArchivo, lanzarSiguiente, textoImportando, textoFinalFallos, decidirOcupado, MENSAJE_OCUPADO } from "./cola-archivos.js?v=20261208";
 import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion, textoFallo, esFalloDeRed, MENSAJE_SIN_CONEXION } from "./api.js?v=20261208";
 import { createLibrary, latestStep } from "./library.js?v=20261208";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=20261208";
@@ -40,11 +40,25 @@ async function abrirDocumentoPorId(id) {
 const feedback = document.getElementById("fj-feedback");
 let busy = false;
 const colaArchivos = [];
-async function withLoading(message, action) {
-  if (busy) return;
+const fallosCola = [];
+const esperandoLibre = [];
+async function withLoading(message, action, { esperar = false, tono = null } = {}) {
+  for (;;) {
+    const decision = decidirOcupado({ ocupado: busy, esperar, hayError: feedback.classList.contains("is-error") });
+    if (decision === "esperar") { await new Promise(resolve => esperandoLibre.push(resolve)); continue; }
+    if (decision === "avisar") {
+      feedback.hidden = false;
+      feedback.classList.remove("is-error");
+      feedback.classList.add("is-aviso");
+      feedback.textContent = MENSAJE_OCUPADO;
+    }
+    if (decision !== "seguir") return;
+    break;
+  }
   busy = true;
   feedback.hidden = false;
   feedback.classList.remove("is-error", "is-aviso");
+  if (tono) feedback.classList.add(tono);
   feedback.textContent = message;
   document.getElementById("fj-main").setAttribute("aria-busy", "true");
   btnAbrirArchivo.disabled = true;
@@ -63,7 +77,18 @@ async function withLoading(message, action) {
     busy = false;
     btnAbrirArchivo.disabled = false;
     document.getElementById("fj-main").setAttribute("aria-busy", "false");
-    lanzarSiguiente(colaArchivos, importarArchivo);
+    if (colaArchivos.length) lanzarSiguiente(colaArchivos, importarArchivo);
+    else {
+      const final = textoFinalFallos(fallosCola);
+      fallosCola.length = 0;
+      if (final) {
+        feedback.hidden = false;
+        feedback.classList.remove("is-aviso");
+        feedback.classList.add("is-error");
+        feedback.textContent = final;
+      }
+    }
+    for (const resolve of esperandoLibre.splice(0)) resolve();
   }
 }
 
@@ -75,12 +100,17 @@ btnAbrirArchivo.addEventListener("click", () => inputArchivo.click());
 document.getElementById("fj-empty-open").addEventListener("click", () => btnAbrirArchivo.click());
 
 function importarArchivo(archivo) {
-  return withLoading(`Importando ${archivo.name}…`, async () => {
-    const ficha = await subirDocumento(archivo);
-    const malla = await obtenerMallaConRevision(ficha.id);
-    await tabs.abrirTab(ficha, malla.buffer, malla.revision);
-    if (ficha.revision && ficha.revision !== malla.revision) tabs.aplicarCambioExterno(ficha.id, ["geometria"], ficha.revision);
-  });
+  return withLoading(textoImportando(archivo.name, fallosCola), async () => {
+    try {
+      const ficha = await subirDocumento(archivo);
+      const malla = await obtenerMallaConRevision(ficha.id);
+      await tabs.abrirTab(ficha, malla.buffer, malla.revision);
+      if (ficha.revision && ficha.revision !== malla.revision) tabs.aplicarCambioExterno(ficha.id, ["geometria"], ficha.revision);
+    } catch (error) {
+      if (!esCancelacion(error)) fallosCola.push({ nombre: archivo.name, motivo: esFalloDeRed(error) ? MENSAJE_SIN_CONEXION : error.message });
+      throw error;
+    }
+  }, { tono: fallosCola.length ? "is-error" : null });
 }
 
 inputArchivo.addEventListener("change", () => {
@@ -110,7 +140,7 @@ const dialogoEjemplos = document.getElementById("fj-dialogo-ejemplos");
 const listaEjemplosDialogo = document.getElementById("fj-ejemplos-dialogo-lista");
 // Galería de ejemplos: crea un documento nuevo «Ejemplo — …» y lo abre.
 function abrirEjemplo(ejemplo) {
-  if (dialogoEjemplos.open) dialogoEjemplos.close();
+  if (!busy && dialogoEjemplos.open) dialogoEjemplos.close();
   return withLoading(`Creando «${ejemplo.titulo}»…`, async () => {
     const ficha = await pedirEjemplo(ejemplo.id);
     await abrirDocumentoPorId(ficha.id);
@@ -279,7 +309,7 @@ async function abrirDesdeQueryParam() {
   for (const id of ids) {
     await withLoading("Cargando modelo 3D…", async () => {
       await abrirDocumentoPorId(id);
-    });
+    }, { esperar: true });
   }
   // Fase 5C: `&panel=parametros|notas|historial` abre ese panel lateral
   // (mismo uso que `?abrir=`: pruebas/capturas sin clics).
