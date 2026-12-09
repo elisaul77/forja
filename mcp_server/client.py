@@ -66,11 +66,13 @@ _ORIGEN = {"X-Forja-Origen": "agente"}
 
 
 def _headers_con_token() -> dict[str, str]:
-    """Header for the two dangerous routes (`ejecutar_script`,
-    `abrir_archivo`), reusing `app/auth.py`'s `obtener_token()` so the MCP
-    client and the web backend always agree on the same token (env
-    `FORJA_TOKEN` or the generated `.forja_token` file)."""
-    return {"X-Forja-Token": auth.obtener_token()}
+    """`X-Forja-Token` for the key routes, reusing `app/auth.py`'s
+    `obtener_token()` so the MCP client and the web backend always agree on
+    the same key (server secret, env `FORJA_TOKEN` or the legacy file).
+    Empty while Forja has no key (`sin_configurar`, ADR 0041): the backend
+    then answers 401, and a `None` header is never sent."""
+    token = auth.obtener_token()
+    return {"X-Forja-Token": token} if token else {}
 
 
 def _finito(valor: Any) -> bool:

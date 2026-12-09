@@ -24,6 +24,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+import auth
 import origen
 
 router = APIRouter()
@@ -131,6 +132,11 @@ _REDACCIONES = (
     re.compile(r"(?i)(?:token|secret|password|api[_-]?key|clave)\s*[:=]\s*\S+"),
     re.compile(r"[A-Za-z0-9_-]{32,}"),
 )
+# ADR 0041: el codigo de configuracion tal como se muestra y el fragmento que lo lleva.
+_REDACCIONES_CONFIGURACION = (
+    re.compile(r"(?i)\b[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}\b"),
+    re.compile(r"(?i)configurar=\S+"),
+)
 
 
 _URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s)]+|(?<![^\s(])/[^\s)]+")
@@ -148,6 +154,13 @@ def _limpio(valor: str | None, tope: int) -> str:
     texto = _ESPACIOS.sub(" ", _CONTROL.sub(" ", unquote(valor))).strip()
     texto = _URL.sub(_sin_consulta, texto)
     for patron in _REDACCIONES:
+        texto = patron.sub(_REDACTADO, texto)
+    # La clave exacta, sea cual sea su longitud: una propia de 20-31 caracteres
+    # escapa al patron generico (ADR 0041).
+    actual = auth.obtener_token()
+    if actual:
+        texto = texto.replace(actual, _REDACTADO)
+    for patron in _REDACCIONES_CONFIGURACION:
         texto = patron.sub(_REDACTADO, texto)
     return texto[:tope]
 

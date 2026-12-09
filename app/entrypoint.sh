@@ -3,7 +3,8 @@
 #
 # Runs as root only long enough to:
 #   1. move the legacy token into the private secret volume (0400, uid 1000)
-#      without ever printing it;
+#      without ever printing it, and fix the owner/mode of the session store
+#      and the setup-code digest kept next to it (0600, ADR 0041);
 #   2. migrate documentos_data to uid 1000 ONCE (marker .migrado-uid):
 #      list what is not 1000:1000, chown -h exactly that list, never -R,
 #      never touch file contents;
@@ -107,6 +108,16 @@ if [ -e "$SECRETO" ]; then
     chown -h "$UID_SERVIDOR:$GID_SERVIDOR" "$SECRETO"
     chmod 0400 "$SECRETO"
 fi
+# ADR 0039/0041: sesiones del navegador y huella del codigo de configuracion,
+# junto al secreto. Enlace rechazado ANTES de chmod (chmod sigue enlaces); nunca
+# se lee su contenido.
+for ruta in "$DIR_SECRETO/sesiones.json" "$DIR_SECRETO/configuracion.codigo"; do
+    rechazar_enlace "$ruta"
+    if [ -e "$ruta" ]; then
+        chown -h "$UID_SERVIDOR:$GID_SERVIDOR" "$ruta"
+        chmod 0600 "$ruta"
+    fi
+done
 
 # 2. One-time uid migration of documentos_data.
 if [ -d "$DOCS" ] && [ ! -e "$MARCADOR" ]; then

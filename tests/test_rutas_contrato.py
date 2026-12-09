@@ -103,6 +103,7 @@ TABLA = (
     "Mount /static",
     "PATCH /documentos/{doc_id}/notas/{nota_id} origen:solo_desde_forja",
     "PATCH /documentos/{doc_id}/trazos/{trazo_id} origen:solo_desde_forja",
+    "POST /acceso/configurar origen:solo_desde_forja",
     "POST /acceso/dispositivos/cerrar-todas sesion origen:host_permitido",
     "POST /acceso/sesion origen:solo_desde_forja",
     "POST /agente/presencia origen:solo_desde_forja",

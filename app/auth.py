@@ -20,8 +20,10 @@ invalidates a token already handed to the MCP client):
    point `FORJA_SECRET_FILE` at a path that does not exist).
 3. The legacy `.forja_token` inside `documentos_data` (`TOKEN_FILE`), if it
    still exists (an install the entrypoint has not migrated yet).
-4. Otherwise, a fresh `secrets.token_urlsafe(32)`, created 0400 in
-   `SECRET_FILE` when its directory exists, else 0600 in `TOKEN_FILE`.
+4. Otherwise there is NO key: Forja is `sin_configurar` (ADR 0041). Nothing
+   here ever generates or writes a key; every key route and `/mcp` answer 401
+   until the person claims the one-time setup code (`app/clave.py`,
+   `POST /acceso/configurar`), which publishes the key in `SECRET_FILE` only.
 
 The token's value is never logged or printed by this module.
 
@@ -40,7 +42,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
-import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,11 +52,9 @@ import origen
 import sesiones
 
 # See `app/documents.py`'s `DOCUMENTOS_DIR` for the `FORJA_DATA_DIR`
-# override contract. In practice tests set `FORJA_TOKEN` directly (see
-# `tests/conftest.py`), which short-circuits `obtener_token()` below before
-# this path is ever touched — this override exists so a stray direct call
-# to `_cargar_o_crear_token()` during tests never writes into the real
-# bind-mounted `documentos_data/.forja_token`.
+# override contract. `TOKEN_FILE` is only READ (legacy installs) and deleted by
+# `python -m clave restablecer`; since ADR 0041 nothing writes it. Tests set
+# `FORJA_TOKEN` (see `tests/conftest.py`) and point both paths at tmp.
 TOKEN_FILE = Path(os.environ.get("FORJA_DATA_DIR", "/data/documentos")) / ".forja_token"
 SECRET_FILE = Path(os.environ.get("FORJA_SECRET_FILE", "/run/secrets/forja_token"))
 
@@ -67,40 +66,17 @@ def _leer_si_existe(ruta: Path) -> str | None:
         return None
 
 
-def _cargar_o_crear_token() -> str:
-    """Atomically claim creating the token file (the secret when its
-    directory exists, else the legacy `TOKEN_FILE`); if another
-    process/request already created it, just read it back (avoids two
-    different generated tokens racing to overwrite each other)."""
-    if SECRET_FILE.parent.is_dir():
-        destino, modo = SECRET_FILE, 0o400
-    else:
-        destino, modo = TOKEN_FILE, 0o600
-        destino.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        fd = os.open(destino, os.O_CREAT | os.O_EXCL | os.O_WRONLY, modo)
-    except FileExistsError:
-        return destino.read_text().strip()
-    token = secrets.token_urlsafe(32)
-    with os.fdopen(fd, "w") as f:
-        f.write(token)
-    return token
-
-
-def obtener_token() -> str:
-    """Return the shared token (see the module docstring for the order):
-    the server secret, then `FORJA_TOKEN`, then the legacy file, else a
-    freshly generated one."""
+def obtener_token() -> str | None:
+    """Return the shared key (see the module docstring for the order): the
+    server secret, then `FORJA_TOKEN`, then the legacy file; None when Forja
+    is not configured yet. Never generates one (ADR 0041)."""
     secreto = _leer_si_existe(SECRET_FILE)
     if secreto:
         return secreto
     env_token = os.environ.get("FORJA_TOKEN")
     if env_token:
         return env_token
-    legado = _leer_si_existe(TOKEN_FILE)
-    if legado:
-        return legado
-    return _cargar_o_crear_token()
+    return _leer_si_existe(TOKEN_FILE)
 
 
 def fuente_clave() -> str | None:
@@ -116,9 +92,9 @@ def fuente_clave() -> str | None:
 
 
 def clave_existente() -> str | None:
-    """The current key if one is configured (same order as `obtener_token`),
-    never generating one. Used where an unconfigured install must answer 409."""
-    return _leer_si_existe(SECRET_FILE) or os.environ.get("FORJA_TOKEN") or _leer_si_existe(TOKEN_FILE)
+    """Alias of `obtener_token` (which no longer generates, ADR 0041). Used
+    where an unconfigured install must answer 409."""
+    return obtener_token()
 
 
 def _huella(valor: str) -> bytes:
@@ -135,10 +111,11 @@ def _coincide(candidato: str, clave: str) -> bool:
 def token_coincide(candidato: str | None) -> bool:
     """Constant-time comparison of a presented token against
     `obtener_token()`, over sha256 digests. Not rate-limited: the request
-    paths use `verificar_clave`."""
-    if not candidato:
+    paths use `verificar_clave`. False when there is no key."""
+    actual = obtener_token()
+    if not candidato or actual is None:
         return False
-    return _coincide(candidato, obtener_token())
+    return _coincide(candidato, actual)
 
 
 # ADR 0039: wrong keys are rate-limited. `agente`: `X-Forja-Token` on REST and
@@ -163,10 +140,15 @@ def verificar_clave(
     throttled and never touches the bucket. No candidate: not ok, never
     counted. Wrong value: with an empty bucket `espera` (429, not counted);
     otherwise counted once per distinct value. `clave` defaults to
-    `obtener_token()` (the agent path keeps today's semantics)."""
+    `obtener_token()` (the agent path keeps today's semantics). No key at all
+    (`sin_configurar`, ADR 0041): not ok, and the limiter is neither consulted
+    nor charged (there is nothing to guess)."""
     if not candidato:
         return Veredicto(ok=False)
-    if _coincide(candidato, obtener_token() if clave is None else clave):
+    actual = obtener_token() if clave is None else clave
+    if actual is None:
+        return Veredicto(ok=False)
+    if _coincide(candidato, actual):
         return Veredicto(ok=True)
     espera = limite.espera(ip)
     if espera is not None:

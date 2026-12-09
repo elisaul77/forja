@@ -288,6 +288,8 @@ def test_tabla_de_rutas_con_el_guarda():
         ("POST", "/agente/presencia"),
         # ADR 0039: abrir y cerrar la sesion del navegador, misma guarda
         ("POST", "/acceso/sesion"), ("DELETE", "/acceso/sesion"),
+        # ADR 0041: reclamar la configuracion con el codigo de un solo uso
+        ("POST", "/acceso/configurar"),
     }
     con_guarda = set()
     for r in iter_route_contexts(app.routes):

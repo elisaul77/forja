@@ -2,6 +2,9 @@
 
 - ``GET /acceso/estado``: si hay clave configurada y si ESTE navegador tiene sesion.
 - ``POST /acceso/sesion``: presenta la clave una vez y recibe la cookie ``forja_sesion``.
+- ``POST /acceso/configurar`` (ADR 0041, P3): con el codigo de configuracion de un
+  solo uso, publica la clave (generada o propia), la devuelve UNA vez con el
+  comando de registro y abre sesion en ese navegador.
 - ``DELETE /acceso/sesion``: cierra la sesion de este navegador (siempre 204).
 - ``GET /acceso/dispositivos``; ``DELETE /acceso/dispositivos/{id}``;
   ``POST /acceso/dispositivos/cerrar-todas``.
@@ -9,14 +12,15 @@
 Los cuerpos se validan a mano (sin modelos de Pydantic): el 422 por defecto de
 FastAPI repite la entrada, y aqui la entrada es la clave. Los textos de error son
 fijos y nunca repiten un valor recibido. Nada de esto toca el historial. En el
-registro solo aparecen el id del dispositivo y un prefijo de hash de la IP.
+registro solo aparecen el id del dispositivo y un prefijo de hash de la IP; esas
+lineas van por ``clave.registro`` (visibles con uvicorn, ADR 0041).
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import os
+import secrets
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -24,11 +28,12 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 import auth
+import clave as claves
 import origen
 import sesiones
 
 router = APIRouter()
-log = logging.getLogger("forja.acceso")
+log = claves.registro  # visible con uvicorn: un log.info de `forja.*` sin manejador se pierde
 
 LIMITE_CUERPO = 2048
 TEXTO_400 = "Solicitud no válida."
@@ -36,6 +41,10 @@ TEXTO_415 = "Envía los datos como JSON."
 TEXTO_CLAVE = "Clave incorrecta."
 TEXTO_SIN_CONFIGURAR = "Forja aún no está configurada."
 TEXTO_SIN_SESION = "Ese navegador ya no tiene sesión."
+TEXTO_CODIGO = "Código de configuración incorrecto."
+TEXTO_YA_CONFIGURADA = "Forja ya está configurada. Inicia sesión con tu clave."
+TEXTO_CLAVE_PROPIA = "La clave debe tener entre 20 y 128 caracteres: letras sin tilde, números y . _ ~ -"
+_MODOS = ("generar", "propia")
 _SIN_CACHE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 _SAL = os.urandom(16)
 
@@ -85,6 +94,17 @@ def _dispositivo(registro: dict[str, Any]) -> dict[str, str]:
     return {"id": registro["id"], "nombre": registro["nombre"]}
 
 
+def _nombre_dispositivo(datos: dict[str, Any]) -> tuple[bool, str | None]:
+    """(valido, nombre limpio o None si no vino)."""
+    nombre = datos.get("nombre_dispositivo")
+    if nombre is None:
+        return True, None
+    if not isinstance(nombre, str):
+        return False, None
+    nombre = sesiones.limpiar_nombre(nombre)
+    return len(nombre) <= sesiones.NOMBRE_MAX, nombre
+
+
 @router.get("/acceso/estado")
 def estado(request: Request) -> JSONResponse:
     fuente = auth.fuente_clave()
@@ -111,15 +131,11 @@ async def abrir_sesion(request: Request) -> Response:
     except _Invalido as e:
         return _fijo(e.codigo, e.detalle)
     clave = datos.get("clave")
-    nombre = datos.get("nombre_dispositivo")
     if not isinstance(clave, str) or not clave:
         return _fijo(400, TEXTO_400)
-    if nombre is not None:
-        if not isinstance(nombre, str):
-            return _fijo(400, TEXTO_400)
-        nombre = sesiones.limpiar_nombre(nombre)
-        if len(nombre) > sesiones.NOMBRE_MAX:
-            return _fijo(400, TEXTO_400)
+    valido, nombre = _nombre_dispositivo(datos)
+    if not valido:
+        return _fijo(400, TEXTO_400)
     actual = auth.clave_existente()
     if actual is None:
         return _fijo(409, TEXTO_SIN_CONFIGURAR)
@@ -132,6 +148,61 @@ async def abrir_sesion(request: Request) -> Response:
     token, registro = await run_in_threadpool(sesiones.almacen().crear, nombre, "clave")
     log.info("[acceso] sesion abierta (dispositivo %s, ip=%s)", registro["id"], _huella_ip(ip))
     respuesta = JSONResponse({"dispositivo": _dispositivo(registro)}, headers=_SIN_CACHE)
+    respuesta.headers.append("Set-Cookie", sesiones.cabecera_cookie(token, sesiones.es_https(request)))
+    return respuesta
+
+
+@router.post("/acceso/configurar", dependencies=[Depends(origen.solo_desde_forja)])
+async def configurar(request: Request) -> Response:
+    """ADR 0041. Orden: JSON (415) -> cuerpo y forma (400) -> ya configurada (409)
+    -> limitador de acceso + codigo, comparando primero (429/403) -> clave propia
+    (422, sin gastar el codigo) -> publicar con ``os.link`` (409 si otra gano).
+    Un codigo incorrecto se informa antes de mirar la clave; ningun error repite
+    un valor recibido, y la clave solo sale en el cuerpo del 200."""
+    if not _es_json(request):
+        return _fijo(415, TEXTO_415)
+    ip = auth.ip_de(request)
+    try:
+        datos = await _leer_json(request)
+    except _Invalido as e:
+        return _fijo(e.codigo, e.detalle)
+    codigo = datos.get("codigo")
+    modo = datos.get("modo")
+    if not isinstance(codigo, str) or not codigo or not isinstance(modo, str) or modo not in _MODOS:
+        return _fijo(400, TEXTO_400)
+    propia = datos.get("clave")
+    if modo == "generar" and "clave" in datos:
+        return _fijo(400, TEXTO_400)
+    if modo == "propia" and not isinstance(propia, str):
+        return _fijo(400, TEXTO_400)
+    valido, nombre = _nombre_dispositivo(datos)
+    if not valido:
+        return _fijo(400, TEXTO_400)
+    if auth.fuente_clave() is not None:
+        return _fijo(409, TEXTO_YA_CONFIGURADA)
+    intento = await run_in_threadpool(claves.verificar_codigo, codigo, ip)
+    if intento.resultado == "configurada":
+        return _fijo(409, TEXTO_YA_CONFIGURADA)
+    if intento.resultado == "espera":
+        return _fijo(429, auth.TEXTO_LIMITE.format(n=intento.espera), **{"Retry-After": str(intento.espera)})
+    if intento.resultado != "ok":
+        return _fijo(403, TEXTO_CODIGO)
+    if modo == "propia" and not claves.validar_propia(propia):
+        return _fijo(422, TEXTO_CLAVE_PROPIA)
+    valor = propia if modo == "propia" else secrets.token_urlsafe(32)
+    nombre = nombre or sesiones.nombre_desde_agente(request.headers.get("user-agent"))
+    hecho = await run_in_threadpool(claves.configurar, valor, nombre)
+    if hecho is None:
+        return _fijo(409, TEXTO_YA_CONFIGURADA)
+    token, registro = hecho
+    log.info("[acceso] Forja configurada (dispositivo %s, ip=%s)", registro["id"], _huella_ip(ip))
+    cuerpo = {
+        "clave": valor,
+        "comando_registro": claves.comando_registro(valor),
+        "url_mcp": claves.url_mcp(),
+        "dispositivo": _dispositivo(registro),
+    }
+    respuesta = JSONResponse(cuerpo, headers=_SIN_CACHE)
     respuesta.headers.append("Set-Cookie", sesiones.cabecera_cookie(token, sesiones.es_https(request)))
     return respuesta
 

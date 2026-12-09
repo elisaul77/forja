@@ -296,6 +296,29 @@ def test_redaccion_ampliada(caplog, msg, crudo):
     assert "[redactado]" in caplog.text
 
 
+def test_redaccion_de_la_clave_exacta_y_del_codigo_de_configuracion(caplog, monkeypatch):
+    """ADR 0041: una clave propia de 20-31 caracteres escapa al patron generico;
+    se redacta la clave exacta, el codigo tal como se muestra y `configurar=`."""
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    propia = "Mi.clave~propia-24charsx"  # ficticia
+    assert len(propia) == 24
+    monkeypatch.setenv("FORJA_TOKEN", propia)
+    mensaje = (f"fallo con {propia} al abrir; codigo ABCDE-FGHJK pegado y "
+               "#configurar=QWERT-YUPAS mas configurar=ZZZZZ-ZZZZZ")
+    assert _enviar(_cliente(), {**OK, "mensaje": mensaje, "pila": f"at x ({propia})"}).status_code == 204
+    texto = caplog.text
+    for crudo in (propia, "ABCDE-FGHJK", "QWERT", "YUPAS", "ZZZZZ"):
+        assert crudo not in texto
+    assert "[redactado]" in texto
+
+
+def test_palabras_corrientes_no_se_redactan(caplog):
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    mensaje = "fallo de red al cargar la pieza soporte-movil 12345-6789 con el ensamble"
+    assert _enviar(_cliente(), {**OK, "mensaje": mensaje}).status_code == 204
+    assert mensaje in caplog.text
+
+
 def test_redaccion_lineal_en_entradas_patologicas():
     import time
     t = time.perf_counter()

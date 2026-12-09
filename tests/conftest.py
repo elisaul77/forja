@@ -10,8 +10,10 @@ before any of them get imported by a test file. Pytest always imports every
 plain module level (not inside a fixture) is what makes it land in time.
 
 Token (F0.0): every in-process test authenticates with a throwaway **test
-token** pinned via env `FORJA_TOKEN` (which `auth.obtener_token()` always
-prefers over the file). Only the tests that talk to the **live** `uvicorn`
+token** pinned via env `FORJA_TOKEN` (which `auth.obtener_token()` prefers
+over the legacy file; the secret file would win, which is why it points at a
+path that does not exist). `auth` never generates a key (ADR 0041): without
+this env var the in-process app would be `sin_configurar`. Only the tests that talk to the **live** `uvicorn`
 process (a separate OS process this env override can never reach, ADR-0005)
 need the real token; they request the `token_vivo` fixture, which swaps
 `FORJA_TOKEN` for the duration of that one test only. The real token is

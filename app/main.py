@@ -21,6 +21,7 @@ import acceso
 import agente
 import assembly_routes
 import bridges
+import clave
 import cupon
 import documents
 import errores_cliente
@@ -62,17 +63,22 @@ async def _ciclo_de_vida(_app: FastAPI) -> AsyncIterator[None]:
     `DOCUMENTOS_DIR`), sweep expired drafts (fase 2), then run the periodic
     sweep and the MCP HTTP session manager for the whole lifetime of the app
     (ADR-0008: the SDK requires its task group to be running before `/mcp`
-    can serve a request)."""
+    can serve a request). ADR 0041: an unconfigured install gets its one-time
+    setup code (one visible log line, repeated every 15 min while it stays
+    unconfigured); a configured one only drops a stale code file."""
     documents.recargar_documentos()
     papelera_routes.barrer_borradores()
+    clave.preparar_arranque()
     tarea_barrido = asyncio.create_task(_barrido_periodico())
+    tarea_recordatorio = asyncio.create_task(clave.recordatorio_periodico())
     try:
         async with app_mcp_http.ciclo_de_vida():
             yield
     finally:
-        tarea_barrido.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await tarea_barrido
+        for tarea in (tarea_barrido, tarea_recordatorio):
+            tarea.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await tarea
 
 
 app = FastAPI(title="Forja", lifespan=_ciclo_de_vida)
