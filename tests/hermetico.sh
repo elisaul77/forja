@@ -27,6 +27,7 @@ TANDA="${FORJA_TANDA:-}"
 PUERTO=8001
 DATOS=/work/datos-backend
 TOKEN_BACKEND="forja-hermetico-$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+export FORJA_NOMBRES=testserver
 export FORJA_TOKEN="$TOKEN_BACKEND" FORJA_TOKEN_VIVO="$TOKEN_BACKEND"
 export FORJA_TEST_BACKEND=hermetico FORJA_TEST_BACKEND_DATOS="$DATOS"
 export FORJA_HTTP_BASE_URL="http://127.0.0.1:$PUERTO"

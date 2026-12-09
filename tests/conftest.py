@@ -56,10 +56,12 @@ import pytest
 
 # Unico sitio para los ajustes de entorno SOLO de pruebas que la app lee al importarse
 # (p. ej. el nombre de equipo que acepta la guarda de mismo origen, cuando exista).
-# Se aplican antes de importar la app; no pises lo que ya venga del runner.
-ENTORNO_PRUEBAS: dict[str, str] = {}
+# Se aplican antes de importar la app (cada worker de xdist importa este archivo).
+# FORJA_NOMBRES: ajuste documentado, solo de pruebas (sin salto en produccion): el TestClient
+# de Starlette envia Host `testserver`, que la guarda de mismo origen (app/origen.py) rechazaria.
+ENTORNO_PRUEBAS: dict[str, str] = {"FORJA_NOMBRES": "testserver"}
 for _clave, _valor in ENTORNO_PRUEBAS.items():
-    os.environ.setdefault(_clave, _valor)
+    os.environ[_clave] = _valor
 
 # Paralelo (T3b, ADR-0036): cada worker de pytest-xdist (gwK) habla con SU sandbox
 # de pruebas (ejecutor-t<K+1>), que tests/hermetico.sh crea. `protocolo` lee
