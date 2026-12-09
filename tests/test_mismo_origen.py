@@ -160,6 +160,12 @@ def test_hosts_rechazados_sin_repetir_el_nombre(host):
         assert host.strip() == "" or host not in t
 
 
+def test_salto_de_linea_final_se_rechaza():
+    assert origen.motivo_rechazo("localhost\n", None, None) == TEXTO_HOST
+    assert origen.motivo_rechazo("localhost:8710\n", "same-origin", None) == TEXTO_HOST
+    assert origen.motivo_rechazo("localhost:8710", None, "http://localhost:8710\n") == TEXTO_ORIGEN
+
+
 def test_host_ausente_rechazado():
     assert origen.motivo_rechazo(None, None, None) == TEXTO_HOST
 

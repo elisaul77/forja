@@ -37,4 +37,5 @@ Sustituye en parte: del ADR 0005, que la subida «se queda abierta» a cualquier
 - Quien entre por un nombre propio (por ejemplo `equipo.casa`) debe añadirlo a `FORJA_NOMBRES`.
 - FastAPI analiza el cuerpo antes de evaluar la dependencia: una subida multipart ajena se lee (y se descarta) antes del 403; nada se escribe.
 - Los tests herméticos usan `Host: testserver`; `tests/conftest.py` lo declara con `FORJA_NOMBRES`, sin atajo en producción.
+- El esquema del `Origin` se ignora y los puertos 80 y 443 cuentan como el puerto por defecto: se acepta porque el TLS termina en el proxy y `http` y `https` llegan al mismo servicio.
 - Se comprueba con `tests/test_mismo_origen.py`.

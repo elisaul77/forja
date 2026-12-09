@@ -50,7 +50,7 @@ def _autoridad(patron: re.Pattern[str], texto: str | None) -> tuple[str, int | N
     """(nombre en minusculas sin punto final, puerto o None si es el de por defecto)."""
     if texto is None:
         return None
-    m = patron.match(texto)
+    m = patron.fullmatch(texto)
     if m is None:
         return None
     nombre, puerto = m.group(1), m.group(2)
