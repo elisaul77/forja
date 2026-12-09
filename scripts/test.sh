@@ -60,7 +60,12 @@ if [ -z "$TANDA" ]; then
     SANDBOXES=""
     k=1
     while [ "$k" -le "$N" ]; do SANDBOXES="$SANDBOXES forja-sandbox-t$k"; k=$((k + 1)); done
-    # shellcheck disable=SC2086
-    compose up -d --force-recreate --no-deps $SANDBOXES
+    # El primero solo: al montar el volumen vacio docker lo siembra desde la imagen, y
+    # cuatro contenedores a la vez chocan ("mkdir ... file exists").
+    compose up -d --force-recreate --no-deps forja-sandbox-t1
+    if [ "$N" -gt 1 ]; then
+        # shellcheck disable=SC2086
+        compose up -d --force-recreate --no-deps ${SANDBOXES#" forja-sandbox-t1"}
+    fi
 fi
 compose run --rm --no-deps -e FORJA_PRUEBAS_N="$N" -e FORJA_TANDA="$TANDA" test "$@"
