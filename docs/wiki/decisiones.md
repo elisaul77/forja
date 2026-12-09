@@ -47,6 +47,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0035 | [El MCP de Forja se sirve solo por HTTP; el transporte stdio se retira](../decisions/0035-mcp-solo-http.md) | Accepted |
 | 0036 | [Sandbox propio para las pruebas, suite en paralelo y límites de recursos](../decisions/0036-sandbox-de-pruebas-y-limites.md) | Aceptado |
 | 0037 | [Sandbox precalentado con las mismas protecciones por trabajo](../decisions/0037-sandbox-precalentado.md) | aceptada; sustituye en parte a 0013 |
+| 0038 | [Caché en memoria de la forma importada, una por revisión del documento](../decisions/0038-cache-de-formas-por-revision.md) | Aceptada |
 | 0039 | [Clave del agente, sesiones del navegador y primer arranque](../decisions/0039-clave-sesiones-y-primer-arranque.md) | aceptada; sustituye en parte a 0005, 0008 y 0013 |
 | 0040 | [Las rutas abiertas que modifican solo aceptan la propia página de Forja](../decisions/0040-mismo-origen-rutas-abiertas.md) | Accepted; sustituye en parte a 0005 y 0031 |
 

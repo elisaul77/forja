@@ -38,6 +38,7 @@ from pydantic import BaseModel, Field
 
 import auth
 import documents
+import formas
 import fusion
 import mallas
 import notes
@@ -74,12 +75,32 @@ def _es_step(ruta: Path) -> bool:
     return ruta.suffix.lower() in documents._STEP_EXTS
 
 
+def _grupos_de_documento(origen: str, ruta: Path, sidecar: bytes | None) -> dict[str, list[Any]]:
+    """``fusion._grupos`` for a stored document: validate ``solidos.json``
+    first, then name the solids of the cached shape (stored order)."""
+    entradas = fusion._json(sidecar)
+    if not isinstance(entradas, list) or not entradas:
+        raise fusion.FusionInvalida("el estado no tiene piezas con nombre (solidos.json)")
+    forma = formas.cargar(origen, ruta)
+    grupos, inciertos = solids.solidos_por_indice(forma, entradas)
+    if inciertos:
+        raise fusion.FusionInvalida("no se pudieron casar los nombres de las piezas con la geometria")
+    salida: dict[str, list[Any]] = {}
+    for nombre, _i, solido, _bb, _v in grupos:
+        salida.setdefault(nombre, []).append(solido)
+    return salida
+
+
 def _grupos_origen(origen: str, ruta: Path, piezas: list[str] | None) -> dict[str, list[Any]]:
-    """``{nombre: [Solid]}`` of the STEP source, filtered to ``piezas``."""
+    """``{nombre: [Solid]}`` of the STEP source, filtered to ``piezas``.
+
+    Same pieces and errors as ``fusion._grupos`` over the file's bytes, but
+    the shape comes from the per-revision cache (`formas.cargar`, ADR 0038):
+    a private copy, so callers may tessellate or combine the solids."""
     ruta_solidos = solids.ruta_solidos(origen)
     sidecar = ruta_solidos.read_bytes() if ruta_solidos.exists() else None
     try:
-        grupos = fusion._grupos(ruta.read_bytes(), sidecar)
+        grupos = _grupos_de_documento(origen, ruta, sidecar)
     except fusion.FusionInvalida as exc:
         raise HTTPException(status_code=400, detail=f"origen: {exc}") from exc
     if piezas:

@@ -3,7 +3,7 @@ tipo: referencia
 titulo: Configuración: variables de entorno, servicios y seguridad
 estado: vigente
 revisado: 2026-12-08
-fuentes: docker-compose.yml, Dockerfile, .env.example, app/auth.py, app/bridges.py, app/documents.py, app/papelera.py, app/sandbox/protocolo.py, mcp_server/client.py, mcp_server/tools.py, app/errores_cliente.py, app/sesiones.py
+fuentes: docker-compose.yml, Dockerfile, .env.example, app/auth.py, app/bridges.py, app/documents.py, app/papelera.py, app/sandbox/protocolo.py, mcp_server/client.py, mcp_server/tools.py, app/errores_cliente.py, app/sesiones.py, app/formas.py
 ---
 # Configuración
 
@@ -31,6 +31,8 @@ Las variables de entorno, los servicios de `docker-compose.yml` y las reglas de 
 | `FORJA_SANDBOX_PRECALENTADO` | servicio `forja-sandbox` | `1` | `1`: cada trabajo sale por `fork` de una plantilla que ya importó build123d (≈ 0,1 s por trabajo en vez de ≈ 3 s), con las mismas protecciones por trabajo. `0` o cualquier otro valor: un intérprete nuevo por trabajo, como antes. Si la plantilla falla, los trabajos corren igualmente con un intérprete nuevo. La respuesta del ejecutor y su registro dicen `modo=caliente` o `modo=frio`. Como el sandbox usa el `/app` de la imagen, el cambio llega al reconstruirla y recrear `forja-sandbox` ([ADR 0037](../../decisions/0037-sandbox-precalentado.md)) |
 | `FORJA_BORRADOR_HORAS` | servicio `forja` | `24` | Horas que vive un [borrador](../producto/glosario.md#borrador) desde su última modificación; un valor inválido vuelve al predeterminado y deja un aviso en el log |
 | `FORJA_BARRIDO_MIN` | servicio `forja` | `15` | Cada cuántos minutos corre el barrido de borradores caducados; mismo tratamiento de valores inválidos |
+| `FORJA_CACHE_FORMAS_MB` | servicio `forja` | `512` | Memoria (MB estimados) de la caché de formas importadas, una por revisión de documento, que usan `percibir`, `check_colisiones`, `captura`, `caras`, `check_fdm`, `medidas` y las consultas de diseño. `0` la desactiva. Un valor inválido vuelve al predeterminado y deja un aviso en el log ([ADR 0038](../../decisions/0038-cache-de-formas-por-revision.md)) |
+| `FORJA_CACHE_FORMAS_ENTRADA_MB` | servicio `forja` | `384` | Tamaño estimado (4 × el STEP + 8 MB) por encima del cual una forma no se guarda en esa caché y se importa en cada lectura; mismo tratamiento de valores inválidos |
 | `FORJA_<SERVICIO>_ENABLED` | servicio `forja` | `1` para `suspension`, `0` para el resto | Activa un puente de solo lectura a un servicio local |
 | `FORJA_<SERVICIO>_URL` | servicio `forja` | `http://host.docker.internal:8683` (`suspension`), `http://host.docker.internal:8100` (`kybercore`) | URL base del puente a ese servicio |
 | `FORJA_BLENDER_HOST`, `FORJA_BLENDER_PORT` | servicio `forja` | `host.docker.internal`, `9877` | Dónde está el puente a Blender |

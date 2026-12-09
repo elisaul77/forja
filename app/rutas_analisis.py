@@ -15,6 +15,10 @@ Pattern for every `rutas_*.py` split out of `documents.py`:
   `documents.router`;
 - `tests/test_rutas_contrato.py` (route table and no shadowing) passes
   before and after without touching its snapshot.
+
+Every STEP read here goes through `formas.cargar(doc_id, ruta)` (T2,
+ADR 0038): one import per document revision, each request working on its
+own copy of the shape.
 """
 from __future__ import annotations
 
@@ -27,6 +31,7 @@ import assemblies
 import design_state
 import documents
 import explosion as vista_explosionada
+import formas
 import medidas
 import naming
 import notes
@@ -36,7 +41,7 @@ import render
 import solids
 from checks import colisiones as colisiones_checks
 from checks import fdm as fdm_checks
-from kernel import b123d_kernel, mesh
+from kernel import mesh
 
 router = APIRouter()
 
@@ -74,7 +79,7 @@ def verificar_fdm_documento(
         raise HTTPException(
             status_code=400, detail="este documento no tiene desglose de solidos (solidos.json ausente)"
         )
-    shape = b123d_kernel.import_from_step(ruta)
+    shape = formas.cargar(doc_id, ruta)
     try:
         return fdm_checks.verificar(
             shape, entradas, boquilla=boquilla, cama=dims_cama, angulo_max=angulo_max
@@ -115,7 +120,7 @@ def verificar_colisiones_documento(
             detail="este documento no tiene desglose de solidos (solidos.json ausente)",
         )
 
-    shape = b123d_kernel.import_from_step(ruta)
+    shape = formas.cargar(doc_id, ruta)
     return colisiones_checks.verificar(shape, entradas, tolerancia_mm3=tolerancia_mm3)
 
 
@@ -176,7 +181,7 @@ def percibir_documento(
             detail="este documento no tiene desglose de solidos (solidos.json ausente)",
         )
 
-    shape = b123d_kernel.import_from_step(ruta)
+    shape = formas.cargar(doc_id, ruta)
     try:
         texto, nombres_inciertos = percepcion.percibir_texto(
             shape,
@@ -240,7 +245,7 @@ def medidas_documento(
             datos, desde_cache = medidas.obtener(
                 doc_id,
                 revision,
-                lambda: (b123d_kernel.import_from_step(ruta), entradas),
+                lambda: (formas.cargar(doc_id, ruta), entradas),
                 lambda: documents._revisiones.get(doc_id),
             )
         except medidas.RevisionCambiada as exc:
@@ -316,7 +321,7 @@ def capturar_documento(
     desplazamientos = None
     try:
         if ext in documents._STEP_EXTS:
-            shape = b123d_kernel.import_from_step(ruta)
+            shape = formas.cargar(doc_id, ruta)
             grupos, colores, nombres_inciertos = render.grupos_desde_shape(shape, entradas, solidos)
             if factor_explosion > 0:
                 if nombres_inciertos:
@@ -362,7 +367,7 @@ def obtener_caras(doc_id: str) -> list[dict[str, Any]]:
     index into `/documentos/{id}/malla`) points back at. Only STEP (B-rep)
     documents have faces; a pure-mesh STL document has none (400)."""
     ruta = documents._ruta_step_o_404(doc_id)
-    shape = b123d_kernel.import_from_step(ruta)
+    shape = formas.cargar(doc_id, ruta)
     return [
         {
             "id": fp.id,
@@ -393,7 +398,7 @@ def obtener_caras_triangulos(doc_id: str) -> Response:
     guardado = _cache_caras_triangulos.get(doc_id)
     if guardado is not None and guardado[0] == clave:
         return Response(content=guardado[1], media_type="application/octet-stream")
-    shape = b123d_kernel.import_from_step(ruta)
+    shape = formas.cargar(doc_id, ruta)
     # Tolerant so it stays aligned with /malla for invalid STEP previews.
     _tri_mesh, indices, _omitidas = mesh.tessellate_to_trimesh_con_caras_tolerante(shape, vista=True)
     datos = indices.tobytes()
