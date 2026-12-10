@@ -35,6 +35,8 @@ cp .env.example .env          # opcional: carpeta de modelos en solo lectura
 docker compose up -d --build && sh scripts/configurar.sh
 ```
 
+📖 **[Manual de instalación paso a paso](https://elisaul77.github.io/forja/)**: cada comando con la ventana de consola que verás, la pantalla de configuración y qué hacer si algo falla.
+
 La primera vez, `scripts/configurar.sh` imprime un enlace con un código de un solo uso: ábrelo y la pantalla de configuración te da la clave y el comando para registrar tu agente. Después abre **http://localhost:8710**. Para que tu agente diseñe contigo, registra el servidor MCP una sola vez; HTTP es el único transporte (`http://localhost:8710/mcp`, cabecera `X-Forja-Token`): [Conectar un agente](docs/wiki/guia/conectar-agente.md).
 
 ## 📸 Capturas
@@ -71,6 +73,7 @@ Las rutas que ejecutan código o modifican datos exigen un token que vive como s
 
 Toda la documentación está en la [wiki](docs/wiki/README.md):
 
+- **Instalarla:** [manual de instalación con las ventanas de consola](https://elisaul77.github.io/forja/) (fuente en [docs/pages](docs/pages/index.html)).
 - **Usarla:** [primeros pasos](docs/wiki/guia/primeros-pasos.md), [ciclo FDM](docs/wiki/guia/ciclo-fdm.md), [indicaciones](docs/wiki/guia/indicaciones.md), [abrir en OrcaSlicer](docs/wiki/guia/abrir-en-orca.md) y [ejemplos](docs/wiki/guia/ejemplos.md).
 - **Referencia:** [herramientas MCP](docs/wiki/referencia/mcp-herramientas.md), [API HTTP](docs/wiki/referencia/api-http.md), [formatos de datos](docs/wiki/referencia/formatos-de-datos.md) y [configuración](docs/wiki/referencia/configuracion.md).
 - **Por qué es así:** [decisiones de arquitectura](docs/wiki/decisiones.md) y [estado del arte](docs/wiki/producto/estado-del-arte.md).

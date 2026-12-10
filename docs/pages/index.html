@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar Forja</title>
+<meta name="description" content="Manual de instalación de Forja paso a paso: los comandos de consola con su salida real, desde clonar el repositorio hasta crear la clave y conectar Claude Code por MCP.">
+<meta property="og:title" content="Instalar Forja">
+<meta property="og:description" content="Cuatro comandos y una pantalla: de un equipo con Docker a tu agente diseñando piezas.">
+<meta property="og:type" content="article">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE work: a technical manual people follow with the terminal open beside it
+   IDEA the quick-start card that ships in a tool's box: every step is the console window you will see
+   PICTURE the whole install as one large real terminal session, then one window per step
+   COLOUR Forja's own: stone night ground, Forge orange for prompts and actions, green only for "it worked"
+   TYPE Inter Tight titles + Inter body + JetBrains Mono consoles (Forja's tokens)
+   LAYOUT title and step rail across the top, the big terminal beneath; each step = text left, window right; stack below 760px */
+:root{color-scheme:light dark;--bg:light-dark(#fafaf9,#1c1917);--surface:light-dark(#ffffff,#262220);--sunk:light-dark(#f0eeec,#14110f);--line:light-dark(#dedad6,#3a3532);--ink:light-dark(#1c1917,#fafaf9);--ink2:light-dark(#3a3532,#e7e5e4);--ink3:light-dark(#6b625c,#a8a29e);--acc:oklch(0.64 0.19 45);--accsoft:light-dark(oklch(0.95 0.04 60),oklch(0.28 0.06 60));--ok:oklch(0.66 0.14 155);--warn:oklch(0.74 0.15 85);--err:oklch(0.63 0.21 25);--term:#14110f;--termbar:#262220;--termink:#e7e5e4;--termdim:#8f8781}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink2);font:16px/1.6 Inter,ui-sans-serif,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;color:var(--ink);letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(36px,5.4vw,52px);font-weight:700;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,32px);font-weight:700;text-wrap:balance}
+h3{font-size:18px;font-weight:600;letter-spacing:-.01em}
+p{margin:0 0 12px}
+a{color:var(--acc)}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.top{background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:15px;margin-bottom:18px}
+.brand b{color:var(--ink);font-family:"Inter Tight",sans-serif;font-size:18px}
+.brand i{color:var(--acc);font-style:normal;font-size:20px}
+.lead{font-size:18px;color:var(--ink3);max-width:62ch;margin:14px 0 22px}
+.rail{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.rail a{flex:none;display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--line);border-radius:999px;color:var(--ink2);text-decoration:none;font-size:14px;background:var(--bg);min-height:44px}
+.rail a span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accsoft);color:var(--acc);font-weight:600;font-size:12px}
+.rail a:hover,.rail a:focus-visible{border-color:var(--acc);outline:none}
+@media(min-width:900px){.navsticky{position:sticky;top:0;z-index:5}}
+.navsticky{background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.hero{margin-top:26px}
+.term{background:var(--term);color:var(--termink);border-radius:12px;border:1px solid #3a3532;box-shadow:0 18px 40px -24px rgb(0 0 0 / .55);overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;background:var(--termbar);padding:9px 12px;border-bottom:1px solid #3a3532;color:var(--termdim);font:13px/1 "JetBrains Mono",monospace}
+.dots{display:flex;gap:6px}.dots i{width:11px;height:11px;border-radius:50%;background:#4a443f}
+.bar .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copy{font:600 13px Inter,sans-serif;color:#fafaf9;background:#3a3532;border:1px solid #4a443f;border-radius:7px;padding:0 12px;min-height:32px;cursor:pointer}
+.copy:hover,.copy:focus-visible{background:var(--acc);border-color:var(--acc);color:#1c1917;outline:none}
+pre{margin:0;padding:16px 18px;overflow-x:auto;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace;white-space:pre}
+.hero pre{font-size:clamp(13px,1.35vw,15px);padding:20px 22px}
+.p{color:var(--acc);user-select:none}.c{color:#f5f5f4;font-weight:600}.d{color:var(--termdim)}.g{color:var(--ok)}.w{color:var(--warn)}.e{color:var(--err)}.u{color:#fb923c;text-decoration:underline;text-underline-offset:3px}.k{background:#3a2a1c;color:#fdba74;border-radius:3px;padding:0 3px}
+.step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);align-items:start;padding-block:clamp(28px,4vw,48px);border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0}
+.num{display:inline-flex;align-items:center;gap:8px;color:var(--acc);font:600 14px Inter,sans-serif;margin-bottom:10px}
+.num span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accsoft)}
+.step h2{margin-bottom:14px}
+.side>*+*{margin-top:14px}
+.note{border-left:3px solid var(--acc);background:var(--accsoft);padding:10px 14px;border-radius:0 8px 8px 0;color:var(--ink);font-size:15px}
+.note.warn{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
+ul.plain{margin:0;padding-left:20px}ul.plain li{margin-bottom:6px}
+.req{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:18px}
+.req div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.req b{display:block;color:var(--ink);font-family:"Inter Tight",sans-serif;font-size:20px;margin-bottom:2px;white-space:nowrap}
+.req span{font-size:14px;color:var(--ink3)}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}
+figure img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{font-size:14px;color:var(--ink3);padding:8px 4px 2px}
+.wide{grid-column:1/-1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink);font-weight:600;font-size:14px}
+td:first-child{white-space:nowrap}
+.trouble{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.trouble article{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.trouble h3{margin-bottom:8px}
+.trouble .term{margin-top:10px}
+.trouble pre{font-size:13px}
+.foot{color:var(--ink3);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:760px){.step,.trouble{grid-template-columns:minmax(0,1fr)}.shots{grid-template-columns:minmax(0,1fr)}pre{font-size:13px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;gap:12px;border:0;padding:3px 0;white-space:normal}.stack td::before{content:attr(data-l);flex:0 0 6.5em;color:var(--ink3)}}
+@media(prefers-reduced-motion:no-preference){.cursor{display:inline-block;width:.55em;height:1.1em;vertical-align:-.2em;background:var(--acc);animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}}
+</style>
+</head>
+<body>
+<header class="top band">
+  <div class="wrap">
+    <div class="brand"><i>◈</i><b>Forja</b> · manual de instalación</div>
+    <h1>Instalar Forja en cuatro comandos y una pantalla</h1>
+    <p class="lead">De un equipo con Docker a tu agente diseñando piezas. Cada paso muestra la ventana de consola tal como la verás, con la salida real de una instalación limpia desde GitHub.</p>
+    <div class="term hero" aria-label="La instalación completa en una sesión de terminal">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~ — bash — instalación completa</span><button class="copy" data-copy="git clone https://github.com/elisaul77/forja.git&#10;cd forja&#10;cp .env.example .env&#10;docker compose up -d --build &amp;&amp; sh scripts/configurar.sh">Copiar los comandos</button></div>
+<pre><span class="p">~$ </span><span class="c">git clone https://github.com/elisaul77/forja.git</span>
+<span class="d">Clonando en 'forja'...</span>
+<span class="p">~$ </span><span class="c">cd forja</span>
+<span class="p">~/forja$ </span><span class="c">cp .env.example .env</span>
+<span class="p">~/forja$ </span><span class="c">docker compose up -d --build &amp;&amp; sh scripts/configurar.sh</span>
+<span class="d"> Image forja-forja:latest Building
+Step 1/15 : FROM python:3.12-slim-bookworm
+…
+Successfully tagged forja-forja:latest</span>
+<span class="g"> Container forja Started
+ Container forja-sandbox Started
+ Container forja-https Started</span>
+Abre este enlace en el navegador para configurar Forja:
+
+    <span class="u">http://localhost:8710/#configurar=DAH7H-MYSZ8</span>
+
+El código deja de valer al configurar.
+<span class="p">~/forja$ </span><span class="cursor"></span></pre>
+    </div>
+  </div>
+</header>
+
+<nav class="navsticky" aria-label="Pasos">
+  <div class="wrap rail">
+    <a href="#requisitos"><span>✓</span>Requisitos</a>
+    <a href="#descargar"><span>1</span>Descargar</a>
+    <a href="#arrancar"><span>2</span>Construir y arrancar</a>
+    <a href="#enlace"><span>3</span>Enlace de configuración</a>
+    <a href="#clave"><span>4</span>Crear la clave</a>
+    <a href="#agente"><span>5</span>Conectar el agente</a>
+    <a href="#comprobar"><span>6</span>Comprobar</a>
+    <a href="#problemas"><span>?</span>Si algo falla</a>
+  </div>
+</nav>
+
+<main class="band">
+<div class="wrap">
+
+<section class="step" id="requisitos">
+  <div class="side">
+    <h2>Antes de empezar</h2>
+    <p>Forja corre entera en Docker: no instalas Python, OpenCascade ni nada más en tu equipo. Hacen falta Docker con el plugin <code>docker compose</code> (versión 2) y <code>git</code>.</p>
+    <p>La primera construcción descarga la imagen base de Python y las librerías de geometría, así que necesita internet y tarda varios minutos. Las siguientes reutilizan la caché y tardan segundos.</p>
+  </div>
+  <div class="req">
+    <div><b>2,6 GB</b><span>de disco para la imagen de Forja</span></div>
+    <div><b>8710 y 8711</b><span>puertos libres: visor por HTTP y por HTTPS</span></div>
+    <div><b>0,3 GB</b><span>de memoria en reposo; topes de 4 GB para Forja y 3 GB para el sandbox</span></div>
+    <div><b>3 contenedores</b><span>forja, forja-sandbox (sin red) y forja-https</span></div>
+  </div>
+</section>
+
+<section class="step" id="descargar">
+  <div class="side">
+    <div class="num"><span>1</span>Paso 1</div>
+    <h2>Descarga el código</h2>
+    <p>Clona el repositorio y entra en la carpeta. El archivo <code>.env</code> es opcional: dice qué carpeta de tu equipo puede abrir Forja en solo lectura (por defecto <code>./fuentes</code>, dentro del proyecto).</p>
+    <p class="note">Si tienes tus modelos STEP o STL en otra carpeta, edita <code>FORJA_FUENTES</code> en <code>.env</code> antes del paso 2.</p>
+  </div>
+  <div class="term">
+    <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~ — bash</span><button class="copy" data-copy="git clone https://github.com/elisaul77/forja.git&#10;cd forja&#10;cp .env.example .env">Copiar</button></div>
+<pre><span class="p">~$ </span><span class="c">git clone https://github.com/elisaul77/forja.git</span>
+<span class="d">Clonando en 'forja'...</span>
+<span class="p">~$ </span><span class="c">cd forja</span>
+<span class="p">~/forja$ </span><span class="c">cp .env.example .env</span>
+<span class="p">~/forja$ </span><span class="c">cat .env</span>
+<span class="d"># Carpeta de modelos que Forja puede abrir en solo lectura (/data/fuentes)</span>
+FORJA_FUENTES=./fuentes</pre>
+  </div>
+</section>
+
+<section class="step" id="arrancar">
+  <div class="side">
+    <div class="num"><span>2</span>Paso 2</div>
+    <h2>Construye la imagen y arranca los contenedores</h2>
+    <p>Un solo comando construye la imagen en 15 pasos y levanta los tres servicios. Al terminar, <code>docker compose ps</code> los muestra en marcha; el estado pasa de <code>health: starting</code> a <code>healthy</code> en menos de un minuto.</p>
+    <p class="note warn">Si aparece <code>Docker Compose requires buildx plugin to be installed</code>, no es un error: construye igual, solo más despacio. Instala <code>docker-buildx-plugin</code> si quieres la construcción rápida.</p>
+  </div>
+  <div class="side">
+    <div class="term">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash</span><button class="copy" data-copy="docker compose up -d --build">Copiar</button></div>
+<pre><span class="p">~/forja$ </span><span class="c">docker compose up -d --build</span>
+<span class="d"> Image forja-forja:latest Building
+Step 1/15 : FROM python:3.12-slim-bookworm
+Step 2/15 : RUN apt-get update &amp;&amp; apt-get install -y … libgl1 libglu1-mesa libgomp1 …
+Step 6/15 : RUN pip install --no-cache-dir -r /app/requirements.txt
+Step 8/15 : COPY app/ /app/
+…
+Step 14/15 : CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", …]</span>
+<span class="g">Successfully tagged forja-forja:latest
+ Image forja-forja:latest Built</span>
+ Network forja_default Created
+ Volume forja_secretos Created
+ Volume forja_caddy_data Created
+ Volume forja_staging Created
+<span class="g"> Container forja Started
+ Container forja-sandbox Started
+ Container forja-https Started</span></pre>
+    </div>
+    <div class="term">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash</span><button class="copy" data-copy="docker compose ps">Copiar</button></div>
+<pre><span class="p">~/forja$ </span><span class="c">docker compose ps</span>
+<span class="d">NAME            IMAGE                COMMAND                  SERVICE         CREATED         STATUS                            PORTS</span>
+forja           forja-forja:latest   "/app/entrypoint.sh …"   forja           5 seconds ago   Up 4 seconds (health: starting)   0.0.0.0:8710-&gt;8000/tcp, [::]:8710-&gt;8000/tcp
+forja-https     caddy:2.8-alpine     "caddy run --config …"   forja-https     5 seconds ago   Up 4 seconds                      80/tcp, 443/tcp, 2019/tcp, 443/udp, 0.0.0.0:8711-&gt;8711/tcp, [::]:8711-&gt;8711/tcp
+forja-sandbox   forja-forja:latest   "python -P -m sandbo…"   forja-sandbox   5 seconds ago   Up 4 seconds (health: starting)</pre>
+    </div>
+  </div>
+</section>
+
+<section class="step" id="enlace">
+  <div class="side">
+    <div class="num"><span>3</span>Paso 3</div>
+    <h2>Pide el enlace de configuración</h2>
+    <p>Una instalación nueva no tiene clave y no deja cambiar nada hasta que la crees. <code>configurar.sh</code> espera a que Forja responda (hasta unos 120 s) y te da un enlace con un código de un solo uso.</p>
+    <p>El mismo código queda en el registro del contenedor, y Forja lo repite cada 15 minutos mientras siga sin configurar. Un código vale al menos 15 minutos aunque alguien en la red pruebe códigos al azar.</p>
+    <p class="note">Cada instalación tiene su propio código. El de estas ventanas ya no vale: salió de una instalación de prueba que se borró.</p>
+  </div>
+  <div class="side">
+    <div class="term">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash</span><button class="copy" data-copy="sh scripts/configurar.sh">Copiar</button></div>
+<pre><span class="p">~/forja$ </span><span class="c">sh scripts/configurar.sh</span>
+Abre este enlace en el navegador para configurar Forja:
+
+    <span class="u">http://localhost:8710/#configurar=DAH7H-MYSZ8</span>
+
+El código deja de valer al configurar.</pre>
+    </div>
+    <div class="term">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash — registro</span><button class="copy" data-copy="docker compose logs forja">Copiar</button></div>
+<pre><span class="p">~/forja$ </span><span class="c">docker compose logs forja</span>
+<span class="d">forja  | INFO:     Started server process [1]
+forja  | INFO:     Waiting for application startup.</span>
+forja  | <span class="w">[acceso] Forja sin configurar. Abre http://localhost:8710/#configurar=DAH7H-MYSZ8 (código DAH7H-MYSZ8). Deja de valer al configurar.</span>
+<span class="d">forja  | StreamableHTTP session manager started
+forja  | INFO:     Application startup complete.
+forja  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)</span></pre>
+    </div>
+  </div>
+</section>
+
+<section class="step" id="clave">
+  <div class="side">
+    <div class="num"><span>4</span>Paso 4</div>
+    <h2>Crea la clave en la pantalla de configuración</h2>
+    <p>El enlace abre el visor con «Configura Forja». El código se lee y desaparece de la barra de direcciones antes de que nada lo vea.</p>
+    <ul class="plain">
+      <li><b>Generar una clave segura</b> (recomendado): 43 caracteres al azar.</li>
+      <li><b>Usar mi propia clave</b>: entre 20 y 128 caracteres, letras sin tilde, números y <code>. _ ~ -</code>.</li>
+    </ul>
+    <p>En la segunda pantalla la clave y el comando salen ocultos hasta que pulses «Mostrar». Cópialos y guárdalos en tu gestor de contraseñas: <b>Forja no vuelve a mostrar la clave.</b> «Ya la guardé» la borra de la página y deja este navegador con la sesión iniciada.</p>
+    <p class="note warn">Desde otro equipo por <code>http://</code> la clave viajaría sin cifrar, y la pantalla lo avisa. Usa <code>https://&lt;equipo&gt;:8711</code> o configura desde el propio equipo.</p>
+  </div>
+  <div class="shots">
+    <figure><img src="paso1.png" width="590" height="530" alt="Pantalla Configura Forja: código recibido con el enlace y elección entre generar una clave segura o usar una propia"><figcaption>El código llegó con el enlace; eliges cómo crear la clave.</figcaption></figure>
+    <figure><img src="paso2.png" width="590" height="608" alt="Pantalla Guarda tu clave: la clave y el comando de Claude Code ocultos con botones Mostrar, Copiar clave y Copiar comando"><figcaption>La clave y el comando, ocultos hasta «Mostrar».</figcaption></figure>
+    <figure class="wide"><img src="listo.jpg" width="1280" height="560" alt="Visor de Forja con el aviso Forja configurada. Este navegador ya tiene sesión"><figcaption>Después de «Ya la guardé»: Forja configurada y el navegador con sesión.</figcaption></figure>
+  </div>
+</section>
+
+<section class="step" id="agente">
+  <div class="side">
+    <div class="num"><span>5</span>Paso 5</div>
+    <h2>Conecta Claude Code por MCP</h2>
+    <p>Pega en una terminal el comando que copiaste en el paso 4. Lo registra una sola vez y sobrevive a los reinicios de Forja. El comando copiado empieza con un espacio para que la clave no quede en el historial del shell.</p>
+    <p>Luego pídele a tu agente que empiece con <code>ponerse_al_dia</code>: le devuelve piezas, requisitos e indicaciones pendientes en una llamada.</p>
+    <p class="note">Nunca le pegues la clave al agente en el chat ni le dejes leer el archivo del secreto. El comando de registro es el único sitio donde va.</p>
+  </div>
+  <div class="term">
+    <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~ — bash</span></div>
+<pre><span class="p">~$ </span><span class="c"> claude mcp add --transport http forja-http http://localhost:8710/mcp --header "X-Forja-Token: <span class="k">tu-clave</span>"</span>
+<span class="d"># el comando completo, con tu clave, sale de «Copiar comando» en el paso 4</span></pre>
+  </div>
+</section>
+
+<section class="step" id="comprobar">
+  <div class="side">
+    <div class="num"><span>6</span>Paso 6</div>
+    <h2>Comprueba que todo responde</h2>
+    <p>Abre <a href="http://localhost:8710">http://localhost:8710</a> en el navegador. <code>/salud</code> responde sin clave y dice qué versiones del núcleo geométrico están cargadas; <code>/acceso/estado</code> confirma que la clave ya existe.</p>
+    <p>Si vuelves a correr <code>configurar.sh</code>, solo te dice que ya está configurada y no muestra ningún código.</p>
+  </div>
+  <div class="term">
+    <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash</span><button class="copy" data-copy="curl -s http://localhost:8710/salud&#10;curl -s http://localhost:8710/acceso/estado&#10;sh scripts/configurar.sh">Copiar</button></div>
+<pre><span class="p">~/forja$ </span><span class="c">curl -s http://localhost:8710/salud</span>
+<span class="g">{"ok":true,"build123d":"0.13.0","ocp":"8.0.1.0.0","manifold3d":"3.5.4","trimesh":"5.1.0","fcl":"0.7.0.11"}</span>
+<span class="p">~/forja$ </span><span class="c">curl -s http://localhost:8710/acceso/estado</span>
+{"estado":"configurada","clave_fija":false,"sesion":false,"dispositivo":null}
+<span class="p">~/forja$ </span><span class="c">sh scripts/configurar.sh</span>
+Forja ya está configurada. Inicia sesión con tu clave en http://localhost:8710
+<span class="p">~/forja$ </span><span class="c">docker compose logs forja | grep acceso</span>
+forja  | [acceso] Forja sin configurar. Abre http://localhost:8710/#configurar=DAH7H-MYSZ8 (código DAH7H-MYSZ8). Deja de valer al configurar.
+<span class="g">forja  | [acceso] Forja configurada (dispositivo s_4be0a53acbf40090, ip=18cfb2)</span></pre>
+  </div>
+</section>
+
+<section id="problemas" style="padding-top:clamp(28px,4vw,48px);border-top:1px solid var(--line)">
+  <h2>Si algo falla, y el día a día</h2>
+  <div class="trouble">
+    <article>
+      <h3>Perdí la clave</h3>
+      <p>Desde una terminal del equipo, <code>clave.sh</code> borra la clave y cierra la sesión de todos los navegadores, y muestra un código nuevo solo en esa terminal. Después repites el paso 4 y vuelves a registrar el agente.</p>
+      <div class="term"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash</span><button class="copy" data-copy="sh scripts/clave.sh">Copiar</button></div>
+<pre><span class="p">~/forja$ </span><span class="c">sh scripts/clave.sh</span>
+Esto borra la clave del agente y cierra la sesión de todos los navegadores. Después configurarás Forja de nuevo y volverás a registrar el agente.
+Escribe RESTABLECER para continuar: <span class="c">RESTABLECER</span>
+<span class="g">Clave y sesiones borradas.</span>
+[acceso] Forja sin configurar. Abre http://localhost:8710/#configurar=HBV62-27RMG (código HBV62-27RMG). Deja de valer al configurar.</pre></div>
+    </article>
+    <article>
+      <h3>Se niega a restablecer desde un script</h3>
+      <p>A propósito: restablecer solo funciona con una persona en una terminal real, nunca desde una tubería, un cron ni un agente. Si después <code>configurar.sh</code> no encuentra código vigente, te pide <code>clave.sh codigo</code>.</p>
+      <div class="term"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash</span></div>
+<pre><span class="p">~/forja$ </span><span class="c">sh scripts/clave.sh &lt; /dev/null</span>
+<span class="e">scripts/clave.sh necesita una terminal real (entrada y salida). No se ha cambiado nada.</span>
+<span class="p">~/forja$ </span><span class="c">sh scripts/configurar.sh &lt; /dev/null</span>
+<span class="w">El registro de Forja no muestra un código vigente. Ejecuta en una terminal: sh scripts/clave.sh codigo</span></pre></div>
+    </article>
+    <article>
+      <h3>Docker no puede crear la red</h3>
+      <p>Pasa en equipos con muchos proyectos Docker: se agotan los rangos de direcciones. Borra las redes que ya no usa ningún contenedor, o amplía <code>default-address-pools</code> en <code>/etc/docker/daemon.json</code>.</p>
+      <div class="term"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash</span><button class="copy" data-copy="docker network prune">Copiar</button></div>
+<pre><span class="d"> Network forja_default Creating</span>
+<span class="e">failed to create network forja_default: Error response from daemon: all predefined address pools have been fully subnetted</span>
+<span class="p">~/forja$ </span><span class="c">docker network prune</span></pre></div>
+    </article>
+    <article>
+      <h3>Forja no responde</h3>
+      <p><code>configurar.sh</code> se rinde a los 120 s. Mira el estado de los contenedores y el registro; un puerto 8710 ocupado o poca memoria son las causas más comunes.</p>
+      <div class="term"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="t">~/forja — bash</span><button class="copy" data-copy="docker compose ps&#10;docker compose logs forja">Copiar</button></div>
+<pre><span class="e">Forja no responde en http://localhost:8710 tras unos 120 s. Mira «docker compose ps» y «docker compose logs forja».</span>
+<span class="p">~/forja$ </span><span class="c">docker compose ps</span>
+<span class="p">~/forja$ </span><span class="c">docker compose logs forja</span></pre></div>
+    </article>
+  </div>
+
+  <h3 style="margin:32px 0 10px">Mantenimiento</h3>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Para</th><th>Comando</th><th>Qué pasa con tus datos</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Para">Actualizar</td><td data-l="Comando"><code>git pull &amp;&amp; docker compose up -d --build</code></td><td data-l="Datos">Se conservan la clave, las sesiones y los documentos.</td></tr>
+      <tr><td data-l="Para">Reiniciar</td><td data-l="Comando"><code>docker compose restart forja</code></td><td data-l="Datos">Nada cambia; el agente sigue conectado sin volver a registrarlo.</td></tr>
+      <tr><td data-l="Para">Parar</td><td data-l="Comando"><code>docker compose down</code></td><td data-l="Datos">Se conservan; <code>up -d</code> lo vuelve a levantar igual.</td></tr>
+      <tr><td data-l="Para">Borrar todo</td><td data-l="Comando"><code>docker compose down -v</code></td><td data-l="Datos">Borra los volúmenes: clave y sesiones incluidas. Los documentos de <code>./documentos_data</code> quedan en la carpeta.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 style="margin:32px 0 10px">Qué queda instalado</h3>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Pieza</th><th>Qué hace</th><th>Dónde</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Pieza">forja</td><td data-l="Qué hace">Visor web, API y servidor MCP en <code>/mcp</code>.</td><td data-l="Dónde">puerto 8710</td></tr>
+      <tr><td data-l="Pieza">forja-sandbox</td><td data-l="Qué hace">Ejecuta los scripts de diseño del agente, sin red y sin acceso a la clave.</td><td data-l="Dónde">solo interno</td></tr>
+      <tr><td data-l="Pieza">forja-https</td><td data-l="Qué hace">Caddy con HTTPS para entrar desde el celular u otro equipo.</td><td data-l="Dónde">puerto 8711</td></tr>
+      <tr><td data-l="Pieza">secretos</td><td data-l="Qué hace">Volumen con la clave y las sesiones de navegador.</td><td data-l="Dónde">volumen Docker</td></tr>
+      <tr><td data-l="Pieza">documentos_data</td><td data-l="Qué hace">Tus piezas, cada una con su historial de versiones.</td><td data-l="Dónde">carpeta del proyecto</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer class="band foot">
+  <div class="wrap">
+    <p><a href="https://github.com/elisaul77/forja">Repositorio de Forja en GitHub</a> · <a href="https://github.com/elisaul77/forja/tree/main/docs/wiki">Documentación</a> · <a href="https://github.com/elisaul77/forja/blob/main/docs/wiki/guia/conectar-agente.md">Conectar un agente</a></p>
+    <p>Las salidas de consola vienen de una instalación limpia hecha el 10 de diciembre de 2026 desde GitHub (commit <code>15a606d</code>). Para la prueba corrió aislada en otros puertos; en estas ventanas se muestran los de serie (8710 y 8711) y los nombres de contenedor normales, y algunas líneas repetitivas de la construcción se abrevian con «…». Las capturas son de esa misma instalación y por eso muestran el puerto 8720.</p>
+  </div>
+</footer>
+
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const texto = b.dataset.copy;
+      const antes = b.textContent;
+      try {
+        await navigator.clipboard.writeText(texto);
+        b.textContent = 'Copiado';
+      } catch {
+        b.textContent = 'Selecciona y copia';
+      }
+      setTimeout(() => { b.textContent = antes; }, 1600);
+    });
+  }
+}
+</script>
+</body>
+</html>
