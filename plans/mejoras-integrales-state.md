@@ -86,7 +86,17 @@ CODEX: off (the review model gpt-6-astra is rejected by the account; owner must 
 - NEXT: KEY P4 «Acceso» screen (rotate key, list/revoke browsers) — planner refresh then backend (sonnet, M) + UI by Conductor; then P5 QR pairing, P6 CSP. Also A1 steps 2–4, A2, T1b, F-items, AR 2–6, Ola 3, docs F4–F10.
 
 ## Current (2026-12-14, resumed)
-- KEY P4 «Acceso» screen: planner refresh dispatched (planning-agent) → plans/mejoras-clave-p4-brief.md. Next: owner sees OQs → backend to implement-agent (sonnet) on branch phase-4-acceso + normal and security review → UI by Conductor.
+- KEY P4 «Acceso» screen, branch phase-4-acceso (nothing merged/pushed, live Forja not restarted). Brief plans/mejoras-clave-p4-brief.md; OQ-1..9 taken with the brief's defaults (owner informed, may veto).
+  - Backend 1823607 (sonnet): normal review (sonnet) APPROVED + security review (opus) APPROVED, no required changes. Implementer WARNINGS W1 (limiter dict cap 64), W2 (os.replace patch in test), W3 (/mcp new key asserted not-401) all ruled "acceptable" by both → OWNER ACCEPTANCE PENDING.
+  - 6858209 (haiku): ADR 0042 recovery wording fixed per security review (hijacked session can exhaust global cap; only `clave.sh restablecer` recovers; rotate first, then close others) + no-store asserts for 429/500.
+  - UI bda8c5f (Conductor): acceso-ajustes.js, bloqueSecreto shared from acceso.js, auth.markSessionClosed, button #fj-btn-acceso, CSS, tests/web/acceso-ajustes.test.mjs, e2e P4-1..6. web 385/385, e2e 24/24, captures seen (scratchpad cap/). Deviation: e2e P4-6 tests the no-session state, not clave_fija (unit-tested only). Review (opus, normal+security) dispatched.
+  - UI review (opus) round 0: NEEDS_REVISION implementation — [MAJOR] non-cancelable Esc closed the result dialog with the key on screen. Revision round 1/2: 4abeb4a (reopen on non-cancelable cancel and on close, also in P3 acceso.js; 401 retry bounded to one; e2e sends Esc twice) → re-review (opus) APPROVED, no required changes, 5 mutations caught, D1–D5 ruled acceptable. Reviewer MINOR (Esc while «Rotando…» loses the new key) fixed by Conductor in 9b4ef1f — web 389/389, e2e 24/24, NOT re-reviewed (small; say so at Gate 2).
+  - Follow-ups (MINOR): clave_fija disabled button has no e2e; Firefox/Safari Esc behaviour unobserved; mobile width and screen reader unobserved; ADR 0042 line 23 could mention the rotate-first order.
+  - docs-agent 509340e: wiki api-http, configuracion, conectar-agente, primeros-pasos + 2 bitácora entries; oracle 26/26. Found, not fixed: conectar-agente.md step 1 predates ADR 0041 (says the token is generated silently); scripts/e2e-ui.sh:16 header recommends the E2E_ARGS name filter that hangs ui-smoke; 5 stale guide pages unrelated to P4 (docs-caducos.sh).
+  - GATE 2 ASKED 2026-12-14: owner to accept W1–W3 and approve merge to main + push + live restart. Nothing merged, pushed or restarted.
+  - Residual risks listed by security for the owner: hijacked session can rotate/read key and exhaust cap; sessions survive rotation; no dir fsync; stale legacy file if unlink fails; reset vs rotation not mutually locked; in-memory limits; single-worker assumption.
+  - After UI review: owner accepts W1–W3 → Gate 2 (merge to main + push + live restart, Approve-tier; first live rotation is the owner's proof of os.replace on the real volume) → docs-agent update (wiki api-http, conectar-agente, configuracion, primeros-pasos, maybe guia/acceso.md).
+  - e2e note: never pass a name filter via E2E_ARGS (ui-smoke hangs).
 - Note: .claude/project-context.md is stale (says "never push", stdio MCP fallback, 19–30 tools; contradicted by ADR 0035 and the pushes). Do not quote it in briefs; refresh is docs F5.
 
 ## History (2026-12-09, resumed)
