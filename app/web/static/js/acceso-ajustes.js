@@ -94,6 +94,9 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
     let comandoQuitar = null;
     let cerrado = false;
     let reintento401 = false;
+    // Una rotación en vuelo cuenta como «clave en pantalla»: si el panel se cerrara ahora, la clave
+    // nueva ya existiría en el servidor y nadie la habría visto.
+    let rotando = false;
 
     const borrarClave = () => { clave = null; comandoRegistro = null; comandoQuitar = null; };
     const terminar = (resultado = "") => {
@@ -111,12 +114,12 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
     // vuelve a abrir; sin ella se limpia todo.
     const trasCierreNativo = () => {
       if (cerrado) return;
-      if (!clave) { terminar(); return; }
+      if (!clave && !rotando) { terminar(); return; }
       if (!dialogo.open) dialogo.showModal();
     };
     dialogo.oncancel = (e) => {
       e.preventDefault();
-      if (!clave) { terminar(); return; }
+      if (!clave && !rotando) { terminar(); return; }
       if (e.cancelable === false) setTimeout(trasCierreNativo, 0);
     };
     dialogo.onclose = trasCierreNativo;
@@ -317,7 +320,11 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
         confirmar.disabled = true;
         confirmar.textContent = "Rotando…";
         error.hidden = true;
+        cancelar.disabled = true;
+        rotando = true;
         const r = await pedir(fetchFn, "/acceso/clave/rotar", { method: "POST", cuerpo: { confirmar: true } });
+        rotando = false;
+        cancelar.disabled = false;
         if (cerrado) return;
         confirmar.disabled = false;
         confirmar.textContent = "Rotar la clave";

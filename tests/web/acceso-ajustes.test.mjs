@@ -399,3 +399,20 @@ test("401 al cerrar las demás con la clave en pantalla: la clave se queda y lo 
   assert.equal(titulo(doc), "Guarda tu clave nueva");
   assert.equal(enPantalla(doc).includes(TEXTOS_ACCESO.sesionCaidaConClave), true);
 });
+
+test("Esc mientras se rota: el panel no se cierra y la clave nueva llega a verse", async () => {
+  let soltar;
+  const { doc } = await abrir(base({ "POST /acceso/clave/rotar": () => new Promise((r) => { soltar = () => r(respuesta({ ...ROTADA })); }) }));
+  porTexto(doc, "Rotar la clave…").onclick();
+  const enVuelo = porTexto(doc, "Rotar la clave").onclick();
+  await tick();
+  assert.equal(porTexto(doc, "Cancelar").disabled, true, "no se cancela una rotación en vuelo");
+  dialogoDe(doc).oncancel({ cancelable: false, preventDefault() {} });
+  dialogoDe(doc).open = false;
+  dialogoDe(doc).onclose();
+  assert.equal(dialogoDe(doc).removed, undefined);
+  assert.equal(dialogoDe(doc).open, true);
+  soltar();
+  await enVuelo;
+  assert.equal(titulo(doc), "Guarda tu clave nueva");
+});
