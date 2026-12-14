@@ -2,8 +2,8 @@
 tipo: guia
 titulo: Primeros pasos: levantar Forja y abrir tu primera pieza
 estado: vigente
-revisado: 2026-12-08
-fuentes: docker-compose.yml, .env.example, app/main.py, app/web/index.html
+revisado: 2026-12-14
+fuentes: docker-compose.yml, .env.example, app/main.py, app/web/index.html, app/acceso.py, app/web/static/js/acceso-ajustes.js
 ---
 # Primeros pasos
 
@@ -29,6 +29,15 @@ Con un documento abierto, el botón **Piezas** muestra el árbol de piezas: pued
 En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejilla** muestra u oculta la cuadrícula del suelo, **Alambre** deja solo las aristas y **Explosionar** separa las piezas con un deslizador de 0 a 100 %.
 
 El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)).
+
+### Acceso: clave y sesiones de navegador
+
+El botón **Acceso** de la barra superior abre «Acceso a Forja». Sin sesión en este navegador, ofrece **Entrar con la clave**. Con sesión tiene dos secciones:
+
+- **Clave del asistente**: **Rotar la clave…** pide confirmación y muestra la clave nueva una vez, con los comandos para volver a registrar al agente ([Conectar un agente](conectar-agente.md)). Las sesiones de navegador siguen abiertas. Con `FORJA_TOKEN` fijado en el contenedor el botón está desactivado.
+- **Navegadores con sesión**: la lista de navegadores que entraron con la clave; el tuyo aparece como «Este navegador». Puedes cerrar uno, **Cerrar las demás sesiones** o **Cerrar todas, incluida esta**.
+
+Si rotas porque alguien pudo ver la clave, rota primero y cierra después las demás sesiones. Si rotar responde «Demasiados intentos» o perdiste el acceso, ejecuta `sh scripts/clave.sh restablecer` en el equipo de Forja. Las rutas están en [API HTTP](../referencia/api-http.md#acceso-sesiones-del-navegador).
 
 ## Qué puede salir mal
 
