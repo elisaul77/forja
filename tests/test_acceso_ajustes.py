@@ -392,6 +392,30 @@ def test_no_store_clave_fija_y_limite(monkeypatch):
     assert r.status_code == 409 and not _sin_no_store(r)
 
 
+def test_no_store_429_rotar(monkeypatch):
+    monkeypatch.setattr(clave, "_reloj", _Reloj())
+    _poner_clave()
+    token, _ = _sesion()
+    c = TestClient(app)
+    for _ in range(5):
+        assert _rotar(c, token).status_code == 200
+    r = _rotar(c, token)
+    assert r.status_code == 429 and not _sin_no_store(r)
+
+
+def test_no_store_500_rotar(monkeypatch):
+    _poner_clave()
+    token, _ = _sesion()
+
+    def roto(*a, **k):
+        raise OSError("disco de solo lectura")
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "replace", roto)
+        r = _rotar(TestClient(app), token)
+    assert r.status_code == 500 and not _sin_no_store(r)
+
+
 def test_lista_sin_datos_personales():
     _poner_clave()
     token, _ = _sesion()

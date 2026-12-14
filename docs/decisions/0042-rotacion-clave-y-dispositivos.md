@@ -39,10 +39,13 @@ El ADR 0039 (D-B) decidió que la clave del agente se pueda rotar desde el visor
 ## Consecuencias
 
 - Un asistente registrado con la clave anterior deja de conectar (401) hasta que la persona ejecuta los comandos mostrados (quitar y volver a añadir).
-- Una sesión de navegador secuestrada puede rotar la clave y dejar fuera al agente; el daño está acotado a 5 por hora y 10 en total, y se recupera rotando otra vez desde otra sesión o con `sh scripts/clave.sh restablecer`.
+- Una sesión de navegador secuestrada puede rotar la clave, leer la nueva en la respuesta, abrir más sesiones con ella y gastar el tope global de 10 rotaciones por hora; la rotación de la persona recibe entonces 429 durante hasta una hora. La única recuperación inmediata es `sh scripts/clave.sh restablecer` en el equipo de Forja. Si se sospecha de un compromiso, primero se rota y después se pulsa «Cerrar las demás sesiones»: cerrar sesiones sin rotar no basta, porque quien tiene la clave puede abrir sesiones nuevas.
 - Cerrar la única sesión sin tener la clave guardada solo se recupera con `sh scripts/clave.sh restablecer` en el equipo de Forja.
 - Con rotaciones simultáneas desde dos pestañas, una se queda con una clave ya muerta (gana la última).
 - La clave mostrada la ve cualquiera que mire la pantalla en ese momento o un agente que maneje el navegador de la persona; quien tiene acceso a Docker puede leer el archivo igualmente.
 - La IP del cliente detrás de Caddy sigue siendo compartida para los limitadores por IP; no afecta a la rotación.
 - No se comprobó en el volumen real que `os.replace` sustituya el archivo 0400 del volumen `secretos`: se razona por la semántica POSIX (decide el permiso del directorio, que es de uid 1000) y se prueba en un directorio temporal; si fallara, la ruta responde 500 y conserva la clave anterior.
+- El bloqueo `clave._lock` y los límites suponen un único worker de uvicorn (el `Dockerfile` arranca uno); con varios, la serialización y el tope global dejan de valer.
+- Los límites viven en memoria: un reinicio los borra y el tope empieza de cero.
+- Tras el `os.replace` no se hace fsync del directorio: después de un corte de luz la clave anterior puede volver; el agente con la clave nueva recibe 401 y hay que rotar otra vez.
 - Se comprueba con `tests/test_acceso_ajustes.py`, `tests/test_rutas_contrato.py` y `tests/test_mismo_origen.py`.
