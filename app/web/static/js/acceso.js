@@ -136,11 +136,20 @@ export function abrirConfiguracion({ doc = document, fetchFn = fetch, codigo = "
     const dialogo = nodo(doc, "dialog", "fj-dialogo fj-configurar");
     dialogo.setAttribute("aria-labelledby", "fj-configurar-titulo");
     // No se cierra con Esc: sin clave el visor no puede cambiar nada.
-    dialogo.oncancel = (e) => e.preventDefault();
     let clave = null;
     let comando = null;
+    let terminado = false;
+    // Un Esc sin gesto previo, o un segundo Esc seguido, llega como `cancel` NO cancelable y el
+    // navegador cierra igual: el diálogo se vuelve a abrir.
+    const reabrir = () => { if (!terminado && !dialogo.open) dialogo.showModal(); };
+    dialogo.oncancel = (e) => {
+      e.preventDefault();
+      if (e.cancelable === false) setTimeout(reabrir, 0);
+    };
+    dialogo.onclose = reabrir;
 
     const terminar = (configurada) => {
+      terminado = true;
       clave = null;
       comando = null;
       dialogo.replaceChildren();

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { auth } from "./_dom.mjs";
 
 const version = /\?v=(\d+)/.exec(readFileSync(new URL("../../app/web/index.html", import.meta.url), "utf8"))[1];
-const { abrirAcceso, pedir, tiempoRelativo, TEXTOS_ACCESO } = await import(`../../app/web/static/js/acceso-ajustes.js?v=${version}`);
+const { abrirAcceso, iniciarPanelAcceso, pedir, tiempoRelativo, TEXTOS_ACCESO } = await import(`../../app/web/static/js/acceso-ajustes.js?v=${version}`);
 const { TEXTOS } = await import(`../../app/web/static/js/acceso.js?v=${version}`);
 
 const CLAVE = "n".repeat(43);
@@ -254,7 +254,6 @@ test("cerrar las demás y cerrar todas: cuerpo exacto de cada una", async () => 
 
 test("rotar: un solo POST {confirmar:true} tras confirmar; clave oculta, dos comandos y «Ya la guardé» la borra", async () => {
   const copiado = [];
-  const guardado = { session: {}, local: {} };
   const { doc, de } = await abrir(base({
     "POST /acceso/clave/rotar": () => respuesta({ ...ROTADA }),
     "POST /acceso/dispositivos/cerrar-todas": () => respuesta({ cerradas: 2 }),
@@ -284,6 +283,17 @@ test("rotar: un solo POST {confirmar:true} tras confirmar; clave oculta, dos com
   assert.equal(dialogoDe(doc).removed, undefined);
   assert.equal(titulo(doc), "Guarda tu clave nueva");
 
+  // Segundo Esc seguido: el navegador no deja cancelarlo y cierra el diálogo por su cuenta.
+  // Chrome no siempre dispara `close` después: basta el `cancel` no cancelable para reabrir.
+  dialogoDe(doc).oncancel({ cancelable: false, preventDefault() {} });
+  dialogoDe(doc).open = false;
+  await tick();
+  assert.equal(dialogoDe(doc).open, true, "con la clave en pantalla el diálogo se vuelve a abrir");
+  dialogoDe(doc).open = false;
+  dialogoDe(doc).onclose();
+  assert.equal(dialogoDe(doc).open, true, "también si llega el evento close");
+  assert.equal(titulo(doc), "Guarda tu clave nueva");
+
   porTexto(doc, "Mostrar").onclick();
   assert.equal(enPantalla(doc).includes(CLAVE), true);
   await porTexto(doc, "Copiar clave").onclick();
@@ -302,7 +312,6 @@ test("rotar: un solo POST {confirmar:true} tras confirmar; clave oculta, dos com
   assert.equal(titulo(doc), "Acceso a Forja");
   assert.equal(enPantalla(doc).includes(CLAVE), false);
   assert.equal(JSON.stringify(doc.todos.filter((n) => vivos(doc).includes(n)).map((n) => n._texto)).includes(CLAVE), false);
-  assert.deepEqual(guardado, { session: {}, local: {} });
   // Ya sin clave, Esc cierra.
   dialogoDe(doc).oncancel({ preventDefault() {} });
   assert.equal(dialogoDe(doc).removed, true);
@@ -351,4 +360,42 @@ test("el visor nunca envía la clave: X-Forja-Token solo aparece en comentarios"
   }
   const fuente = readFileSync(new URL("acceso-ajustes.js", dir), "utf8");
   assert.equal(/innerHTML|sessionStorage|localStorage/.test(fuente), false);
+});
+
+test("401 que no se recupera: se pregunta el estado una sola vez más y no se insiste", async () => {
+  auth.markSessionOpen();
+  const { doc, de } = await abrir(base({ "GET /acceso/dispositivos": () => respuesta({ detail: "token requerido" }, 401) }));
+  assert.equal(de("GET /acceso/estado").length, 2);
+  assert.equal(de("GET /acceso/dispositivos").length, 2);
+  assert.deepEqual(alertas(doc), [TEXTOS_ACCESO.sesionCaida]);
+});
+
+test("cierre nativo sin clave en pantalla: se limpia todo y «Acceso» se puede volver a abrir", async () => {
+  const doc = documentoFalso();
+  const s = servidor(base());
+  const disparador = {};
+  iniciarPanelAcceso({ boton: disparador, doc, fetchFn: s.fetchFn, ubicacion: {}, ahora: () => AHORA });
+  const primera = disparador.onclick();
+  await tick();
+  const d1 = dialogoDe(doc);
+  d1.open = false;
+  d1.onclose();
+  await primera;
+  assert.equal(d1.removed, true);
+  assert.equal(d1.children.length, 0);
+  disparador.onclick();
+  await tick();
+  assert.equal(doc.todos.filter((n) => n.tag === "dialog").length, 2, "el botón abre un panel nuevo");
+});
+
+test("401 al cerrar las demás con la clave en pantalla: la clave se queda y lo explica", async () => {
+  const { doc } = await abrir(base({
+    "POST /acceso/clave/rotar": () => respuesta({ ...ROTADA }),
+    "POST /acceso/dispositivos/cerrar-todas": () => respuesta({ detail: "token requerido" }, 401),
+  }));
+  porTexto(doc, "Rotar la clave…").onclick();
+  await porTexto(doc, "Rotar la clave").onclick();
+  await porTexto(doc, "Cerrar las demás sesiones").onclick();
+  assert.equal(titulo(doc), "Guarda tu clave nueva");
+  assert.equal(enPantalla(doc).includes(TEXTOS_ACCESO.sesionCaidaConClave), true);
 });

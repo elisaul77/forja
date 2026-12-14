@@ -91,6 +91,11 @@ test("flujo completo: código del enlace → clave oculta → «Ya la guardé» 
   await porTexto(doc, "Copiar comando").onclick();
   assert.equal(copiado[0], ` ${COMANDO}`, "el comando copiado empieza con un espacio");
   assert.equal(await auth.requestSessionToken(), auth.SESSION_MARKER, "el navegador ya tiene sesión");
+  // Un cierre nativo (segundo Esc seguido) no se lleva la clave: el diálogo se vuelve a abrir.
+  const abierto = doc.todos.find((n) => n.tag === "dialog");
+  abierto.open = false;
+  abierto.onclose();
+  assert.equal(abierto.open, true);
   porTexto(doc, "Ya la guardé").onclick();
   assert.equal(await fin, true);
   const dialogo = doc.todos.find((n) => n.tag === "dialog");

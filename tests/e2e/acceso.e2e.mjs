@@ -138,6 +138,12 @@ test("P4-4. rotar: la clave nueva se ve una vez, la anterior deja de valer y la 
   await pagina.esperar(`${tituloAcceso} === 'Guarda tu clave nueva'`, 20000, "clave nueva");
   assert.match(await pagina.evaluar(`document.querySelector('dialog.fj-acceso .fj-configurar__secreto').textContent`), /^•+$/, "la clave nace oculta");
   await captura("p4-clave-nueva");
+  // Dos Esc seguidos: el segundo no se puede cancelar en Chrome; la clave debe seguir en pantalla.
+  for (let i = 0; i < 2; i += 1) {
+    for (const type of ["keyDown", "keyUp"]) await pagina.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  assert.equal(await pagina.evaluar(`document.querySelector('dialog.fj-acceso')?.open === true && ${tituloAcceso} === 'Guarda tu clave nueva'`), true, "Esc no cierra con la clave en pantalla");
   await pagina.evaluar(`${enAcceso("Mostrar")}.click()`);
   const nueva = await pagina.evaluar(`document.querySelector('dialog.fj-acceso .fj-configurar__secreto').textContent`);
   const formato = /^[A-Za-z0-9_-]{43}$/.test(nueva);

@@ -21,6 +21,8 @@ export const TEXTOS_ACCESO = {
   sospecha: "Si la rotaste porque alguien pudo ver la anterior, cierra ahora las demás sesiones: con la clave anterior se pudo abrir una.",
   propia: "Es tu sesión actual. Si no tienes la clave guardada, solo podrás recuperar el acceso con «sh scripts/clave.sh restablecer» en el equipo de Forja.",
   cerrada: "Sesión cerrada en este navegador.",
+  sesionCaida: "La sesión de este navegador ya no vale. Cierra esta ventana y vuelve a entrar con la clave.",
+  sesionCaidaConClave: "La sesión de este navegador ya no vale. Guarda primero la clave; después vuelve a entrar para cerrar las demás sesiones.",
 };
 
 const ORIGENES = { configuracion: "Primer arranque", clave: "Clave", vinculo: "Vínculo" };
@@ -91,6 +93,7 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
     let comandoRegistro = null;
     let comandoQuitar = null;
     let cerrado = false;
+    let reintento401 = false;
 
     const borrarClave = () => { clave = null; comandoRegistro = null; comandoQuitar = null; };
     const terminar = (resultado = "") => {
@@ -103,7 +106,20 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
       resolver(resultado);
     };
     // Con la clave en pantalla Esc no cierra: hay que confirmar con «Ya la guardé».
-    dialogo.oncancel = (e) => { e.preventDefault(); if (!clave) terminar(); };
+    // El navegador puede cerrar el diálogo por su cuenta: un Esc sin gesto previo, o un segundo
+    // Esc seguido, llega como `cancel` NO cancelable y cierra igual. Con la clave en pantalla se
+    // vuelve a abrir; sin ella se limpia todo.
+    const trasCierreNativo = () => {
+      if (cerrado) return;
+      if (!clave) { terminar(); return; }
+      if (!dialogo.open) dialogo.showModal();
+    };
+    dialogo.oncancel = (e) => {
+      e.preventDefault();
+      if (!clave) { terminar(); return; }
+      if (e.cancelable === false) setTimeout(trasCierreNativo, 0);
+    };
+    dialogo.onclose = trasCierreNativo;
 
     const marco = (tituloTexto, ...hijos) => {
       const caja = nodo(doc, "div", "fj-dialogo__form fj-acceso__vista");
@@ -134,6 +150,14 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
     const sesionPerdida = (r) => {
       if (r.status !== 401) return false;
       forgetSessionToken();
+      if (reintento401) {
+        // Ya se volvió a preguntar una vez y sigue el 401: no se insiste.
+        const b = cerrar();
+        marco(TEXTOS_ACCESO.titulo, alerta(TEXTOS_ACCESO.sesionCaida), acciones(b));
+        b.focus();
+        return true;
+      }
+      reintento401 = true;
       void cargar();
       return true;
     };
@@ -169,6 +193,7 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
       markSessionOpen();
       const lista = await pedir(fetchFn, "/acceso/dispositivos");
       if (cerrado || sesionPerdida(lista)) return;
+      reintento401 = false;
       gestion(estado.datos, lista.ok ? lista.datos?.dispositivos || [] : null, aviso);
     }
 
@@ -336,7 +361,7 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
         const r = await pedir(fetchFn, "/acceso/dispositivos/cerrar-todas", { method: "POST", cuerpo: { incluida_esta: false } });
         if (cerrado) return;
         demas.disabled = false;
-        if (!r.ok) { estadoCierre.textContent = r.error; return; }
+        if (!r.ok) { estadoCierre.textContent = r.status === 401 ? TEXTOS_ACCESO.sesionCaidaConClave : r.error; return; }
         const n = Number(r.datos?.cerradas) || 0;
         estadoCierre.textContent = n === 0 ? "No había más sesiones abiertas." : n === 1 ? "Se cerró 1 sesión." : `Se cerraron ${n} sesiones.`;
       };
