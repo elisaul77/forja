@@ -8,6 +8,8 @@
 - ``DELETE /acceso/sesion``: cierra la sesion de este navegador (siempre 204).
 - ``GET /acceso/dispositivos``; ``DELETE /acceso/dispositivos/{id}``;
   ``POST /acceso/dispositivos/cerrar-todas``.
+- ``POST /acceso/clave/rotar`` (ADR 0042, P4): con sesion abierta y ``confirmar``,
+  crea una clave nueva, la devuelve UNA vez y la anterior deja de valer.
 
 Los cuerpos se validan a mano (sin modelos de Pydantic): el 422 por defecto de
 FastAPI repite la entrada, y aqui la entrada es la clave. Los textos de error son
@@ -44,6 +46,9 @@ TEXTO_SIN_SESION = "Ese navegador ya no tiene sesión."
 TEXTO_CODIGO = "Código de configuración incorrecto."
 TEXTO_YA_CONFIGURADA = "Forja ya está configurada. Inicia sesión con tu clave."
 TEXTO_CLAVE_PROPIA = "La clave debe tener entre 20 y 128 caracteres: letras sin tilde, números y . _ ~ -"
+TEXTO_CONFIRMAR = "Confirma la rotación."
+TEXTO_CLAVE_FIJA = "La clave la fija FORJA_TOKEN en la configuración del contenedor; cámbiala allí."
+TEXTO_ROTACION_FALLIDA = "No se pudo guardar la clave nueva. La clave anterior sigue valiendo."
 _MODOS = ("generar", "propia")
 _SIN_CACHE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 _SAL = os.urandom(16)
@@ -264,3 +269,44 @@ async def cerrar_todas(request: Request, sesion: dict = Depends(auth.requiere_se
     if incluida:
         respuesta.headers.append("Set-Cookie", sesiones.cabecera_borrar(sesiones.es_https(request)))
     return respuesta
+
+
+@router.post("/acceso/clave/rotar", dependencies=[Depends(origen.host_permitido)])
+async def rotar_clave(request: Request, sesion: dict = Depends(auth.requiere_sesion_visor)) -> Response:
+    """ADR 0042. Orden: sesion (403/401) -> 415 -> cuerpo 400 -> confirmar 400 ->
+    409 (sin configurar, clave fija) -> 429 -> rotar. Solo una rotacion ejecutada
+    cobra el limitador; la clave solo sale en el cuerpo del 200."""
+    if not _es_json(request):
+        return _fijo(415, TEXTO_415)
+    try:
+        datos = await _leer_json(request)
+    except _Invalido as e:
+        return _fijo(e.codigo, e.detalle)
+    if datos.get("confirmar") is not True:
+        return _fijo(400, TEXTO_CONFIRMAR)
+    fuente = auth.fuente_clave()
+    if fuente is None:
+        return _fijo(409, TEXTO_SIN_CONFIGURAR)
+    if fuente == "entorno":
+        return _fijo(409, TEXTO_CLAVE_FIJA)
+    try:
+        valor = await run_in_threadpool(claves.rotar, sesion["id"])
+    except claves.ClaveFija:
+        return _fijo(409, TEXTO_CLAVE_FIJA)
+    except claves.SinConfigurar:
+        return _fijo(409, TEXTO_SIN_CONFIGURAR)
+    except claves.DemasiadasRotaciones as e:
+        return _fijo(429, auth.TEXTO_LIMITE.format(n=e.espera), **{"Retry-After": str(e.espera)})
+    except claves.ErrorDeEscritura as e:
+        log.error("[acceso] no se pudo rotar la clave (%s)", e)
+        return _fijo(500, TEXTO_ROTACION_FALLIDA)
+    log.info("[acceso] clave rotada (dispositivo %s)", sesion["id"])
+    return JSONResponse(
+        {
+            "clave": valor,
+            "comando_registro": claves.comando_registro(valor),
+            "comando_quitar": claves.comando_quitar(),
+            "url_mcp": claves.url_mcp(),
+        },
+        headers=_SIN_CACHE,
+    )

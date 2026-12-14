@@ -2,7 +2,7 @@
 tipo: referencia
 titulo: API HTTP de Forja
 estado: vigente
-revisado: 2026-12-08
+revisado: 2026-12-14
 fuentes: app/main.py, app/documents.py, app/ramas.py, app/fusion.py, app/historial_grafo.py, app/assembly_routes.py, app/design_routes.py, app/notes.py, app/perfiles.py, app/cupon.py, app/bridges.py, app/papelera_routes.py, app/galeria_ejemplos.py, app/agente.py, app/incorporar.py, app/errores_cliente.py, app/acceso.py, app/sesiones.py, app/limitador.py, app/auth.py, mcp_server/http_app.py
 ---
 # API HTTP
@@ -101,7 +101,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 
 ### Acceso (sesiones del navegador)
 
-Un navegador presenta la clave una vez y recibe una sesión propia, distinta de la clave ([ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md)). Todas las respuestas llevan `Cache-Control: no-store`. Los cuerpos son JSON y los errores, textos fijos que nunca repiten lo enviado.
+Un navegador presenta la clave una vez y recibe una sesión propia, distinta de la clave ([ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md)). Todas las respuestas de `/acceso/*`, y los 401 y 403 de los guardas de clave, llevan `Cache-Control: no-store`. Los cuerpos son JSON y los errores, textos fijos que nunca repiten lo enviado.
 
 | Ruta | Token | Qué hace |
 |---|---|---|
@@ -111,8 +111,11 @@ Un navegador presenta la clave una vez y recibe una sesión propia, distinta de 
 | `GET /acceso/dispositivos` | sí | `{"dispositivos": [{"id", "nombre", "origen", "creada", "ultimo_uso", "actual"}]}`, con fechas ISO-8601 en UTC; nunca huellas |
 | `DELETE /acceso/dispositivos/{id}` | sí | 204 (si es el propio navegador, también borra su cookie); 404 «Ese navegador ya no tiene sesión.» |
 | `POST /acceso/dispositivos/cerrar-todas` | solo sesión | `{"incluida_esta": bool}` → 200 `{"cerradas": n}`; con `incluida_esta`, también borra la cookie. La clave del agente sola da 401 |
+| `POST /acceso/clave/rotar` | solo sesión del navegador | `{"confirmar": true}` → 200 `{"clave", "comando_registro", "comando_quitar", "url_mcp"}`: la clave nueva sale solo en este cuerpo y la anterior deja de valer al instante, sin reiniciar; las sesiones de navegador siguen abiertas. 400 «Confirma la rotación.» (falta `confirmar: true`) o «Solicitud no válida.», 401 sin sesión, 403 si llega `X-Forja-Token` sin sesión (la clave del agente nunca se rota a sí misma), 409 «Forja aún no está configurada.» o «La clave la fija FORJA_TOKEN en la configuración del contenedor; cámbiala allí.», 415 «Envía los datos como JSON.», 429 «Demasiados intentos. Espera {n} segundos.» con `Retry-After`, 500 «No se pudo guardar la clave nueva. La clave anterior sigue valiendo.» (la anterior sigue válida) |
 
 La cookie es `forja_sesion`: `HttpOnly`, `SameSite=Strict`, `Path=/`, sin `Domain`, `Max-Age` de 400 días, y `Secure` solo si la página llegó por HTTPS (8711). Caduca tras 90 días sin uso. Una ruta con token la acepta solo con `Sec-Fetch-Site: same-origin` o, si el navegador no lo manda, en un `GET`/`HEAD` o con un `Origin` igual al `Host`; si no, 401 «token requerido». Si llega `X-Forja-Token`, solo cuenta la cabecera. Una cookie falsa, revocada o caducada recibe 401 y un `Set-Cookie` que la borra.
+
+Límite de rotaciones: 5 por hora y sesión, y 10 por hora en total. Solo una rotación ejecutada gasta cupo. Si agotas el cupo o pierdes el acceso, la salida es `sh scripts/clave.sh restablecer` en el equipo de Forja ([ADR 0042](../../decisions/0042-rotacion-clave-y-dispositivos.md)).
 
 Límite de intentos: 10 claves incorrectas **distintas** por IP y minuto, y 60 en total, por separado para la clave del agente (REST y `/mcp`) y para `POST /acceso/sesion`. Repetir la misma clave incorrecta no cuenta otra vez. Agotado el cupo, la respuesta es 429 «Demasiados intentos. Espera {n} segundos.» con `Retry-After`, pero solo para una clave incorrecta nueva: una clave correcta nunca se limita ni gasta cupo. La sesión no pasa por ese límite. Tras entrar por HTTPS (8711), el navegador no envía esa cookie `Secure` a la dirección HTTP plana (8710) del mismo equipo: usa 8711 de forma constante.
 

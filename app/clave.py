@@ -46,6 +46,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -138,6 +139,7 @@ def reiniciar() -> None:
         _estado.codigo = None
         _estado.fallos = 0
         _estado.huella = None
+        limite_rotacion.reiniciar()
         _estado.desde = 0.0
 
 
@@ -321,12 +323,10 @@ def validar_propia(valor: object) -> bool:
     return isinstance(valor, str) and _RE_PROPIA.fullmatch(valor) is not None
 
 
-def publicar(valor: str) -> None:
-    """Publica ``valor`` en ``auth.SECRET_FILE`` sin pisar nunca una clave:
-    temporal 0400 (``mkstemp`` en el mismo directorio, ``fsync``) y ``os.link``,
-    que falla con ``FileExistsError`` si ya hay una. El nombre final nunca se ve
-    vacio ni a medias. Nunca escribe el archivo legado. Crea el directorio (0700)
-    si falta. La rotacion (P4) lo reutiliza."""
+def _escribir_temporal(valor: str) -> Path:
+    """Escribe ``valor`` en un temporal 0400 junto a ``auth.SECRET_FILE`` (mismo
+    directorio, ``fsync``) y devuelve su ruta; quien llama debe borrarlo. Crea el
+    directorio (0700) si falta."""
     destino = auth.SECRET_FILE
     destino.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, temporal = tempfile.mkstemp(prefix=".forja_token-", dir=destino.parent)
@@ -336,9 +336,136 @@ def publicar(valor: str) -> None:
             f.write(valor.encode("ascii"))
             f.flush()
             os.fsync(f.fileno())
-        os.link(temporal, destino)
-    finally:
+    except BaseException:
         Path(temporal).unlink(missing_ok=True)
+        raise
+    return Path(temporal)
+
+
+def publicar(valor: str) -> None:
+    """Publica ``valor`` en ``auth.SECRET_FILE`` sin pisar nunca una clave:
+    temporal 0400 (``_escribir_temporal``) y ``os.link``, que falla con
+    ``FileExistsError`` si ya hay una. El nombre final nunca se ve vacio ni a
+    medias. Nunca escribe el archivo legado. Crea el directorio (0700) si falta."""
+    temporal = _escribir_temporal(valor)
+    try:
+        os.link(temporal, auth.SECRET_FILE)
+    finally:
+        temporal.unlink(missing_ok=True)
+
+
+# ------------------------------------------------------------------ rotacion (ADR 0042)
+
+ROTACIONES_POR_SESION = 5
+ROTACIONES_GLOBAL = 10
+VENTANA_ROTACION_S = 3600
+MAX_SESIONES_LIMITADAS = 64
+
+
+class ErrorRotacion(Exception):
+    """Base de los fallos de ``rotar``; nunca lleva la clave en su texto."""
+
+
+class ClaveFija(ErrorRotacion):
+    """``FORJA_TOKEN`` fija la clave: no se rota desde el visor."""
+
+
+class SinConfigurar(ErrorRotacion):
+    """No hay clave que rotar."""
+
+
+class DemasiadasRotaciones(ErrorRotacion):
+    def __init__(self, espera: int) -> None:
+        super().__init__("demasiadas rotaciones")
+        self.espera = espera
+
+
+class ErrorDeEscritura(ErrorRotacion):
+    """No se pudo guardar la clave nueva; la anterior sigue valiendo."""
+
+
+class _LimiteRotacion:
+    """Ventana deslizante en memoria: por id de sesion y global (no por IP)."""
+
+    def __init__(self) -> None:
+        self.por_sesion: dict[str, deque[float]] = {}
+        self.global_: deque[float] = deque()
+
+    @staticmethod
+    def _podar(cola: deque[float], ahora: float) -> None:
+        while cola and ahora - cola[0] >= VENTANA_ROTACION_S:
+            cola.popleft()
+
+    def espera(self, sesion_id: str) -> int | None:
+        ahora = _reloj()
+        self._podar(self.global_, ahora)
+        cola = self.por_sesion.get(sesion_id)
+        if cola is not None:
+            self._podar(cola, ahora)
+        esperas = []
+        if len(self.global_) >= ROTACIONES_GLOBAL:
+            esperas.append(self.global_[0] + VENTANA_ROTACION_S - ahora)
+        if cola is not None and len(cola) >= ROTACIONES_POR_SESION:
+            esperas.append(cola[0] + VENTANA_ROTACION_S - ahora)
+        if not esperas:
+            return None
+        return max(1, int(max(esperas)) + 1)
+
+    def cobrar(self, sesion_id: str) -> None:
+        ahora = _reloj()
+        self.global_.append(ahora)
+        if sesion_id not in self.por_sesion and len(self.por_sesion) >= MAX_SESIONES_LIMITADAS:
+            for k in [k for k, c in self.por_sesion.items() if not c or ahora - c[-1] >= VENTANA_ROTACION_S]:
+                del self.por_sesion[k]
+            if len(self.por_sesion) >= MAX_SESIONES_LIMITADAS:  # el tope global acota el resto
+                del self.por_sesion[min(self.por_sesion, key=lambda k: self.por_sesion[k][-1])]
+        self.por_sesion.setdefault(sesion_id, deque()).append(ahora)
+
+    def reiniciar(self) -> None:
+        self.por_sesion.clear()
+        self.global_.clear()
+
+
+limite_rotacion = _LimiteRotacion()
+
+
+def comando_quitar() -> str:
+    return "claude mcp remove forja-http"
+
+
+def rotar(solicitante_id: str) -> str:
+    """Sustituye la clave por una nueva y la devuelve. Serializada con ``_lock``;
+    ``os.replace`` en el mismo directorio: ninguna lectura ve la clave vacia o a
+    medias y la anterior deja de valer al volver. Si falla la escritura, la clave
+    anterior sigue intacta. Solo una rotacion ejecutada cobra el limitador. Nunca
+    registra ni pone la clave en un mensaje de error."""
+    with _lock:
+        fuente = auth.fuente_clave()
+        if fuente == "entorno":
+            raise ClaveFija("clave fija")
+        if fuente is None:
+            raise SinConfigurar("sin configurar")
+        espera = limite_rotacion.espera(solicitante_id)
+        if espera is not None:
+            raise DemasiadasRotaciones(espera)
+        valor = secrets.token_urlsafe(32)
+        temporal: Path | None = None
+        try:
+            temporal = _escribir_temporal(valor)
+            os.replace(temporal, auth.SECRET_FILE)
+            temporal = None
+        except OSError as exc:
+            raise ErrorDeEscritura(type(exc).__name__) from None
+        finally:
+            if temporal is not None:
+                temporal.unlink(missing_ok=True)
+        if fuente == "legado":
+            try:
+                auth.TOKEN_FILE.unlink(missing_ok=True)
+            except OSError as exc:
+                registro.warning("[acceso] no se pudo borrar el archivo de clave legado (%s)", type(exc).__name__)
+        limite_rotacion.cobrar(solicitante_id)
+        return valor
 
 
 def configurar(valor: str, nombre: str) -> tuple[str, dict[str, Any]] | None:

@@ -2,7 +2,7 @@
 tipo: guia
 titulo: Conectar un agente a Forja por MCP
 estado: vigente
-revisado: 2026-12-08
+revisado: 2026-12-14
 fuentes: mcp_server/server.py, mcp_server/client.py, app/auth.py, app/entrypoint.sh, docker-compose.yml
 ---
 # Conectar un agente a Forja
@@ -65,6 +65,7 @@ sequenceDiagram
 - El MCP deja de responder tras reiniciar el contenedor: el HTTP no guarda sesión, así que una llamada durante el reinicio falla una vez (conexión rechazada o 502) y la siguiente funciona sin reconectar. Comprueba `GET /salud`, espera al arranque y reintenta; el agente nunca te pide la clave. Si sigue caído, vuelve a registrarlo tú.
 - Si registraste Forja por `docker exec`: ese registro ya no funciona; consulta la nota de abajo.
 - El token lo escribes tú, una sola vez, a mano, en el comando de registro de tu propia terminal. Un agente nunca lo lee, lo imprime, lo copia ni lo pone en un comando que ejecuta. Nadie lo pega en un chat ni lo deja en un log o en el repositorio (ADR [0013](../../decisions/0013-sandbox-y-secretos.md)).
+- Rotar la clave: en el visor, botón **Acceso** de la barra superior → **Rotar la clave…** → confirma. La clave nueva se muestra una sola vez, enmascarada, con dos comandos para tu propia terminal: 1. `claude mcp remove forja-http` y 2. el `claude mcp add …` con la clave nueva. Pulsa **Ya la guardé** cuando los hayas ejecutado. La clave anterior deja de valer al instante, sin reiniciar; el agente queda sin acceso hasta que lo registres de nuevo. Si rotas porque alguien pudo ver la clave, rota primero y cierra después las demás sesiones ([Acceso desde el visor](primeros-pasos.md#acceso-clave-y-sesiones-de-navegador)). Si responde «Demasiados intentos» o perdiste el acceso, ejecuta `sh scripts/clave.sh restablecer` en el equipo de Forja. Con `FORJA_TOKEN` fijado en el contenedor el botón está desactivado ([ADR 0042](../../decisions/0042-rotacion-clave-y-dispositivos.md)).
 - Las acciones del visor que modifican algo y exigen token piden la clave en un cuadro de diálogo propio de Forja, no en el aviso del navegador; se conserva mientras dure la pestaña. Es la misma clave del registro. Otras acciones modifican sin pedirla (notas, trazos, indicaciones tuyas); la lista está en [API HTTP](../referencia/api-http.md#rutas-que-modifican-y-no-piden-token).
 
 ## Si registraste Forja por `docker exec`

@@ -44,6 +44,68 @@ export function conexionSinCifrar(ubicacion) {
   return ubicacion?.protocol === "http:" && !LOCAL.test(String(ubicacion.hostname || ""));
 }
 
+/**
+ * La clave, una sola vez: nace oculta, «Mostrar/Ocultar», «Copiar clave» y, debajo, cada comando
+ * con su «Copiar comando». Quien llama guarda la clave en SU cierre y la entrega por `leerClave`
+ * y `leer` (texto del comando, ya con el espacio inicial): al borrar esas variables aquí no queda nada.
+ * Devuelve `{ nodos, ver }` (los bloques a insertar y el botón que recibe el foco).
+ */
+export function bloqueSecreto(doc, { leerClave, comandos = [], portapapeles, etiquetaClave = "Clave de Forja" }) {
+  let visible = false;
+  const valorClave = nodo(doc, "code", "fj-configurar__secreto", OCULTA);
+  const filas = comandos.map((c) => ({ ...c, valor: nodo(doc, "code", "fj-configurar__comando") }));
+  const pintar = () => {
+    const clave = leerClave();
+    valorClave.textContent = visible && clave ? clave : OCULTA;
+    for (const f of filas) {
+      const texto = String(f.leer() || "").trim();
+      f.valor.textContent = visible || !clave ? texto : texto.split(clave).join(OCULTA.slice(0, 8));
+    }
+  };
+  const estado = nodo(doc, "p", "fj-configurar__estado");
+  estado.setAttribute("role", "status");
+  const copiar = async (texto) => {
+    try {
+      if (!portapapeles?.writeText) throw new Error("sin portapapeles");
+      await portapapeles.writeText(texto);
+      estado.textContent = TEXTOS.copiada;
+    } catch {
+      estado.textContent = TEXTOS.sinPortapapeles;
+    }
+  };
+
+  const bloqueClave = nodo(doc, "div", "fj-configurar__bloque");
+  const filaClave = nodo(doc, "div", "fj-configurar__fila");
+  const ver = boton(doc, "Mostrar");
+  ver.setAttribute("aria-pressed", "false");
+  ver.onclick = () => {
+    visible = !visible;
+    ver.textContent = visible ? "Ocultar" : "Mostrar";
+    ver.setAttribute("aria-pressed", String(visible));
+    pintar();
+  };
+  const copiarClave = boton(doc, "Copiar clave");
+  copiarClave.onclick = () => { const clave = leerClave(); return clave && copiar(clave); };
+  filaClave.append(valorClave);
+  const botonesClave = nodo(doc, "div", "fj-configurar__botones");
+  botonesClave.append(ver, copiarClave);
+  bloqueClave.append(nodo(doc, "span", "fj-configurar__etiqueta", etiquetaClave), filaClave, botonesClave);
+
+  const bloques = filas.map((f) => {
+    const bloque = nodo(doc, "div", "fj-configurar__bloque");
+    const copiarComando = boton(doc, "Copiar comando");
+    copiarComando.onclick = () => { const texto = f.leer(); return texto && copiar(texto); };
+    const botones = nodo(doc, "div", "fj-configurar__botones");
+    botones.append(copiarComando);
+    bloque.append(nodo(doc, "span", "fj-configurar__etiqueta", f.etiqueta), f.valor);
+    if (f.ayuda) bloque.append(nodo(doc, "p", "fj-dialogo__ayuda", f.ayuda));
+    bloque.append(botones);
+    return bloque;
+  });
+  pintar();
+  return { nodos: [bloqueClave, ...bloques, estado], ver };
+}
+
 /** Envía la configuración. Devuelve `{ ok, datos }` o `{ ok:false, error, status }` con el texto fijo del servidor. */
 export async function enviarConfiguracion(fetchFn, cuerpo) {
   let resp;
@@ -74,11 +136,20 @@ export function abrirConfiguracion({ doc = document, fetchFn = fetch, codigo = "
     const dialogo = nodo(doc, "dialog", "fj-dialogo fj-configurar");
     dialogo.setAttribute("aria-labelledby", "fj-configurar-titulo");
     // No se cierra con Esc: sin clave el visor no puede cambiar nada.
-    dialogo.oncancel = (e) => e.preventDefault();
     let clave = null;
     let comando = null;
+    let terminado = false;
+    // Un Esc sin gesto previo, o un segundo Esc seguido, llega como `cancel` NO cancelable y el
+    // navegador cierra igual: el diálogo se vuelve a abrir.
+    const reabrir = () => { if (!terminado && !dialogo.open) dialogo.showModal(); };
+    dialogo.oncancel = (e) => {
+      e.preventDefault();
+      if (e.cancelable === false) setTimeout(reabrir, 0);
+    };
+    dialogo.onclose = reabrir;
 
     const terminar = (configurada) => {
+      terminado = true;
       clave = null;
       comando = null;
       dialogo.replaceChildren();
@@ -238,62 +309,23 @@ export function abrirConfiguracion({ doc = document, fetchFn = fetch, codigo = "
       paso.append(nodo(doc, "p", "fj-configurar__marca", "◈ Forja · primer arranque"), t,
         nodo(doc, "p", "fj-configurar__texto", TEXTOS.introClave));
 
-      let visible = false;
-      const valorClave = nodo(doc, "code", "fj-configurar__secreto", OCULTA);
-      const valorComando = nodo(doc, "code", "fj-configurar__comando");
-      const pintar = () => {
-        valorClave.textContent = visible && clave ? clave : OCULTA;
-        valorComando.textContent = visible && comando ? comando.trim() : comando ? comando.trim().split(clave).join(OCULTA.slice(0, 8)) : "";
-      };
-      const estado = nodo(doc, "p", "fj-configurar__estado");
-      estado.setAttribute("role", "status");
-      const copiar = async (texto) => {
-        try {
-          if (!portapapeles?.writeText) throw new Error("sin portapapeles");
-          await portapapeles.writeText(texto);
-          estado.textContent = TEXTOS.copiada;
-        } catch {
-          estado.textContent = TEXTOS.sinPortapapeles;
-        }
-      };
-
-      const bloqueClave = nodo(doc, "div", "fj-configurar__bloque");
-      const filaClave = nodo(doc, "div", "fj-configurar__fila");
-      const ver = boton(doc, "Mostrar");
-      ver.setAttribute("aria-pressed", "false");
-      ver.onclick = () => {
-        visible = !visible;
-        ver.textContent = visible ? "Ocultar" : "Mostrar";
-        ver.setAttribute("aria-pressed", String(visible));
-        pintar();
-      };
-      const copiarClave = boton(doc, "Copiar clave");
-      copiarClave.onclick = () => clave && copiar(clave);
-      filaClave.append(valorClave);
-      const botonesClave = nodo(doc, "div", "fj-configurar__botones");
-      botonesClave.append(ver, copiarClave);
-      bloqueClave.append(nodo(doc, "span", "fj-configurar__etiqueta", "Clave de Forja"), filaClave, botonesClave);
-
-      const bloqueComando = nodo(doc, "div", "fj-configurar__bloque");
-      const copiarComando = boton(doc, "Copiar comando");
-      copiarComando.onclick = () => comando && copiar(comando);
-      const botonesComando = nodo(doc, "div", "fj-configurar__botones");
-      botonesComando.append(copiarComando);
-      bloqueComando.append(
-        nodo(doc, "span", "fj-configurar__etiqueta", "Conectar Claude Code"),
-        valorComando,
-        nodo(doc, "p", "fj-dialogo__ayuda", `Pégalo en una terminal. Al copiarlo empieza con un espacio, para que no quede en el historial del shell. Servidor MCP: ${datos.url_mcp || "/mcp"}`),
-        botonesComando,
-      );
-      pintar();
+      const secreto = bloqueSecreto(doc, {
+        leerClave: () => clave,
+        portapapeles,
+        comandos: [{
+          etiqueta: "Conectar Claude Code",
+          leer: () => comando,
+          ayuda: `Pégalo en una terminal. Al copiarlo empieza con un espacio, para que no quede en el historial del shell. Servidor MCP: ${datos.url_mcp || "/mcp"}`,
+        }],
+      });
 
       const acciones2 = nodo(doc, "div", "fj-dialogo__acciones");
       const listo = boton(doc, "Ya la guardé", "fj-btn fj-btn--primary");
       listo.onclick = () => terminar(true);
       acciones2.append(listo);
-      paso.append(bloqueClave, bloqueComando, estado, acciones2);
+      paso.append(...secreto.nodos, acciones2);
       dialogo.replaceChildren(paso);
-      ver.focus();
+      secreto.ver.focus();
     }
 
     dialogo.append(form);

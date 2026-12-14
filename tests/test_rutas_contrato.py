@@ -103,6 +103,7 @@ TABLA = (
     "Mount /static",
     "PATCH /documentos/{doc_id}/notas/{nota_id} origen:solo_desde_forja",
     "PATCH /documentos/{doc_id}/trazos/{trazo_id} origen:solo_desde_forja",
+    "POST /acceso/clave/rotar sesion origen:host_permitido",
     "POST /acceso/configurar origen:solo_desde_forja",
     "POST /acceso/dispositivos/cerrar-todas sesion origen:host_permitido",
     "POST /acceso/sesion origen:solo_desde_forja",
@@ -169,7 +170,7 @@ def _requiere_token(dependant) -> bool:
 def _requiere_sesion(dependant) -> bool:
     """ADR 0039: solo la sesion del navegador (cookie + mismo origen), sin la clave del agente."""
     return any(
-        (getattr(dep.call, "__module__", None) == "auth" and getattr(dep.call, "__name__", None) == "requiere_sesion")
+        (getattr(dep.call, "__module__", None) == "auth" and getattr(dep.call, "__name__", None) in ("requiere_sesion", "requiere_sesion_visor"))
         or _requiere_sesion(dep)
         for dep in dependant.dependencies
     )

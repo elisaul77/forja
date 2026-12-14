@@ -2,7 +2,7 @@
 tipo: referencia
 titulo: Configuración: variables de entorno, servicios y seguridad
 estado: vigente
-revisado: 2026-12-08
+revisado: 2026-12-14
 fuentes: docker-compose.yml, Dockerfile, .env.example, app/auth.py, app/bridges.py, app/documents.py, app/papelera.py, app/sandbox/protocolo.py, mcp_server/client.py, mcp_server/tools.py, app/errores_cliente.py, app/sesiones.py, app/formas.py
 ---
 # Configuración
@@ -20,7 +20,7 @@ Las variables de entorno, los servicios de `docker-compose.yml` y las reglas de 
 | `FORJA_PUBLIC_URL` | servicio `forja` | `http://localhost:8710` | Base con la que se componen `url_descarga` y `enlace_orca`; solo `http\|https://host[:puerto]`, cualquier otro valor vuelve al predeterminado sin fallar |
 | `FORJA_NOMBRES` | servicio `forja` | vacío | Nombres de equipo (separados por comas) con los que se entra a Forja además de IP, `localhost`, `forja.lan` y el de `FORJA_PUBLIC_URL`; las rutas que modifican sin clave rechazan cualquier otro `Host` ([ADR 0040](../../decisions/0040-mismo-origen-rutas-abiertas.md)) |
 | `FORJA_DATA_DIR` | proceso | `/data/documentos` | Directorio de datos ([formatos](formatos-de-datos.md)) |
-| `FORJA_TOKEN` | proceso | sin definir | Fija el token (las pruebas lo usan); si no, se genera uno |
+| `FORJA_TOKEN` | proceso | sin definir | Fija el token (las pruebas lo usan); si no, se genera uno. Con la clave fijada así, la pantalla «Acceso» no puede rotarla: el botón queda desactivado y `POST /acceso/clave/rotar` responde 409; se cambia en la configuración del contenedor ([ADR 0042](../../decisions/0042-rotacion-clave-y-dispositivos.md)) |
 | `FORJA_SECRET_FILE` | proceso | `/run/secrets/forja_token` | Ruta del secreto del token |
 | `FORJA_SESIONES_FILE` | proceso | `sesiones.json` junto a `FORJA_SECRET_FILE`; si ese directorio no existe, `.sesiones.json` en `FORJA_DATA_DIR` | Archivo de las sesiones del navegador: solo huellas SHA-256, permisos 0600; borrarlo cierra todas las sesiones ([ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md)) |
 | `FORJA_CENTINELA_DIR`, `FORJA_TOKEN_VIVO`, `FORJA_TEST_BACKEND`, `FORJA_TEST_BACKEND_DATOS` | solo pruebas | — | Los fija `tests/hermetico.sh` o `tests/conftest.py` (ver [Pruebas](../desarrollo/pruebas.md)); no son configuración de una instalación |

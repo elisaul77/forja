@@ -10,6 +10,7 @@ import { startLive } from "./live.js?v=20261208";
 import { iniciarAgente } from "./agente.js?v=20261208";
 import { iniciarPanelPerfil } from "./perfil.js?v=20261208";
 import { iniciarConfiguracion } from "./acceso.js?v=20261208";
+import { iniciarPanelAcceso } from "./acceso-ajustes.js?v=20261208";
 
 const tabs = new TabManager({
   tabsEl: document.getElementById("fj-tabs"),
@@ -319,12 +320,13 @@ async function abrirDesdeQueryParam() {
 }
 
 // ADR 0041: sin clave, el visor abre primero «Configura Forja».
-iniciarConfiguracion({
-  avisar: (texto) => {
-    feedback.hidden = false;
-    feedback.classList.remove("is-error", "is-aviso");
-    feedback.textContent = texto;
-  },
-});
+const avisarAcceso = (texto) => {
+  feedback.hidden = false;
+  feedback.classList.remove("is-error", "is-aviso");
+  feedback.textContent = texto;
+};
+iniciarConfiguracion({ avisar: avisarAcceso });
+// ADR 0042: «Acceso» rota la clave y cierra sesiones de navegadores.
+iniciarPanelAcceso({ boton: document.getElementById("fj-btn-acceso"), avisar: avisarAcceso });
 
 abrirDesdeQueryParam();
