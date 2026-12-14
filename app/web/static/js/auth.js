@@ -20,6 +20,12 @@ export function forgetSessionToken() {
   hasSession = false;
 }
 
+/** The person closed this browser's session on purpose: no "invalid key" notice next time. */
+export function markSessionClosed() {
+  hasSession = false;
+  rejected = false;
+}
+
 /** Record that a cookie session exists (e.g. the setup screen just opened one). */
 export function markSessionOpen() {
   hasSession = true;
