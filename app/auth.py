@@ -166,7 +166,9 @@ def error_limite(espera: int) -> HTTPException:
 
 
 def _no_autorizado(request: Request, borrar_cookie: bool) -> HTTPException:
-    cabeceras = {"Set-Cookie": sesiones.cabecera_borrar(sesiones.es_https(request))} if borrar_cookie else None
+    cabeceras = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+    if borrar_cookie:
+        cabeceras["Set-Cookie"] = sesiones.cabecera_borrar(sesiones.es_https(request))
     return HTTPException(status_code=401, detail=TEXTO_401, headers=cabeceras)
 
 
@@ -236,3 +238,18 @@ def requiere_sesion(request: Request) -> dict:
     if registro is None:
         raise _no_autorizado(request, borrar_cookie=invalida)
     return registro
+
+
+TEXTO_SOLO_VISOR = "La clave solo se rota desde el visor, con una sesión abierta."
+
+
+def requiere_sesion_visor(request: Request) -> dict:
+    """Browser session only, like `requiere_sesion`, but a request that carries an
+    `X-Forja-Token` header and no valid session gets 403 (the agent key can never
+    rotate itself). The header value is not evaluated and no limiter is charged."""
+    registro, invalida = sesion_de(request)
+    if registro is not None:
+        return registro
+    if request.headers.get("x-forja-token"):
+        raise HTTPException(status_code=403, detail=TEXTO_SOLO_VISOR, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
+    raise _no_autorizado(request, borrar_cookie=invalida)

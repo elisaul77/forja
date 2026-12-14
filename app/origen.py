@@ -122,6 +122,9 @@ def motivo_rechazo_estricto(host: str | None, metodo: str, sec_fetch_site: str |
     return None if _autoridad(_RE_ORIGIN, origin) == anfitrion else TEXTO_ORIGEN
 
 
+SIN_CACHE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+
+
 def _host_unico(request: Request) -> str | None:
     hosts = request.headers.getlist("host")
     return hosts[0] if len(hosts) == 1 else None  # ausente o repetido: ambiguo, se rechaza
@@ -136,14 +139,14 @@ def motivo_rechazo_peticion(request: Request) -> str | None:
 def host_permitido(request: Request) -> None:
     """Dependencia: solo el filtro de Host (rutas de /acceso, ADR 0040)."""
     if _host_valido(_host_unico(request)) is None:
-        raise HTTPException(status_code=403, detail=TEXTO_HOST)
+        raise HTTPException(status_code=403, detail=TEXTO_HOST, headers=SIN_CACHE)
 
 
 def solo_desde_forja(request: Request) -> None:
     """Dependencia de las rutas abiertas que modifican."""
     motivo = motivo_rechazo_peticion(request)
     if motivo is not None:
-        raise HTTPException(status_code=403, detail=motivo)
+        raise HTTPException(status_code=403, detail=motivo, headers=SIN_CACHE)
 
 
 def mismo_origen_estricto(request: Request) -> None:
@@ -152,4 +155,4 @@ def mismo_origen_estricto(request: Request) -> None:
         _host_unico(request), request.method, request.headers.get("sec-fetch-site"), request.headers.get("origin")
     )
     if motivo is not None:
-        raise HTTPException(status_code=403, detail=motivo)
+        raise HTTPException(status_code=403, detail=motivo, headers=SIN_CACHE)
