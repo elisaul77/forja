@@ -18,6 +18,7 @@ from build123d import (
     Cone,
     Cylinder,
     GeomType,
+    Location,
     Shape,
     Sphere,
     Torus,
@@ -25,6 +26,7 @@ from build123d import (
     export_step,
     import_step,
 )
+from OCP.gp import gp_Trsf
 from OCP.Standard import Standard_Failure
 
 # Fallos que OpenCascade/build123d dejan escapar (StdFail_NotDone hereda de
@@ -144,6 +146,43 @@ def combinar_nombrados(nombrados: dict[str, Shape]) -> Shape:
         figura.label = nombre
         hijos.append(figura)
     return Compound(children=hijos)
+
+
+def es_ubicacion(valor: Any) -> bool:
+    """True for a build123d ``Location`` (``Pos``/``Rot`` included)."""
+    return isinstance(valor, Location)
+
+
+def es_forma(valor: Any) -> bool:
+    return isinstance(valor, Shape)
+
+
+def colocar(shape: Shape, ubicacion: Location) -> Shape:
+    """A copy of ``shape`` placed at ``ubicacion`` (its own frame -> world)."""
+    return ubicacion * shape
+
+
+def copia(shape: Shape) -> Shape:
+    """Independent copy, free to become the child of another compound."""
+    return Location() * shape
+
+
+def matriz_relativa(origen: Location, destino: Location) -> list[float]:
+    """Row-major 3x4 rigid matrix that takes a piece from ``origen`` to ``destino``."""
+    trsf = (destino * origen.inverse()).wrapped.Transformation()
+    return [trsf.Value(fila, columna) for fila in (1, 2, 3) for columna in (1, 2, 3, 4)]
+
+
+def mover_rigido(shape: Shape, matriz: list[float]) -> Shape:
+    """``shape`` moved by a row-major 3x4 rigid matrix (checked by the caller)."""
+    trsf = gp_Trsf()
+    trsf.SetValues(*matriz)
+    return Location(trsf) * shape
+
+
+def agrupar(solidos: list[Shape]) -> Shape:
+    """Several solids as the single value of one named piece."""
+    return solidos[0] if len(solidos) == 1 else Compound(children=list(solidos))
 
 
 def export_to_step(shape: Shape, path: str | Path) -> None:

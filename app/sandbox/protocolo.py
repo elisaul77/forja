@@ -47,7 +47,11 @@ RESULTADO = "resultado.step"
 NOMBRES = "resultado.nombres.json"
 # A script that edits a reference mesh returns a mesh, not a B-rep.
 RESULTADO_MALLA = "resultado.stl"
-SALIDAS_ESPERADAS = (RESULTADO, NOMBRES, RESULTADO_MALLA)
+# Arrangements of the same pieces (ADR-0043): placements, plus the shapes that
+# are not a rigid copy of the main arrangement's.
+DISPOSICIONES = "resultado.disposiciones.json"
+DISPOSICIONES_FORMAS = "resultado.disposiciones.step"
+SALIDAS_ESPERADAS = (RESULTADO, NOMBRES, RESULTADO_MALLA, DISPOSICIONES, DISPOSICIONES_FORMAS)
 # Optional input next to `peticion.json`: the mesh `referencia()` hands the script.
 REFERENCIA = "referencia.stl"
 MAX_REFERENCIA_BYTES = 200 * 1024 * 1024
@@ -56,6 +60,7 @@ MAX_REFERENCIA_BYTES = 200 * 1024 * 1024
 # same 512 MB, so a bigger STEP never even gets written).
 MAX_RESULTADO_BYTES = 512 * 1024 * 1024
 MAX_NOMBRES_BYTES = 1024 * 1024
+MAX_DISPOSICIONES_BYTES = 4 * 1024 * 1024
 MAX_STDERR_BYTES = 64 * 1024
 MAX_MENSAJE_BYTES = 1024 * 1024
 

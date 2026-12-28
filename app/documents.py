@@ -34,6 +34,7 @@ import origen
 import cotas
 import cotas_geometria
 import deshacer
+import disposiciones
 import mallas
 import materiales
 import eventos
@@ -54,6 +55,7 @@ import mesh_parts
 import versioning
 import design_state
 from kernel import b123d_kernel, mesh
+from sandbox import protocolo
 
 router = APIRouter()
 
@@ -305,6 +307,10 @@ def calcular_revision(doc_id: str) -> str | None:
     # Fase 3a: el manifiesto del almacen de mallas (sha256 por cuerpo) entra en
     # la revision; sin almacen no aporta nada y la revision no cambia.
     sidecars = [("solidos.json", sidecar), *mallas.firma_revision(DOCUMENTOS_DIR, doc_id)]
+    # ADR-0043: a change of the plate alone is a new revision too.
+    clave = disposiciones.clave_en(geometria) if ruta.suffix.lower() in _STEP_EXTS else None
+    if clave is not None:
+        sidecars.append(("disposiciones", clave.encode()))
     return revision.calcular(geometria, ruta.suffix.lower() in _STEP_EXTS, sidecars)
 
 
@@ -756,6 +762,7 @@ def _ensayar_script(codigo: str, timeout: float, variables: dict[str, Any] | Non
         if analisis.solidos == 0:
             raise ValueError("script produjo una figura sin solidos")
         entradas = solids.construir_entradas(forma, nombres) or []
+        arreglos = disposiciones.medir(salida_temporal.parent, forma, entradas)
         medida = None
         if (variables or {}).get(REFERENCIA_VAR) is not None:
             medida = _desviacion_contra(variables, mesh.tessellate_para_exportar(forma))
@@ -774,6 +781,8 @@ def _ensayar_script(codigo: str, timeout: float, variables: dict[str, Any] | Non
                    for e in entradas[:60]],
         "mensaje": "ensayo: no se creó ni cambió ningún documento",
     }
+    if arreglos is not None:
+        respuesta["disposiciones"] = arreglos["informe"]
     if medida is not None:
         respuesta["desviacion"] = medida
     if documento_id is not None:
@@ -914,9 +923,12 @@ def _actualizar_documento_desde_script(
         analisis = b123d_kernel.analyze(nueva_shape)
         if analisis.solidos == 0:
             raise ValueError("script produjo una figura sin solidos")
+        entradas_nuevas = solids.construir_entradas(nueva_shape, nombres_ordenados)
+        arreglos = disposiciones.medir(tmp_dir, nueva_shape, entradas_nuevas)
         if verificar is not None:
             verificar(nueva_shape, nombres_ordenados)
         tomar_snapshot()
+        disposiciones.guardar(doc_id, salida_temporal, tmp_dir, arreglos)
         shutil.move(str(salida_temporal), str(ruta))
     except (cotas.CotaNoSigue, HTTPException):
         raise  # refused before any write: the file, the history and the registry stay as they were
@@ -939,12 +951,12 @@ def _actualizar_documento_desde_script(
     # `nueva_shape` is already the re-imported STEP shape (needed below for
     # note re-resolution too) — reuse it instead of importing the file a
     # second time (Phase 5A named solids).
-    solids.guardar(doc_id, solids.construir_entradas(nueva_shape, nombres_ordenados))
+    solids.guardar(doc_id, entradas_nuevas)
 
     if notas_previas is not None:
         _reresolver_notas(doc_id, nueva_shape, notas_previas)
 
-    return registro
+    return {**registro, **_con_disposiciones(doc_id)}
 
 
 def _actualizar_malla_desde_script(
@@ -1163,8 +1175,12 @@ def _crear_documento_desde_script(
     try:
         shutil.move(str(salida_temporal), str(destino))
         analisis, entradas = _analizar_con_solidos(destino, ext, nombres_ordenados)
+        if ext == ".step" and (tmp_dir / protocolo.DISPOSICIONES).is_file():
+            disposiciones.guardar(doc_id, destino, tmp_dir, disposiciones.medir(
+                tmp_dir, b123d_kernel.import_from_step(destino), entradas or []))
     except Exception as exc:  # noqa: BLE001 - unparsable geometry is a client error
         destino.unlink(missing_ok=True)
+        disposiciones.borrar(doc_id)
         raise HTTPException(status_code=422, detail=f"script invalido: {exc}") from exc
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -1187,11 +1203,53 @@ def _crear_documento_desde_script(
         ahora = datetime.now(timezone.utc)
         papelera.marcar_borrador(DOCUMENTOS_DIR, doc_id, ahora)
     confirmar_revision(doc_id, "documento_creado")
-    respuesta = {**registro, "revision": _revisiones.get(doc_id)}
+    respuesta = {**registro, "revision": _revisiones.get(doc_id), **_con_disposiciones(doc_id)}
     if borrador:
         expira = papelera.expiracion(destino.stat().st_mtime, {"creado": ahora.isoformat()})
         respuesta.update(_datos_de_borrador(expira))
     return respuesta
+
+
+AVISO_SIN_DISPOSICIONES = (
+    "el script declara disposiciones, pero esta geometría se cambió después por otra vía y ya no las tiene: "
+    "se usa la disposición principal. Vuelve a aplicar los parámetros para recalcularlas"
+)
+
+
+def _con_disposiciones(doc_id: str) -> dict[str, Any]:
+    """``{"disposiciones": informe}`` of the current geometry (ADR-0043), a warning when
+    the script declares arrangements this geometry no longer has, or nothing at all."""
+    informe = disposiciones.informe(doc_id, _files.get(doc_id))
+    if informe is not None:
+        return {"disposiciones": informe}
+    script = parametros.cargar(doc_id)["script"] or {}
+    codigo = script.get("codigo")
+    if codigo is None and "ruta" in script:
+        try:
+            codigo = _validar_ruta_permitida(script["ruta"]).read_text()
+        except (OSError, HTTPException):
+            codigo = None
+    if codigo and re.search(r"^def disposiciones\(", codigo, re.MULTILINE):
+        return {"aviso_disposiciones": AVISO_SIN_DISPOSICIONES}
+    return {}
+
+
+def _leer_en_disposicion(
+    doc_id: str, ruta: Path, pedida: str | None, para_imprimir: bool = False
+) -> tuple[Any, list[dict[str, Any]] | None, str | None]:
+    """``(shape, entradas, disposicion)`` of a STEP document in the arrangement asked for
+    (``None``: the main one; printing defaults to the plate). 404 for an unknown one."""
+    try:
+        elegida = disposiciones.resolver(doc_id, ruta, pedida, para_imprimir)
+    except disposiciones.DisposicionDesconocida as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    shape = b123d_kernel.import_from_step(ruta)
+    _exigir_geometria(shape)
+    entradas = solids.cargar(doc_id)
+    if elegida is None:
+        return shape, entradas, None
+    shape, entradas = disposiciones.forma(doc_id, ruta, elegida, shape, entradas or [])
+    return shape, entradas, elegida
 
 
 def _datos_de_borrador(expira: datetime) -> dict[str, Any]:
@@ -1807,6 +1865,7 @@ def obtener_documento(
     asignados = materiales.cargar(doc_id, _nombres_piezas(doc_id))
     if asignados:
         respuesta["materiales"] = asignados
+    respuesta.update(_con_disposiciones(doc_id))
     return respuesta
 
 
@@ -1817,15 +1876,19 @@ _VERSION_MALLA = "2"  # 2: LOD de vista para modelos grandes
 _CACHE_MALLAS = DOCUMENTOS_DIR / ".cache" / "mallas"
 
 
-def _ruta_cache_malla(doc_id: str, revision: str, components: bool) -> Path:
+def _ruta_cache_malla(doc_id: str, revision: str, components: bool, disposicion: str | None = None) -> Path:
     tipo = "piezas" if components else "stl"
+    if disposicion is not None:
+        tipo += "-" + hashlib.sha256(disposicion.encode()).hexdigest()[:12]
     return _CACHE_MALLAS / f"{doc_id}.{revision}.v{_VERSION_MALLA}.{tipo}"
 
 
-def _guardar_cache_malla(doc_id: str, revision: str, components: bool, contenido: bytes) -> None:
+def _guardar_cache_malla(
+    doc_id: str, revision: str, components: bool, contenido: bytes, disposicion: str | None = None
+) -> None:
     try:
         _CACHE_MALLAS.mkdir(parents=True, exist_ok=True)
-        destino = _ruta_cache_malla(doc_id, revision, components)
+        destino = _ruta_cache_malla(doc_id, revision, components, disposicion)
         tmp = destino.with_name(destino.name + f".tmp{os.getpid()}")
         tmp.write_bytes(contenido)
         os.replace(tmp, destino)
@@ -1852,25 +1915,43 @@ def _borrar_cache_malla(doc_id: str) -> None:
 
 @router.get("/documentos/{doc_id}/malla")
 def obtener_malla(
-    doc_id: str, components: bool = Query(default=False, alias="componentes")
+    doc_id: str,
+    components: bool = Query(default=False, alias="componentes"),
+    disposicion: str | None = Query(default=None, max_length=solids.NOMBRE_MAX_LEN),
 ) -> Response:
-    """Binary STL for the viewer, or an FJP1 envelope with per-piece ranges."""
+    """Binary STL for the viewer, or an FJP1 envelope with per-piece ranges.
+    ``disposicion`` (ADR-0043) asks for another arrangement of the same pieces."""
     if doc_id not in _registry:
         raise HTTPException(status_code=404, detail="documento no encontrado")
+    try:
+        disposicion = disposiciones.resolver(doc_id, _files.get(doc_id), disposicion)
+    except disposiciones.DisposicionDesconocida as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     tipo_mime = "application/vnd.forja.piezas" if components else "model/stl"
     revision = _revisiones.get(doc_id, "")
     if revision:
-        cache = _ruta_cache_malla(doc_id, revision, components)
+        cache = _ruta_cache_malla(doc_id, revision, components, disposicion)
         if cache.is_file():
             return Response(content=cache.read_bytes(), media_type=tipo_mime, headers={"X-Forja-Revision": revision, "X-Forja-Cache": "hit", "Cache-Control": "no-store"})
-    contenido = _calcular_malla(doc_id, components)
+    contenido = _calcular_malla(doc_id, components, disposicion)
     revision_final = _revisiones.get(doc_id, "")
     if revision and revision_final == revision:
-        _guardar_cache_malla(doc_id, revision, components, contenido)
+        _guardar_cache_malla(doc_id, revision, components, contenido, disposicion)
     return Response(content=contenido, media_type=tipo_mime, headers={"X-Forja-Revision": revision_final, "X-Forja-Cache": "miss", "Cache-Control": "no-store"})
 
 
-def _calcular_malla(doc_id: str, components: bool) -> bytes:
+def _malla_en_disposicion(doc_id: str, ruta: Path, components: bool, disposicion: str) -> bytes:
+    shape, entradas, _nombre = _leer_en_disposicion(doc_id, ruta, disposicion)
+    if not components:
+        return mesh.to_stl_bytes(mesh.tessellate_to_trimesh_con_caras_tolerante(shape, vista=True)[0])
+    info = b123d_kernel.analyze(shape)
+    return piece_mesh.from_step(
+        shape, entradas, metadata_available=True, bbox=list(info.bbox), volume=info.volumen,
+        allow_invalid_preview=not info.valido,
+    )
+
+
+def _calcular_malla(doc_id: str, components: bool, disposicion: str | None = None) -> bytes:
     with parametros.bloqueo(doc_id):
         # Deletion and geometry updates use the same per-document lock. Check
         # again after acquiring it so a request that waited behind a delete
@@ -1883,6 +1964,8 @@ def _calcular_malla(doc_id: str, components: bool) -> bytes:
             raise HTTPException(status_code=404, detail="archivo del documento no encontrado")
 
         ext = ruta.suffix.lower()
+        if disposicion is not None:
+            return _malla_en_disposicion(doc_id, ruta, components, disposicion)
         if ext in _STEP_EXTS:
             shape = b123d_kernel.import_from_step(ruta)
             _exigir_geometria(shape)
@@ -2107,8 +2190,13 @@ def descargar_documento(request: Request, doc_id: str, archivo: str) -> Response
         # user's data). HTTPExceptions raised here pass through untouched.
         try:
             if ext_origen in _STEP_EXTS:
-                shape = b123d_kernel.import_from_step(ruta)
-                entradas = solids.cargar(doc_id) if (formato == "3mf" or pieza) else None
+                # ADR-0043: what goes to the slicer is the plate, when there is one. A piece
+                # that is not on it (a reference body) still downloads from the main one.
+                shape, entradas, plato = _leer_en_disposicion(doc_id, ruta, None, para_imprimir=True)
+                if pieza and plato and not any(e["nombre"] == pieza for e in entradas or []):
+                    shape, entradas, plato = _leer_en_disposicion(doc_id, ruta, None)
+                if formato == "stl" and not pieza:
+                    entradas = None
             elif ext_origen in _STL_EXTS:
                 shape = mesh.load_stl(ruta)
                 entradas = mesh_parts.load(doc_id)
@@ -2276,6 +2364,7 @@ def exportar_documento(
     papel: str = Query(default="A4"),
     proyeccion: str = Query(default="tercer_angulo"),
     detalle: bool = Query(default=False),
+    disposicion: str | None = Query(default=None, max_length=solids.NOMBRE_MAX_LEN),
 ) -> dict[str, Any]:
     """Materialize a document under `DOCUMENTOS_DIR/exportados` and return its
     path + size (never the file bytes) — or, with `por_solido=true`, one file
@@ -2302,10 +2391,15 @@ def exportar_documento(
     if formato in planos.FORMATOS_PLANO:
         return _exportar_plano(doc_id, formato, vistas, escala, papel, proyeccion, detalle)
     with parametros.bloqueo(doc_id):
-        return _export_document_locked(doc_id, formato, por_solido)
+        resultado = _export_document_locked(doc_id, formato, por_solido, disposicion)
+        # Never a silent fallback to the assembled pose when a plate was declared.
+        aviso = _con_disposiciones(doc_id).get("aviso_disposiciones")
+        return {**resultado, "aviso_disposiciones": aviso} if aviso and formato != "step" else resultado
 
 
-def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict[str, Any]:
+def _export_document_locked(
+    doc_id: str, formato: str, por_solido: bool, disposicion: str | None = None
+) -> dict[str, Any]:
     if formato not in export_solidos.FORMATOS_SOPORTADOS:
         raise HTTPException(status_code=400, detail="formato no soportado (usar stl, step, 3mf, svg, pdf o dxf)")
 
@@ -2318,14 +2412,16 @@ def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict
 
     EXPORTADOS_DIR.mkdir(parents=True, exist_ok=True)
     ext_origen = ruta.suffix.lower()
+    if disposicion and ext_origen not in _STEP_EXTS:
+        raise HTTPException(status_code=404, detail=f"el documento no tiene la disposición '{disposicion}'")
+    para_imprimir = formato != "step"
 
     if formato == "3mf":
         destino = EXPORTADOS_DIR / f"{doc_id}.3mf"
         nombre_objeto = Path(registro["nombre"]).stem or "pieza"
+        elegida = None
         if ext_origen in _STEP_EXTS:
-            shape = b123d_kernel.import_from_step(ruta)
-            _exigir_geometria(shape)
-            entradas_3mf = solids.cargar(doc_id)
+            shape, entradas_3mf, elegida = _leer_en_disposicion(doc_id, ruta, disposicion, para_imprimir)
         else:
             shape = mesh.load_stl(ruta)
             entradas_3mf = mesh_parts.load(doc_id)
@@ -2336,7 +2432,10 @@ def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        if not por_solido:
+        if elegida:
+            resultado_3mf["disposicion"] = elegida
+        if not por_solido and elegida == disposiciones.resolver(doc_id, ruta, None, True):
+            # The token-free download always serves the print arrangement.
             resultado_3mf["descarga"] = (
                 f"/documentos/{doc_id}/descarga/{_slug_descarga(registro['nombre'])}.3mf"
             )
@@ -2375,14 +2474,15 @@ def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict
                 status_code=400,
                 detail="este documento no tiene desglose de solidos (solidos.json ausente)",
             )
-        shape = b123d_kernel.import_from_step(ruta)
-        _exigir_geometria(shape)
+        shape, entradas, elegida = _leer_en_disposicion(doc_id, ruta, disposicion, para_imprimir)
         directorio = EXPORTADOS_DIR / doc_id
         abiertas: list[str] = []
         mapa, nombres_inciertos = export_solidos.exportar_por_solido(
             shape, entradas, formato, directorio, abiertas=abiertas
         )
         respuesta: dict[str, Any] = {"directorio": str(directorio), "archivos": mapa}
+        if elegida:
+            respuesta["disposicion"] = elegida
         if nombres_inciertos:
             # Phase 5B fix-review: `solidos_por_indice` fell back to flat
             # `solido_N` naming (couldn't confidently match stored names to
@@ -2397,10 +2497,10 @@ def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict
     destino = EXPORTADOS_DIR / f"{doc_id}.{formato}"
 
     abiertas: list[str] = []
+    elegida = None
     if formato == "stl":
         if ext_origen in _STEP_EXTS:
-            shape = b123d_kernel.import_from_step(ruta)
-            _exigir_geometria(shape)
+            shape, _entradas, elegida = _leer_en_disposicion(doc_id, ruta, disposicion, para_imprimir)
             tri_mesh = mesh.tessellate_para_exportar(shape)
             destino.write_bytes(mesh.to_stl_bytes(tri_mesh))
         else:
@@ -2414,10 +2514,17 @@ def _export_document_locked(doc_id: str, formato: str, por_solido: bool) -> dict
                 status_code=400,
                 detail="no se puede exportar a STEP un documento importado como malla STL",
             )
-        shutil.copyfile(ruta, destino)
+        if disposicion:
+            shape, _entradas, elegida = _leer_en_disposicion(doc_id, ruta, disposicion)
+        if elegida:
+            b123d_kernel.export_to_step(shape, destino)
+        else:
+            shutil.copyfile(ruta, destino)
 
     resultado: dict[str, Any] = {"ruta": str(destino), "tamano_bytes": destino.stat().st_size}
-    if formato == "stl":
+    if elegida:
+        resultado["disposicion"] = elegida
+    if formato == "stl" and elegida == disposiciones.resolver(doc_id, ruta, None, True):
         resultado["descarga"] = (
             f"/documentos/{doc_id}/descarga/{_slug_descarga(registro['nombre'])}.stl"
         )
@@ -2708,6 +2815,7 @@ def _purgar_archivos(doc_id: str) -> dict[str, Any]:
     notes.ruta_notas(doc_id).unlink(missing_ok=True)
     papelera.borrar_estado(DOCUMENTOS_DIR, doc_id)
     solids.borrar(doc_id)
+    disposiciones.borrar(doc_id)
     materiales.borrar(doc_id)
     design_state.path(doc_id).unlink(missing_ok=True)
     shutil.rmtree(DOCUMENTOS_DIR / ".design-assets" / doc_id, ignore_errors=True)

@@ -369,6 +369,11 @@ def ejecutar_script(
                     datos = None  # untrusted side channel: flat naming, as for bad content
                 if isinstance(datos, bytes):
                     nombres_ordenados = _validar_nombres(datos.decode("utf-8", "replace"))
+                # ADR-0043: copied next to the STEP; `disposiciones.medir` checks the content.
+                leer_salida(dir_fd, protocolo.DISPOSICIONES, protocolo.MAX_DISPOSICIONES_BYTES,
+                            tmp_dir / protocolo.DISPOSICIONES)
+                leer_salida(dir_fd, protocolo.DISPOSICIONES_FORMAS, protocolo.MAX_RESULTADO_BYTES,
+                            tmp_dir / protocolo.DISPOSICIONES_FORMAS)
             except SalidaRechazada as exc:
                 raise ScriptError(f"salida rechazada: {exc}") from exc
         finally:

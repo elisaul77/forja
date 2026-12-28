@@ -310,17 +310,20 @@ def run_query(doc_id, q, parts, design, progress):
     if q.kind == "fdm":
         if min(q.bed) <= 0:
             raise ValueError("Cama debe tener dimensiones positivas")
+        plated, disposicion = geo.print_objects(doc_id)
         chosen = {
             n: m
-            for n, m in parts.items()
+            for n, m in plated.items()
             if design.parts.get(n, ds.PartRole()).role == "design"
             and (not q.piece or n == q.piece)
         }
         if not chosen:
             raise ValueError("Sin piezas imprimibles seleccionadas")
-        return analysis.print_check(
-            chosen, q.nozzle, q.bed, q.angle, design.print_rotations, progress
+        report = analysis.print_check(
+            chosen, q.nozzle, q.bed, q.angle,
+            None if disposicion else design.print_rotations, progress
         )
+        return {**report, "disposicion": disposicion} if disposicion else report
     if q.kind == "orientations":
         return analysis.orientations(a, q.bed)
     if q.kind == "compare":

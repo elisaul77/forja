@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field
 import assemblies
 import auth
 import avisos as _avisos
+import disposiciones
 import documents
 import eventos
 import git_store
@@ -288,7 +289,8 @@ def _plan_por_piezas(c: _Conflictos, o: dict[str, bytes], a: dict[str, bytes],
     return plan
 
 
-def _reconstruir(codigo: str, variables: dict | None, valores: dict, timeout: float | None) -> tuple[bytes, bytes]:
+def _reconstruir(doc_id: str, codigo: str, variables: dict | None, valores: dict,
+                 timeout: float | None) -> tuple[bytes, bytes]:
     """Run the merged script in the sandbox (same path as `parametros`)."""
     from kernel import b123d_kernel
     salida, nombres = scripts_runner.ejecutar_script(
@@ -299,6 +301,10 @@ def _reconstruir(codigo: str, variables: dict | None, valores: dict, timeout: fl
         if b123d_kernel.analyze(forma).solidos == 0:
             raise FusionInvalida("el script fusionado produjo una figura sin solidos")
         entradas = solids.construir_entradas(forma, nombres)
+        try:
+            disposiciones.guardar(doc_id, salida, salida.parent, disposiciones.medir(salida.parent, forma, entradas))
+        except ValueError as exc:
+            raise FusionInvalida(f"disposiciones del script fusionado: {exc}") from exc
         return salida.read_bytes(), json.dumps(entradas).encode()
     finally:
         shutil.rmtree(salida.parent, ignore_errors=True)
@@ -539,7 +545,8 @@ def planificar(doc_id: str, archivos_a: dict[str, bytes], fuente_a: dict[str, by
                               "con el script fusionado las sustituye por lo que produce el script.")
             meta_res.pop("geometria_editada", None)
             try:
-                resultado[geo], resultado["solidos.json"] = _reconstruir(texto_str, variables, valores, timeout)
+                resultado[geo], resultado["solidos.json"] = _reconstruir(
+                    doc_id, texto_str, variables, valores, timeout)
             except (scripts_runner.ScriptError, scripts_runner.ScriptTimeoutError) as exc:
                 c.lista.append({"tipo": "construccion", "clave": "script.py",
                                 "mensaje": f"el script fusionado no construye: {exc}"})

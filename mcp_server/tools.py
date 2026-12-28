@@ -75,6 +75,10 @@ def resumen_documento(
     estante de 2 mm o una alfombra nunca cae aca, solo un residuo casi nulo
     de una operacion booleana).
 
+    `disposiciones` (solo si el script las declara): `{principal, impresion,
+    disposiciones: [{nombre, piezas, medidas, ausentes, ...}], desajustes,
+    sin_usar}`.
+
     `materiales` (solo si alguna pieza tiene uno, fdm-D):
     `{pieza: {material?, color?, extrusor?}}`; cambiarlos con
     `parametros(id, materiales={...})`.
@@ -149,6 +153,17 @@ def ejecutar_script(
     hablan de "silla_1" en vez de "solido 14". Los nombres solo admiten
     letras/numeros/`_`/`-`/tildes/enye, unicos, maximo 64 caracteres.
 
+    DISPOSICIONES (mismas piezas puestas y en el plato, UN solo documento;
+    nunca dos documentos con la misma pieza): `construir(p)` devuelve cada
+    pieza una vez, en su sistema propio, y `disposiciones(p, piezas)` devuelve
+    `{"puesta": {"peto": Pos(0,0,60), ...}, "plato": {"peto": Pos(-60,0,0),
+    ...}}`. Una posicion (`Pos`/`Rot`) coloca `piezas[nombre]` sin poder
+    cambiarla; una pieza flexible da su forma ya colocada en vez de posicion
+    (Forja avisa en `desajustes` si no coincide en solidos o volumen). Una
+    pieza que no aparece esta ausente ahi (la muneca en el plato). La primera
+    es la principal (notas, cotas, STEP); la que empieza por «plato» es la que
+    se revisa, se exporta y va a Orca.
+
     Se ejecuta en un subproceso aislado con limite de tiempo (`timeout`
     segundos, 30 por defecto) para que un script que se cuelgue nunca
     bloquee el servidor. Prefiere UN solo `ejecutar_script` con la pieza
@@ -211,6 +226,7 @@ def exportar(
     papel: str | None = None,
     proyeccion: str | None = None,
     detalle: bool = False,
+    disposicion: str | None = None,
 ) -> dict[str, Any]:
     """Exporta un documento a `stl`, `step`, `3mf` o un plano tecnico
     `svg`, `pdf`, `dxf` (solo lectura: no toca el documento ni su historial).
@@ -243,6 +259,10 @@ def exportar(
     el campo falta cuando todas las mallas son cerradas. Es solo un aviso: el
     archivo se escribe igual.
 
+    `disposicion`: cual exportar si el documento tiene varias. Por defecto
+    `stl`/`3mf` usan la de impresion (la que empieza por «plato») y `step` la
+    principal; la respuesta la nombra.
+
     `por_solido=true` (documentos STEP o STL incorporados con piezas con
     nombre; para `stl`/`step`): exporta UN archivo por pieza nombrada en vez de un unico
     archivo para todo el documento. Piezas geometricamente identicas (p.ej.
@@ -271,10 +291,11 @@ def exportar(
         papel=papel,
         proyeccion=proyeccion,
         detalle=detalle,
+        disposicion=disposicion,
     )
 
 
-def check_colisiones(id: str, tolerancia_mm3: float = 0.5) -> dict[str, Any]:
+def check_colisiones(id: str, tolerancia_mm3: float = 0.5, disposicion: str | None = None) -> dict[str, Any]:
     """Revisa un documento STEP con solidos nombrados en busca de choques,
     piezas partidas y piezas flotantes (Fase 5B). Solo devuelve problemas:
     `{choques: [{a, b, vol}], partidas: [{pieza, solidos}], flotantes:
@@ -288,9 +309,10 @@ def check_colisiones(id: str, tolerancia_mm3: float = 0.5) -> dict[str, Any]:
     campo `_mas` (p.ej. `choques_mas`); fallos puntuales del kernel booleano
     en un par especifico se reportan en `errores` sin abortar el resto.
     Solo disponible para documentos STEP con `solidos.json` (no malla STL);
-    en otro caso devuelve `{error: true, mensaje}`.
+    en otro caso devuelve `{error: true, mensaje}`. `disposicion`: otra que no
+    sea la principal (p.ej. `plato`, donde todo sale como flotante).
     """
-    return client.check_colisiones(id, tolerancia_mm3=tolerancia_mm3)
+    return client.check_colisiones(id, tolerancia_mm3=tolerancia_mm3, disposicion=disposicion)
 
 
 def cupon(
@@ -326,6 +348,7 @@ def percibir(
     resolucion: int = 40,
     solidos: list[str] | None = None,
     proximidad_mm: float = 5.0,
+    disposicion: str | None = None,
 ) -> dict[str, Any]:
     """Percepcion espacial como TEXTO compacto (Fase 5E) -- relaciones
     medidas (que toca a que, a cuanto), no una imagen para interpretar.
@@ -376,6 +399,7 @@ def percibir(
         resolucion=resolucion,
         solidos=solidos,
         proximidad_mm=proximidad_mm,
+        disposicion=disposicion,
     )
 
 
@@ -447,7 +471,8 @@ def parametros(
 
 
 def check_fdm(
-    id: str, boquilla: float = 0.4, cama: str = "220x220x250", angulo_max: float = 45.0
+    id: str, boquilla: float = 0.4, cama: str = "220x220x250", angulo_max: float = 45.0,
+    disposicion: str | None = None,
 ) -> dict[str, Any]:
     """Revision de imprimibilidad FDM (Fase 5C) ANTES de laminar, por solido
     con nombre, cada pieza tal como se imprimiria sola (su orientacion
@@ -470,8 +495,9 @@ def check_fdm(
     horizontal) o `partir_para_cama` (no cabe en ninguna orientacion).
 
     Solo documentos STEP con solidos con nombre; si no, `{error, mensaje}`.
+    Con disposiciones revisa la de impresion («plato»), salvo que pidas otra.
     """
-    return client.check_fdm(id, boquilla=boquilla, cama=cama, angulo_max=angulo_max)
+    return client.check_fdm(id, boquilla=boquilla, cama=cama, angulo_max=angulo_max, disposicion=disposicion)
 
 
 def leer_notas(id: str, detalle: bool = False) -> Any:
@@ -595,6 +621,7 @@ def captura(
     explosion: float = 0.0,
     foco: list[float] | None = None,
     radio: float | None = None,
+    disposicion: str | None = None,
 ) -> list[Any] | dict[str, Any]:
     """Renderiza una imagen PNG (Fase 5B, reemplaza el stub de la Fase 3) del
     documento: un z-buffer por pixel en numpy (sin GPU/OpenGL, sin
@@ -619,6 +646,8 @@ def captura(
     juntos. Si el punto no ve ninguna pieza, sale el encuadre general y la
     leyenda lo dice (nunca una imagen vacía). Sin ellos, la vista de siempre.
 
+    `disposicion`: otra que no sea la principal (p.ej. `plato`).
+
     Devuelve una imagen (bloque de contenido MCP), o
     `{error: true, mensaje}` si el documento no existe, no tiene desglose de
     solidos, o algun nombre en `solidos` no existe en el documento.
@@ -636,6 +665,7 @@ def captura(
         explosion=explosion,
         foco=foco,
         radio=radio,
+        disposicion=disposicion,
     )
     if "error" in resultado:
         return resultado
@@ -1055,7 +1085,8 @@ def verificar_requisitos(id: str) -> dict[str, Any]:
 
 def revisar_impresion(id: str, boquilla: float = 0.4, cama: str = "220x220x250") -> dict[str, Any]:
     """Revision «como impresor» en una pasada: check_fdm + check_colisiones
-    + verificar_requisitos. Devuelve `{veredicto, problemas, los_mas_graves
+    + verificar_requisitos (y, con disposiciones, el plato: choques, si cabe
+    en la cama y piezas que no se imprimen). Devuelve `{veredicto, problemas, los_mas_graves
     (3, con detalle), resto, sugerencias}`. Usala antes de exportar o cuando
     el usuario pregunte si ya se puede imprimir. Para la carga que aguanta,
     `resistencia`."""

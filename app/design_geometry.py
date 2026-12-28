@@ -5,8 +5,12 @@ import numpy as np
 import trimesh
 from scipy.spatial.transform import Rotation
 from scipy.spatial import cKDTree
+import disposiciones
+import export as exporter
+import formas
 import incorporar
 import naming
+import solids
 from kernel import mesh as kernel_mesh
 
 MAX_FACES = 500000
@@ -23,6 +27,19 @@ def objects(doc_id):
             for n, ss in groups.items()
         }
     return dict(incorporar._mesh_objects(doc_id, path, None))
+
+
+def print_objects(doc_id):
+    """``(parts, disposicion)`` as they go to the printer: the plate when the
+    document has one (ADR-0043), else the main arrangement and ``None``."""
+    path = incorporar._ruta_doc(doc_id)
+    chosen = disposiciones.resolver(doc_id, path, None, para_imprimir=True)
+    if chosen is None:
+        return objects(doc_id), None
+    main = formas.cargar(doc_id, path)
+    shape, entries = disposiciones.forma(doc_id, path, chosen, main, solids.cargar(doc_id) or [])
+    named, _uncertain = exporter.objetos_3mf(shape, entries)
+    return dict(named), chosen
 
 
 def signature(m):

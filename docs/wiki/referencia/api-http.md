@@ -35,6 +35,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `GET /documentos/{id}/exportar` | no | Exportación a `stl`, `step`, `3mf`, `svg`, `pdf` y `dxf` |
 | `GET /documentos/{id}/colisiones`, `.../percibir`, `.../medidas` | no | Colisiones, percepción espacial en texto y pares más cercanos |
 | `GET /documentos/{id}/captura` | no | PNG; admite `explosion` (0 a 1), `foco` y `radio` |
+| `disposicion=<nombre>` en `/malla`, `/captura`, `/colisiones`, `/percibir`, `/fdm` y `/exportar` | no | Lee otra disposición de las mismas piezas ([ADR 0043](../../decisions/0043-disposiciones.md)); 404 si no existe. Sin el parámetro, `/fdm` y las salidas `stl` y `3mf` usan el plato, si lo hay, y el resto la principal |
 | `GET /documentos/{id}/caras`, `.../caras_triangulos` | no | Caras para selección en el visor |
 | `POST /documentos/{id}/cupon` | sí | Cupón de prueba ([guía](../guia/ciclo-fdm.md)) |
 | `POST /documentos/{id}/incorporar`, `.../incorporar_archivo` | sí | Mete la geometría de otro documento (`{desde, piezas?}`) o de un archivo |

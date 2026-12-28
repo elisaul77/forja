@@ -344,18 +344,18 @@ def ejecutar(trabajo: Path) -> int:
         return 1
 
     resultado = namespace.get("resultado")
+    # Phase 5C parametric scripts: `construir(params)` receives the
+    # current values -- the `PARAMS` global the server injected, or
+    # (script run outside the params flow) the defaults of its own
+    # PARAMETROS literal.
+    params = namespace.get("PARAMS")
+    if not isinstance(params, dict):
+        declarados = namespace.get("PARAMETROS")
+        params = {}
+        if isinstance(declarados, dict):
+            for nombre, entrada in declarados.items():
+                params[nombre] = entrada.get("valor") if isinstance(entrada, dict) else entrada
     if resultado is None and callable(namespace.get("construir")):
-        # Phase 5C parametric scripts: `construir(params)` receives the
-        # current values -- the `PARAMS` global the server injected, or
-        # (script run outside the params flow) the defaults of its own
-        # PARAMETROS literal.
-        params = namespace.get("PARAMS")
-        if not isinstance(params, dict):
-            declarados = namespace.get("PARAMETROS")
-            params = {}
-            if isinstance(declarados, dict):
-                for nombre, entrada in declarados.items():
-                    params[nombre] = entrada.get("valor") if isinstance(entrada, dict) else entrada
         try:
             resultado = namespace["construir"](dict(params))
         except Exception as exc:  # noqa: BLE001
@@ -381,6 +381,21 @@ def ejecutar(trabajo: Path) -> int:
 
     from kernel import b123d_kernel
     import solids
+
+    if callable(namespace.get("disposiciones")):
+        # ADR-0043: `construir` gives each piece once, in its own frame, and
+        # `disposiciones(params, piezas)` places them; the first arrangement is
+        # the document's geometry.
+        import disposiciones_script
+
+        try:
+            if not isinstance(resultado, dict):
+                raise ValueError("disposiciones() necesita que construir() devuelva un dict {nombre: pieza}")
+            pedidas = namespace["disposiciones"](dict(params), dict(resultado))
+            resultado = disposiciones_script.preparar(resultado, pedidas, salida.parent)
+        except Exception as exc:  # noqa: BLE001
+            _reportar_error_script(exc, codigo)
+            return 1
 
     try:
         if isinstance(resultado, dict):

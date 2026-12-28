@@ -748,6 +748,13 @@ a.fj-btn { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .fj-view-controls .fj-btn[data-ayuda]::after { transition: none; } }
 .fj-view-controls .fj-btn.is-active, .fj-view-controls .fj-btn[aria-pressed="true"] { color: var(--fj-accent); background: var(--fj-accent-soft); }
 .fj-view-help { position: absolute; right: var(--fj-space-3); bottom: var(--fj-space-3); z-index: 3; max-width: calc(100% - var(--fj-space-5)); padding: var(--fj-space-2) var(--fj-space-3); border: 1px solid var(--fj-line); border-radius: var(--fj-r-md); background: var(--fj-surface); color: var(--fj-ink-3); font-size: var(--fj-text-xs); pointer-events: none; }
+/* ADR 0043: «Puesta | Plato», abajo al centro del visor. */
+.fj-disposiciones { position: absolute; left: 50%; bottom: calc(var(--fj-space-3) + var(--fj-space-7)); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: var(--fj-space-1); max-width: min(34rem, calc(100% - var(--fj-space-6))); transform: translateX(-50%); }
+.fj-disposiciones[hidden], .fj-disposiciones__botones[hidden], .fj-disposiciones__nota[hidden], .fj-viewport--animation .fj-disposiciones { display: none; }
+.fj-disposiciones__botones { display: flex; gap: var(--fj-space-1); padding: var(--fj-space-1); background: var(--fj-surface); border: 1px solid var(--fj-line-strong); border-radius: var(--fj-r-lg); box-shadow: var(--fj-shadow-sm); }
+.fj-disposiciones__botones .fj-btn { border-color: transparent; background: transparent; }
+.fj-disposiciones__botones .fj-btn[aria-pressed="true"] { color: var(--fj-accent); background: var(--fj-accent-soft); }
+.fj-disposiciones__nota { margin: 0; padding: var(--fj-space-1) var(--fj-space-2); color: var(--fj-ink-2); font-size: var(--fj-text-xs); line-height: 1.4; text-align: center; background: var(--fj-surface); border-radius: var(--fj-r-md); }
 .fj-tool-group { display: flex; flex-direction: column; gap: var(--fj-space-1); padding: var(--fj-space-1); border: 1px solid var(--fj-line); border-radius: var(--fj-r-lg); background: var(--fj-surface); }
 
 /* Named components: native disclosure, checkboxes and focusable selection. */

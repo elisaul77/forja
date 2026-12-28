@@ -578,7 +578,8 @@ def export_design(doc_id, fmt="3mf", pose=True):
 
     with parametros.bloqueo(doc_id):
         design = state.load(doc_id)
-        parts = geo.objects(doc_id)
+        # A plate already is the print pose (ADR-0043): rotations would undo it.
+        parts, disposicion = geo.print_objects(doc_id) if pose else (geo.objects(doc_id), None)
         included = {
             n: m.copy()
             for n, m in parts.items()
@@ -586,8 +587,12 @@ def export_design(doc_id, fmt="3mf", pose=True):
         }
         if not included:
             raise ValueError("No hay piezas de diseño para exportar")
+        if disposicion:
+            floor = min(m.bounds[0, 2] for m in included.values())
+            for m in included.values():
+                m.apply_translation([0, 0, -floor])
         for n, m in included.items():
-            if pose:
+            if pose and not disposicion:
                 m.apply_transform(
                     geo.rotation_matrix(design.print_rotations.get(n, (0, 0, 0)))
                 )
@@ -620,6 +625,7 @@ def export_design(doc_id, fmt="3mf", pose=True):
             "units": "mm",
             "format": fmt,
             "print_pose": pose,
+            **({"disposicion": disposicion} if disposicion else {}),
             "revision": documents.calcular_revision(doc_id),
             "state_revision": state.digest(design),
             "sha256": hashlib.sha256(data).hexdigest(),

@@ -175,8 +175,9 @@ export async function obtenerMalla(id) {
 }
 
 /** Malla y revisión del mismo snapshot del servidor. */
-export async function obtenerMallaConRevision(id, { signal } = {}) {
-  const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/malla?componentes=true`, { signal });
+export async function obtenerMallaConRevision(id, { signal, disposicion = null } = {}) {
+  const colocada = disposicion ? `&disposicion=${encodeURIComponent(disposicion)}` : "";
+  const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/malla?componentes=true${colocada}`, { signal });
   if (!resp.ok) throw await parseError(resp);
   const revision = resp.headers.get("X-Forja-Revision");
   return { buffer: await resp.arrayBuffer(), revision };

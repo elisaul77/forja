@@ -22,6 +22,7 @@ import { construirAnclas } from "./orca.js?v=20261208";
 import { abrirDialogoEspacio } from "./ar-qr.js?v=20261208";
 import { createRefreshScheduler } from "./live-core.js?v=20261208";
 import { ForjaRamasControlador, renderizarPanelRamas, textoResumen } from "./ramas.js?v=20261208";
+import { crearSelectorDisposicion, fichaEnDisposicion, rotuloDisposicion } from "./disposiciones.js?v=20261208";
 import { ForjaMedidasControlador } from "./medidas.js?v=20261208";
 
 /** `formato` no cambia en la vida de un documento: lo conserva si la ficha nueva no lo trae. */
@@ -239,7 +240,7 @@ export class TabManager {
 
     const viewer = new ForjaViewer(contenedor);
     viewer.cargarMallaSTL(mallaArrayBuffer);
-    viewer.onDesignHit = hit => { if(this.activeId === ficha.id && this.panelActivo === "design") designHit(this.tabs.get(ficha.id), hit); };
+    viewer.onDesignHit = hit => { if(!viewer.soloVista && this.activeId === ficha.id && this.panelActivo === "design") designHit(this.tabs.get(ficha.id), hit); };
 
     const notas = new ForjaNotasControlador(viewer, ficha.id);
     notas.alCambiarMarcas = () => this._refrescarIndicaciones(ficha.id);
@@ -388,6 +389,11 @@ export class TabManager {
     viewer.onSeleccion = () => { anclasOrca.refrescar?.(); this.onEstadoCambio?.(); };
     contenedor.appendChild(toolbar);
     const animation = new AnimationView(contenedor, viewer, toolbar, () => {
+      const vista = this.tabs.get(ficha.id);
+      if (vista?.disposicion) {
+        this._avisar(`La animación usa la disposición ${rotuloDisposicion(vista.ficha.disposiciones?.principal ?? "principal")}: cámbiala antes.`);
+        return false;
+      }
       if (notas.ocupado()) {
         const feedback = document.getElementById("fj-feedback");
         feedback.hidden = false;
@@ -481,6 +487,8 @@ export class TabManager {
     });
     viewControls.append(explosion, separacion, porcentaje);
     contenedor.append(viewControls);
+    const selector = crearSelectorDisposicion(document, nombre => void this.elegirDisposicion(ficha.id, nombre));
+    contenedor.append(selector.caja);
     const help = document.createElement("div");
     help.className = "fj-view-help";
     help.textContent = "Arrastrar: orbitar · Rueda: acercar · Botón derecho: desplazar";
@@ -534,7 +542,7 @@ export class TabManager {
       visible: () => this.activeId === ficha.id && !this.panel.hidden && this.panelActivo === "medidas",
     });
     const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, btnParametros,
-      medidas, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
+      medidas, selector, disposicion: null, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
     entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion };
     // Acciones del panel Indicaciones: mismos modos que los botones del visor.
@@ -564,7 +572,7 @@ export class TabManager {
     entry.scheduler = createRefreshScheduler({
       canRun: () => this.activeId === ficha.id && !document.hidden && !entry.localRefresh && !notas.ocupado() && !parametros.ocupado(),
       fetchMesh: async signal => {
-        const mesh = await obtenerMallaConRevision(ficha.id, { signal });
+        const mesh = await this._bajarMalla(entry, { signal });
         const record = await obtenerDocumento(ficha.id);
         return { ...mesh, ficha: record };
       },
@@ -586,6 +594,7 @@ export class TabManager {
     });
     entry.scheduler.setShown(revision);
     this.tabs.set(ficha.id, entry);
+    this._pintarDisposicion(entry);
     // Esenciales: el registro del documento y la malla (ya cargados por quien llama). El resto son
     // paneles secundarios: si uno falla el modelo se abre igual y ese panel muestra «Reintentar».
     await Promise.all([
@@ -645,7 +654,7 @@ export class TabManager {
     entrada.localRefresh = true;
     try {
       await entrada.scheduler.cancelAndWait();
-      const malla = await obtenerMallaConRevision(docId);
+      const malla = await this._bajarMalla(entrada);
       if (this.tabs.get(docId) !== entrada) return;
       entrada.ficha = conFormato(registroActualizado, entrada.ficha);
       entrada.boton.querySelector(".fj-tab__nombre").textContent = registroActualizado.nombre;
@@ -654,7 +663,7 @@ export class TabManager {
       entrada.viewer.cargarMallaSTL(malla.buffer);
       this._setRevision(entrada, malla.revision);
       entrada.notas.invalidarCaras();
-      await Promise.all([entrada.notas.recargar(), entrada.historial.cargarInicial(), entrada.ramas.cargarInicial().catch(() => {}), entrada.h2.invalidar(), entrada.parametros.cargarInicial(), entrada.ensamble.cargarInicial(), this._cargarMateriales(entrada)]);
+      await Promise.all([entrada.notas.recargar(), entrada.historial.cargarInicial(), entrada.ramas.cargarInicial().catch(() => {}), entrada.h2.invalidar(), entrada.parametros.cargarInicial(), entrada.ensamble.cargarInicial(), this._cargarMateriales(entrada), this._recargarDisposicion(entrada)]);
       entrada.btnParametros.hidden = !entrada.parametros.tieneParametros();
       entrada.animation.setAssembly(entrada.ensamble.data, entrada.ensamble.revision, entrada.revision);
       if (docId === this.activeId) {
@@ -691,7 +700,7 @@ export class TabManager {
     entrada.localRefresh = true;
     try {
       await entrada.scheduler.cancelAndWait();
-      const malla = await obtenerMallaConRevision(docId);
+      const malla = await this._bajarMalla(entrada);
       if (this.tabs.get(docId) !== entrada) return 0;
       entrada.animation.pause();
       entrada.animation.resetPose();
@@ -700,7 +709,7 @@ export class TabManager {
       entrada.notas.invalidarCaras();
       const msMalla = performance.now() - inicio;
       entrada.ficha = conFormato(registroActualizado, entrada.ficha);
-      await Promise.all([entrada.notas.recargar(), entrada.historial.cargarInicial(), entrada.ramas.cargarInicial().catch(() => {}), entrada.h2.invalidar(), entrada.ensamble.cargarInicial(), this._cargarMateriales(entrada)]);
+      await Promise.all([entrada.notas.recargar(), entrada.historial.cargarInicial(), entrada.ramas.cargarInicial().catch(() => {}), entrada.h2.invalidar(), entrada.ensamble.cargarInicial(), this._cargarMateriales(entrada), this._recargarDisposicion(entrada)]);
       entrada.animation.setAssembly(entrada.ensamble.data, entrada.ensamble.revision, entrada.revision);
       if (docId === this.activeId) {
         this._actualizarStatusBar(entrada.ficha);
@@ -710,6 +719,75 @@ export class TabManager {
     } finally {
       entrada.localRefresh = false;
       entrada.scheduler.flush(true);
+    }
+  }
+
+  _avisar(texto) {
+    const feedback = document.getElementById("fj-feedback");
+    feedback.hidden = false;
+    feedback.classList.remove("is-error");
+    feedback.classList.add("is-aviso");
+    feedback.textContent = texto;
+  }
+
+  /** Malla de lo que la pestaña está mostrando. Si esa disposición ya no existe
+   * (un deshacer, otro script), vuelve a la principal. */
+  async _bajarMalla(entry, opciones = {}) {
+    try {
+      return await obtenerMallaConRevision(entry.ficha.id, { ...opciones, disposicion: entry.disposicion });
+    } catch (error) {
+      if (!entry.disposicion || error.status !== 404) throw error;
+      entry.disposicion = null;
+      return obtenerMallaConRevision(entry.ficha.id, opciones);
+    }
+  }
+
+  async _recargarDisposicion(entry) {
+    const { disposiciones, aviso_disposiciones } = await obtenerDocumento(entry.ficha.id);
+    entry.ficha = { ...entry.ficha, disposiciones, aviso_disposiciones };
+    this._pintarDisposicion(entry);
+  }
+
+  _pintarDisposicion(entry, ocupado = false) {
+    const soloVista = Boolean(entry.disposicion);
+    entry.viewer.setSoloVista(soloVista);
+    for (const boton of [entry.acciones.nota, entry.acciones.pizarra]) boton.disabled = soloVista;
+    entry.selector.actualizar(entry.ficha, entry.disposicion, ocupado);
+    if (entry.ficha.id === this.activeId) this._actualizarStatusBar(entry.ficha);
+  }
+
+  /** Cambia entre las disposiciones del documento (ADR 0043). No toca nada guardado. */
+  async elegirDisposicion(docId, nombre) {
+    const entry = this.tabs.get(docId);
+    const informe = entry?.ficha.disposiciones;
+    if (!informe || entry.localRefresh) return;
+    const elegida = nombre === informe.principal ? null : nombre;
+    if (elegida === entry.disposicion) return;
+    if (entry.notas.ocupado() || entry.animation.mode !== "cad") {
+      this._avisar("Termina la nota, el trazo o la animación antes de cambiar de disposición.");
+      return;
+    }
+    const previa = entry.disposicion;
+    entry.localRefresh = true;
+    entry.notas.modo = null;
+    entry.contenedor.querySelectorAll(".fj-viewport__toolbar .is-active").forEach(b => b.classList.remove("is-active"));
+    this._salirComparacion(docId);
+    entry.disposicion = elegida;
+    entry.selector.actualizar(entry.ficha, elegida, true);
+    try {
+      await entry.scheduler.cancelAndWait();
+      const malla = await this._bajarMalla(entry);
+      if (this.tabs.get(docId) !== entry) return;
+      entry.viewer.cargarMallaSTL(malla.buffer, { conservarVista: true });
+      entry.viewer.ajustarVista();
+      if (malla.revision !== entry.revision) entry.scheduler.notify(malla.revision);
+    } catch (error) {
+      entry.disposicion = previa;
+      this._avisar(`No se pudo cambiar de disposición: ${mensajeFallo(error)}`);
+    } finally {
+      entry.localRefresh = false;
+      this._pintarDisposicion(entry);
+      entry.scheduler.flush(true);
     }
   }
 
@@ -811,6 +889,7 @@ export class TabManager {
     entry.notas.invalidarCaras();
     entry.ficha = conFormato(ficha, entry.ficha);
     this._setRevision(entry, mesh.revision);
+    this._pintarDisposicion(entry);
     await Promise.all([entry.notas.recargar(), entry.historial.cargarInicial(), entry.ramas.cargarInicial().catch(() => {}), entry.h2.invalidar(), entry.ensamble.cargarInicial(), this._cargarMateriales(entry)]);
     entry.animation.setAssembly(entry.ensamble.data, entry.ensamble.revision, entry.revision);
     if (!entry.parametros.ocupado()) await entry.parametros.cargarInicial();
@@ -943,6 +1022,7 @@ export class TabManager {
       s.valido.className = "fj-badge";
       return;
     }
+    ficha = fichaEnDisposicion(ficha, this.tabs.get(ficha.id)?.disposicion);
     s.nombre.textContent = ficha.nombre;
     s.nombre.title = ficha.nombre;
     s.volumen.textContent = formatoVolumen(ficha.volumen);

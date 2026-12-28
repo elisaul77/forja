@@ -12,6 +12,7 @@ Para quien usa Forja: cada guía resuelve una tarea.
 - [Conectar un agente](conectar-agente.md): registrar el servidor MCP y arrancar el flujo de trabajo.
 - [Indicaciones y candidatos](indicaciones.md): decirle al agente qué cambiar y revisar sus propuestas.
 - [Componer y modificar piezas](componer-piezas.md): transformar, crear, restar y aplicar rasgos desde la barra.
+- [Puesta y plato en un documento](disposiciones.md): las mismas piezas montadas y repartidas para imprimir, siempre iguales.
 - [Ciclo FDM](ciclo-fdm.md): perfil de tolerancias, cupones, arreglos para imprimir y material por pieza.
 - [Abrir en OrcaSlicer](abrir-en-orca.md): llevar la pieza al laminador o descargarla.
 - [Planos y cotas](planos-y-cotas.md): hojas de plano y cotas editables.

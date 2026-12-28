@@ -133,6 +133,11 @@ def abrir_archivo(
 
 
 @_heavy_operation
+def _en(disposicion: str | None) -> dict[str, str]:
+    """ADR-0043: only sent when asked for, so default requests stay the same."""
+    return {"disposicion": disposicion} if disposicion else {}
+
+
 def resumen_documento(
     doc_id: str, tope_solidos: int = 30, umbral_astilla_mm3: float = 1.0
 ) -> dict[str, Any]:
@@ -315,8 +320,9 @@ def exportar(
     papel: str | None = None,
     proyeccion: str | None = None,
     detalle: bool = False,
+    disposicion: str | None = None,
 ) -> dict[str, Any]:
-    params: dict[str, Any] = {"formato": formato, "por_solido": str(por_solido).lower()}
+    params: dict[str, Any] = {"formato": formato, "por_solido": str(por_solido).lower(), **_en(disposicion)}
     if formato in _FORMATOS_PLANO_MCP:
         # F22 (ADR-0021): drawing options only travel for plano formats.
         params["detalle"] = str(detalle).lower()
@@ -334,10 +340,10 @@ def exportar(
 
 
 @_heavy_operation
-def check_colisiones(doc_id: str, tolerancia_mm3: float = 0.5) -> dict[str, Any]:
+def check_colisiones(doc_id: str, tolerancia_mm3: float = 0.5, disposicion: str | None = None) -> dict[str, Any]:
     with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=_heavy_timeout()) as c:
         resp = c.get(
-            f"/documentos/{doc_id}/colisiones", params={"tolerancia_mm3": tolerancia_mm3}
+            f"/documentos/{doc_id}/colisiones", params={"tolerancia_mm3": tolerancia_mm3, **_en(disposicion)}
         )
     if resp.status_code >= 400:
         return {"error": True, "mensaje": _detalle(resp)}
@@ -374,8 +380,10 @@ def percibir(
     resolucion: int = 40,
     solidos: list[str] | None = None,
     proximidad_mm: float = 5.0,
+    disposicion: str | None = None,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {
+        **_en(disposicion),
         "capas": capas,
         "eje": eje,
         "resolucion": resolucion,
@@ -473,12 +481,13 @@ def _aplicar_cotas(doc_id: str, cotas: dict[str, Any], revision: str | None,
 
 @_heavy_operation
 def check_fdm(
-    doc_id: str, boquilla: float = 0.4, cama: str = "220x220x250", angulo_max: float = 45.0
+    doc_id: str, boquilla: float = 0.4, cama: str = "220x220x250", angulo_max: float = 45.0,
+    disposicion: str | None = None,
 ) -> dict[str, Any]:
     with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=_heavy_timeout()) as c:
         resp = c.get(
             f"/documentos/{doc_id}/fdm",
-            params={"boquilla": boquilla, "cama": cama, "angulo_max": angulo_max},
+            params={"boquilla": boquilla, "cama": cama, "angulo_max": angulo_max, **_en(disposicion)},
         )
     if resp.status_code >= 400:
         return {"error": True, "mensaje": _detalle(resp)}
@@ -497,6 +506,7 @@ def captura(
     explosion: float = 0.0,
     foco: list[float] | None = None,
     radio: float | None = None,
+    disposicion: str | None = None,
 ) -> dict[str, Any]:
     """Fetch the rendered PNG bytes + the `X-Forja-Captura` caption header;
     the caller (`mcp_server.tools.captura`) wraps the bytes as an MCP
@@ -509,6 +519,7 @@ def captura(
         "ancho": ancho,
         "alto": alto,
         "colores_por_solido": str(colores_por_solido).lower(),
+        **_en(disposicion),
     }
     if solidos:
         params["solidos"] = solidos
@@ -1154,6 +1165,8 @@ def ponerse_al_dia(doc_id: str | None) -> dict[str, Any]:
         "piezas": [{"nombre": p["name"], "rol": (diseno.get("parts", {}).get(p["name"]) or {}).get("role", "design"),
                     "bloqueada": (diseno.get("parts", {}).get(p["name"]) or {}).get("locked", False)}
                    for p in contexto.get("pieces", [])][:80],
+        **{k: resumen[k] for k in ("disposiciones", "aviso_disposiciones")
+           if isinstance(resumen, dict) and k in resumen},
         "requisitos": [{"id": r["id"], "tipo": r["kind"], "pieza": r["piece"], "descripcion": r.get("description")}
                        for r in diseno.get("requirements", [])],
         "indicaciones_pendientes": _indicaciones_pendientes(contexto),
@@ -1248,12 +1261,41 @@ def _filas_de_evaluacion(resultado: Any) -> list[dict[str, Any]]:
 _GRAVEDAD_FDM = {"cama": 5, "base": 4, "pared_fina": 3, "diminuto": 3, "voladizo": 2}
 
 
+def _problemas_del_plato(doc_id: str, cama: str) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """ADR-0043: pieces overlapping on the bed, a plate larger than the bed, and
+    pieces that are missing from it or differ from the assembled arrangement."""
+    resumen = _pedir("GET", f"/documentos/{_doc(doc_id)}")
+    if not isinstance(resumen, dict) or not resumen.get("disposiciones"):
+        aviso = resumen.get("aviso_disposiciones") if isinstance(resumen, dict) else None
+        return ([{"gravedad": 4, "tipo": "sin_disposiciones", "detalle": aviso}] if aviso else []), None
+    informe = resumen["disposiciones"]
+    problemas = [{"gravedad": 4, "tipo": "pieza_distinta_entre_disposiciones", "pieza": d["pieza"], "detalle": d}
+                 for d in informe["desajustes"]]
+    plato = next((f for f in informe["disposiciones"] if f["nombre"] == informe["impresion"]), None)
+    if plato is None:
+        return problemas, None
+    if not plato["principal"]:
+        choques = check_colisiones(doc_id, disposicion=plato["nombre"])
+        for par in (choques.get("choques") or [])[:20]:
+            problemas.append({"gravedad": 5, "tipo": "choque_en_el_plato", "detalle": par})
+    try:
+        limites = [float(v) for v in cama.lower().split("x")]
+    except ValueError:
+        limites = []
+    if len(limites) == 3:
+        (x, y, z), (cx, cy, cz) = plato["medidas"], limites
+        if z > cz or not (x <= cx and y <= cy or x <= cy and y <= cx):
+            problemas.append({"gravedad": 5, "tipo": "plato_no_cabe",
+                              "detalle": {"medidas": plato["medidas"], "cama": limites}})
+    return problemas, {"disposicion": plato["nombre"], "medidas": plato["medidas"], "no_se_imprimen": plato["ausentes"]}
+
+
 def revisar_impresion(doc_id: str, boquilla: float, cama: str) -> dict[str, Any]:
     """Una pasada: imprimibilidad, choques y requisitos, con los problemas más graves primero."""
     fdm = check_fdm(doc_id, boquilla=boquilla, cama=cama)
     choques = check_colisiones(doc_id)
     requisitos = verificar_requisitos(doc_id)
-    problemas: list[dict[str, Any]] = []
+    problemas, plato = _problemas_del_plato(doc_id, cama)
     if isinstance(choques, dict) and not choques.get("error"):
         for par in (choques.get("choques") or [])[:20]:
             problemas.append({"gravedad": 5, "tipo": "choque", "detalle": par})
@@ -1278,6 +1320,7 @@ def revisar_impresion(doc_id: str, boquilla: float, cama: str) -> dict[str, Any]
         "los_mas_graves": problemas[:3],
         "resto": [{"tipo": x["tipo"], "pieza": x.get("pieza")} for x in problemas[3:23]],
         "sugerencias": fdm.get("sugerencias") if isinstance(fdm, dict) else None,
+        **({"plato": plato} if plato else {}),
         **({"sin_revisar": errores} if errores else {}),
     }
 

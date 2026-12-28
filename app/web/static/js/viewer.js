@@ -309,6 +309,8 @@ export class ForjaViewer {
    * `notas`: [{n, punto:[x,y,z], visible}]. `trazos`: [{n, puntos, tipo, visible}]. */
   mostrarAnotaciones(notas, trazos) {
     this._limpiarAnotaciones();
+    this._anotaciones = [notas, trazos];
+    if (this.soloVista) { this.render(); return; }
     const colorPin = cssVarColor("--fj-accent", "#e0813c");
     const colorTrazo = {
       quitar: cssVarColor("--fj-err", "#c0392b"),
@@ -335,6 +337,15 @@ export class ForjaViewer {
       this._grupoAnotaciones.add(new THREE.Line(geometria, material));
     }
     this.render();
+  }
+
+  /** ADR 0043: en otra disposición las notas y cotas no tienen sitio (sus puntos son
+   * de la principal); se guardan y vuelven a salir al regresar. */
+  setSoloVista(activa) {
+    if (Boolean(this.soloVista) === activa) return;
+    this.soloVista = activa;
+    this.mostrarAnotaciones(...(this._anotaciones ?? [[], []]));
+    this.mostrarEtiquetasCotas(this._cotasPedidas ?? []);
   }
 
   _escalaPin() {
@@ -776,7 +787,8 @@ export class ForjaViewer {
    */
   mostrarEtiquetasCotas(etiquetas) {
     this.ocultarEtiquetasCotas();
-    if (!etiquetas.length) return;
+    this._cotasPedidas = etiquetas;
+    if (!etiquetas.length || this.soloVista) return;
     if (getComputedStyle(this.container).position === "static") this.container.style.position = "relative";
     this._etiquetasCotas = etiquetas.map((e) => {
       const boton = document.createElement("button");

@@ -22,6 +22,7 @@ own copy of the shape.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
@@ -29,6 +30,7 @@ from fastapi.responses import Response
 
 import assemblies
 import design_state
+import disposiciones
 import documents
 import explosion as vista_explosionada
 import formas
@@ -46,12 +48,30 @@ from kernel import mesh
 router = APIRouter()
 
 
+def _forma_en(
+    doc_id: str, ruta: Path, entradas: list[dict[str, Any]], pedida: str | None, para_imprimir: bool = False
+) -> tuple[Any, list[dict[str, Any]], str | None]:
+    """``(shape, entradas, disposicion)`` in the arrangement asked for (ADR-0043);
+    ``None`` is the main one, and print checks default to the plate."""
+    try:
+        elegida = disposiciones.resolver(doc_id, ruta, pedida, para_imprimir)
+        shape = formas.cargar(doc_id, ruta)
+        if elegida is None:
+            return shape, entradas, None
+        return (*disposiciones.forma(doc_id, ruta, elegida, shape, entradas), elegida)
+    except disposiciones.DisposicionDesconocida as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @router.get("/documentos/{doc_id}/fdm")
 def verificar_fdm_documento(
     doc_id: str,
     boquilla: float = Query(default=fdm_checks.BOQUILLA_POR_DEFECTO, gt=0.05, le=3.0),
     cama: str = Query(default="220x220x250"),
     angulo_max: float = Query(default=fdm_checks.ANGULO_MAX_POR_DEFECTO, ge=0.0, le=89.0),
+    disposicion: str | None = Query(default=None, max_length=solids.NOMBRE_MAX_LEN),
 ) -> dict[str, Any]:
     """FDM printability check (Phase 5C) per named solid: bed fit,
     overhangs, thin walls, first-layer contact, sub-nozzle features — only
@@ -79,11 +99,12 @@ def verificar_fdm_documento(
         raise HTTPException(
             status_code=400, detail="este documento no tiene desglose de solidos (solidos.json ausente)"
         )
-    shape = formas.cargar(doc_id, ruta)
+    shape, entradas, elegida = _forma_en(doc_id, ruta, entradas, disposicion, para_imprimir=True)
     try:
-        return fdm_checks.verificar(
+        resultado = fdm_checks.verificar(
             shape, entradas, boquilla=boquilla, cama=dims_cama, angulo_max=angulo_max
         )
+        return {**resultado, "disposicion": elegida} if elegida else resultado
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -92,6 +113,7 @@ def verificar_fdm_documento(
 def verificar_colisiones_documento(
     doc_id: str,
     tolerancia_mm3: float = Query(default=colisiones_checks.TOLERANCIA_MM3_POR_DEFECTO, ge=0.0),
+    disposicion: str | None = Query(default=None, max_length=solids.NOMBRE_MAX_LEN),
 ) -> dict[str, Any]:
     """Pairwise collision / split-piece / floating-piece check over a STEP
     document's named solids (Phase 5B, feedback item 2). Backs the MCP
@@ -120,8 +142,9 @@ def verificar_colisiones_documento(
             detail="este documento no tiene desglose de solidos (solidos.json ausente)",
         )
 
-    shape = formas.cargar(doc_id, ruta)
-    return colisiones_checks.verificar(shape, entradas, tolerancia_mm3=tolerancia_mm3)
+    shape, entradas, elegida = _forma_en(doc_id, ruta, entradas, disposicion)
+    resultado = colisiones_checks.verificar(shape, entradas, tolerancia_mm3=tolerancia_mm3)
+    return {**resultado, "disposicion": elegida} if elegida else resultado
 
 
 @router.get("/documentos/{doc_id}/percibir")
@@ -137,6 +160,7 @@ def percibir_documento(
     proximidad_mm: float = Query(
         default=percepcion.PROXIMIDAD_MM_POR_DEFECTO, ge=0.0, le=percepcion.PROXIMIDAD_MM_MAX
     ),
+    disposicion: str | None = Query(default=None, max_length=solids.NOMBRE_MAX_LEN),
 ) -> dict[str, Any]:
     """Spatial perception as compact TEXT (Phase 5E) — measured relations
     (contacts/supports/clearances/cross-sections), not a picture. Read-only,
@@ -181,7 +205,7 @@ def percibir_documento(
             detail="este documento no tiene desglose de solidos (solidos.json ausente)",
         )
 
-    shape = formas.cargar(doc_id, ruta)
+    shape, entradas, _elegida = _forma_en(doc_id, ruta, entradas, disposicion)
     try:
         texto, nombres_inciertos = percepcion.percibir_texto(
             shape,
@@ -274,6 +298,7 @@ def capturar_documento(
     explosion: float = Query(default=0.0),
     foco: str | None = Query(default=None, max_length=120),
     radio: float | None = Query(default=None),
+    disposicion: str | None = Query(default=None, max_length=solids.NOMBRE_MAX_LEN),
 ) -> Response:
     """Headless PNG render of a document (Phase 5B, feedback item 1) — see
     `app/render.py` for the full rendering recipe. Backs the MCP `captura`
@@ -319,9 +344,12 @@ def capturar_documento(
         )
 
     desplazamientos = None
+    elegida = None
+    if disposicion and ext not in documents._STEP_EXTS:
+        raise HTTPException(status_code=404, detail=f"el documento no tiene la disposición '{disposicion}'")
     try:
         if ext in documents._STEP_EXTS:
-            shape = formas.cargar(doc_id, ruta)
+            shape, entradas, elegida = _forma_en(doc_id, ruta, entradas, disposicion)
             grupos, colores, nombres_inciertos = render.grupos_desde_shape(shape, entradas, solidos)
             if factor_explosion > 0:
                 if nombres_inciertos:
@@ -355,6 +383,8 @@ def capturar_documento(
         caption += " (nombres inciertos)"
     if factor_explosion > 0:
         caption += f" - explosion {round(factor_explosion * 100)} %"
+    if elegida:
+        caption += " - disposicion " + elegida.encode("ascii", "replace").decode()
 
     return Response(content=png_bytes, media_type="image/png", headers={"X-Forja-Captura": caption})
 
