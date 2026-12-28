@@ -131,6 +131,7 @@ def test_captura_http_emits_image_and_caption(monkeypatch):
     ("percibir", ("isolated",)),
     ("check_fdm", ("isolated",)),
     ("captura", ("isolated",)),
+    ("parametros", ("doc", {"alto": 3})),
 ])
 @pytest.mark.parametrize("times_out", [False, True])
 def test_heavy_mcp_timeout_budget_and_actionable_error(monkeypatch, name, args, times_out):

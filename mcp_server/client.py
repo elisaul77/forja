@@ -400,6 +400,7 @@ def percibir(
     return resp.json()
 
 
+@_heavy_operation
 def parametros(
     doc_id: str, valores: dict[str, Any] | None = None, materiales: dict[str, Any] | None = None,
     confirmar_script: bool = False, cotas: dict[str, Any] | None = None, revision: str | None = None,
@@ -443,7 +444,7 @@ def parametros(
 def _parametros(doc_id: str, valores: dict[str, Any] | None = None,
                 confirmar_script: bool = False, motivo: str | None = None) -> dict[str, Any]:
     with httpx.Client(
-        base_url=BASE_URL, headers=_ORIGEN, timeout=_TIMEOUT if valores is None else _TIMEOUT + _SCRIPT_TIMEOUT_MARGIN
+        base_url=BASE_URL, headers=_ORIGEN, timeout=_TIMEOUT if valores is None else _heavy_timeout()
     ) as c:
         if valores is None:
             resp = c.get(f"/documentos/{doc_id}/parametros")
@@ -463,7 +464,7 @@ def _aplicar_cotas(doc_id: str, cotas: dict[str, Any], revision: str | None,
                    confirmar_script: bool) -> dict[str, Any]:
     """F23a: POST /cotas/aplicar. Without `revision` the current one is read
     first (GET /cotas), so the call applies to what the server holds now."""
-    with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=_TIMEOUT + _SCRIPT_TIMEOUT_MARGIN) as c:
+    with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=_heavy_timeout()) as c:
         if revision is None:
             leido = c.get(f"/documentos/{doc_id}/cotas")
             if leido.status_code >= 400:
@@ -1262,8 +1263,8 @@ _GRAVEDAD_FDM = {"cama": 5, "base": 4, "pared_fina": 3, "diminuto": 3, "voladizo
 
 
 def _problemas_del_plato(doc_id: str, cama: str) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
-    """ADR-0043: pieces overlapping on the bed, a plate larger than the bed, and
-    pieces that are missing from it or differ from the assembled arrangement."""
+    """ADR-0043: a plate larger than the bed, and pieces that are missing from it
+    or differ from the assembled arrangement."""
     resumen = _pedir("GET", f"/documentos/{_doc(doc_id)}")
     if not isinstance(resumen, dict) or not resumen.get("disposiciones"):
         aviso = resumen.get("aviso_disposiciones") if isinstance(resumen, dict) else None
@@ -1274,10 +1275,6 @@ def _problemas_del_plato(doc_id: str, cama: str) -> tuple[list[dict[str, Any]], 
     plato = next((f for f in informe["disposiciones"] if f["nombre"] == informe["impresion"]), None)
     if plato is None:
         return problemas, None
-    if not plato["principal"]:
-        choques = check_colisiones(doc_id, disposicion=plato["nombre"])
-        for par in (choques.get("choques") or [])[:20]:
-            problemas.append({"gravedad": 5, "tipo": "choque_en_el_plato", "detalle": par})
     try:
         limites = [float(v) for v in cama.lower().split("x")]
     except ValueError:
@@ -1287,15 +1284,19 @@ def _problemas_del_plato(doc_id: str, cama: str) -> tuple[list[dict[str, Any]], 
         if z > cz or not (x <= cx and y <= cy or x <= cy and y <= cx):
             problemas.append({"gravedad": 5, "tipo": "plato_no_cabe",
                               "detalle": {"medidas": plato["medidas"], "cama": limites}})
-    return problemas, {"disposicion": plato["nombre"], "medidas": plato["medidas"], "no_se_imprimen": plato["ausentes"]}
+    ficha = {"disposicion": plato["nombre"], "medidas": plato["medidas"], "no_se_imprimen": plato["ausentes"]}
+    if not plato["principal"]:
+        ficha["sin_revisar"] = f"los choques en «{informe['principal']}»: check_colisiones(id)"
+    return problemas, ficha
 
 
 def revisar_impresion(doc_id: str, boquilla: float, cama: str) -> dict[str, Any]:
     """Una pasada: imprimibilidad, choques y requisitos, con los problemas más graves primero."""
     fdm = check_fdm(doc_id, boquilla=boquilla, cama=cama)
-    choques = check_colisiones(doc_id)
     requisitos = verificar_requisitos(doc_id)
     problemas, plato = _problemas_del_plato(doc_id, cama)
+    # What gets printed is the plate; the assembled arrangement is a separate question.
+    choques = check_colisiones(doc_id, disposicion=plato["disposicion"] if plato else None)
     if isinstance(choques, dict) and not choques.get("error"):
         for par in (choques.get("choques") or [])[:20]:
             problemas.append({"gravedad": 5, "tipo": "choque", "detalle": par})

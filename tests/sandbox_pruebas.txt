@@ -6,6 +6,7 @@ test_agente.py::test_informe_de_resistencia_y_ruta
 test_agente.py::test_orden_de_montaje
 test_agente.py::test_pistas_de_error
 test_agente.py::test_presencia_y_senal
+test_agente.py::test_revisar_impresion_usa_el_plato
 test_agente.py::test_variantes_en_ramas
 test_assembly_routes.py::test_a_pre_6_3_state_is_refused_and_delete_recovers
 test_assembly_routes.py::test_clear_preserves_pose_and_document_delete_removes_assembly

@@ -755,6 +755,7 @@ a.fj-btn { text-decoration: none; }
 .fj-disposiciones__botones .fj-btn { border-color: transparent; background: transparent; }
 .fj-disposiciones__botones .fj-btn[aria-pressed="true"] { color: var(--fj-accent); background: var(--fj-accent-soft); }
 .fj-disposiciones__nota { margin: 0; padding: var(--fj-space-1) var(--fj-space-2); color: var(--fj-ink-2); font-size: var(--fj-text-xs); line-height: 1.4; text-align: center; background: var(--fj-surface); border-radius: var(--fj-r-md); }
+.fj-disposiciones__nota.is-aviso { color: var(--fj-warn); }
 .fj-tool-group { display: flex; flex-direction: column; gap: var(--fj-space-1); padding: var(--fj-space-1); border: 1px solid var(--fj-line); border-radius: var(--fj-r-lg); background: var(--fj-surface); }
 
 /* Named components: native disclosure, checkboxes and focusable selection. */

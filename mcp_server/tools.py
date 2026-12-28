@@ -1085,8 +1085,8 @@ def verificar_requisitos(id: str) -> dict[str, Any]:
 
 def revisar_impresion(id: str, boquilla: float = 0.4, cama: str = "220x220x250") -> dict[str, Any]:
     """Revision «como impresor» en una pasada: check_fdm + check_colisiones
-    + verificar_requisitos (y, con disposiciones, el plato: choques, si cabe
-    en la cama y piezas que no se imprimen). Devuelve `{veredicto, problemas, los_mas_graves
+    + verificar_requisitos (con disposiciones revisa el plato: choques, si
+    cabe en la cama y piezas que no se imprimen; no los choques del montaje). Devuelve `{veredicto, problemas, los_mas_graves
     (3, con detalle), resto, sugerencias}`. Usala antes de exportar o cuando
     el usuario pregunte si ya se puede imprimir. Para la carga que aguanta,
     `resistencia`."""

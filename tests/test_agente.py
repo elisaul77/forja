@@ -227,6 +227,30 @@ def test_herramientas_de_colaboracion(mcp):
     assert tools.revisar_impresion(did)["veredicto"]
 
 
+CON_PLATO = """
+from build123d import Box, Pos
+
+def construir(p):
+    return {"cuerpo": Box(20, 20, 20), "peto": Box(20, 4, 20)}
+
+def disposiciones(p, piezas):
+    return {"puesta": {"cuerpo": Pos(0, 0, 10), "peto": Pos(0, -14, 10)},
+            "plato": {"peto": Pos(100, 0, 10)}}
+"""
+
+
+def test_revisar_impresion_usa_el_plato(mcp):
+    # Pieces overlap in "puesta" only: that is not a printing problem.
+    did = tools.ejecutar_script(codigo=CON_PLATO.replace("-14", "-11"), nombre="con plato", permanente=True)["id"]
+    revision = tools.revisar_impresion(did)
+    assert revision["plato"]["disposicion"] == "plato" and revision["plato"]["no_se_imprimen"] == ["cuerpo"]
+    assert "choque" not in [x["tipo"] for x in revision["los_mas_graves"] + revision["resto"]]
+    assert "puesta" in revision["plato"]["sin_revisar"]
+    assert len(tools.check_colisiones(did)["choques"]) == 1
+    chica = tools.revisar_impresion(did, cama="10x10x10")
+    assert "plato_no_cabe" in [x["tipo"] for x in chica["los_mas_graves"]]
+
+
 def test_esperar_indicacion(mcp):
     doc = tools.ejecutar_script(codigo=PARAM, nombre="espera agente", permanente=True)
     did = doc["id"]

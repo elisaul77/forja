@@ -9,6 +9,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Fixed
 
+- La herramienta `parametros` espera a los scripts lentos (hasta 180 s) en vez de responder con un error a los 40 s cuando el cambio sí se aplicaba.
 - El plazo de un script en el sandbox cuenta desde que empieza a correr y no desde que llega: la espera del turno ya no se descuenta, y si el sandbox sigue ocupado tras esa espera se responde «sandbox ocupado» sin ejecutar nada (ADR 0034).
 - Cancelar el diálogo de la clave ya no envía la petición; los paneles lo muestran como un aviso neutro y no como error.
 - El aviso de un panel solo viene de su propia acción: las lecturas y consultas de fondo ya no lo muestran.
