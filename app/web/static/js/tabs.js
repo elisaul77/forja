@@ -24,6 +24,7 @@ import { createRefreshScheduler } from "./live-core.js?v=20261208";
 import { ForjaRamasControlador, renderizarPanelRamas, textoResumen } from "./ramas.js?v=20261208";
 import { crearSelectorDisposicion, fichaEnDisposicion, rotuloDisposicion } from "./disposiciones.js?v=20261208";
 import { ForjaMedidasControlador } from "./medidas.js?v=20261208";
+import { abrirVitrina, cerrarVitrina } from "./vitrina.js?v=20261208";
 
 /** `formato` no cambia en la vida de un documento: lo conserva si la ficha nueva no lo trae. */
 export function conFormato(nueva, anterior) {
@@ -433,13 +434,13 @@ export class TabManager {
     for (const [label, corto, direction] of [["Isométrica", "Iso", [1, -1, .75]], ["Superior", "Sup", [0, 0, 1]], ["Frontal", "Fren", [0, -1, 0]], ["Lateral", "Lat", [1, 0, 0]]]) {
       const button = document.createElement("button");
       button.type = "button"; button.className = "fj-btn"; rotular(button, label, corto, `Mirar la pieza en vista ${label.toLowerCase()}`);
-      button.addEventListener("click", () => viewer.ajustarVista(direction));
+      button.addEventListener("click", () => viewer.volarA(direction));
       viewControls.append(button);
     }
     separar();
     const fit = document.createElement("button");
     fit.type = "button"; fit.className = "fj-btn"; rotular(fit, "Encuadrar", "Encuadrar", "Acercar o alejar hasta que quepa toda la pieza", "⤢");
-    fit.addEventListener("click", () => viewer.ajustarVista(viewer.direccionHaciaCamara()));
+    fit.addEventListener("click", () => viewer.volarA(viewer.direccionHaciaCamara()));
     viewControls.append(fit);
     separar();
     for (const [label, corto, glifo, ayuda, initial, action] of [
@@ -486,18 +487,48 @@ export class TabManager {
       if (explosion.getAttribute("aria-pressed") === "true") viewer.setExplosion(Number(separacion.value) / 100, articulacionesVigentes);
     });
     viewControls.append(explosion, separacion, porcentaje);
+    // ADR 0044: la pieza sola, a pantalla completa, para enseñarla o grabarla.
+    if (!explosion.hidden) separar();
+    const vitrina = document.createElement("button");
+    vitrina.type = "button"; vitrina.className = "fj-btn fj-btn--vitrina"; rotular(vitrina, "Vitrina", "Vitrina", "Ver la pieza sola, a pantalla completa y en movimiento", "▶");
+    vitrina.addEventListener("click", () => {
+      if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de abrir la Vitrina."); return; }
+      this._salirComparacion(ficha.id);
+      abrirVitrina(this.tabs.get(ficha.id));
+    });
+    viewControls.append(vitrina);
     contenedor.append(viewControls);
     const selector = crearSelectorDisposicion(document, nombre => void this.elegirDisposicion(ficha.id, nombre));
     contenedor.append(selector.caja);
     const help = document.createElement("div");
     help.className = "fj-view-help";
-    help.textContent = "Arrastrar: orbitar · Rueda: acercar · Botón derecho: desplazar";
+    // El cuadro de la rejilla cambia con el tamaño del modelo: se dice cuánto mide.
+    const paso = viewer.taller.paso;
+    help.textContent = `Cuadro: ${paso >= 1000 ? `${paso / 1000} m` : `${paso} mm`} · Arrastrar: orbitar · Rueda: acercar · Botón derecho: desplazar`;
     contenedor.append(help);
     const notice = document.createElement("div");
     notice.className = "fj-live-notice";
     notice.textContent = "El modelo cambió; se actualizará al terminar";
     notice.hidden = true;
     contenedor.append(notice);
+    // ADR 0044: qué cambió en la última revisión, mientras se enfría.
+    const cambio = document.createElement("div");
+    cambio.className = "fj-cambio";
+    cambio.setAttribute("role", "status");
+    cambio.hidden = true;
+    const cambioTexto = document.createElement("span");
+    const cambioVer = document.createElement("button");
+    cambioVer.type = "button"; cambioVer.className = "fj-btn"; cambioVer.textContent = "Ver otra vez";
+    cambio.append(cambioTexto, cambioVer);
+    contenedor.append(cambio);
+    let ocultarCambio;
+    const mostrarCambio = () => {
+      cambio.hidden = false;
+      clearTimeout(ocultarCambio);
+      ocultarCambio = setTimeout(() => { cambio.hidden = true; }, 9000);
+    };
+    viewer.onCambio = (texto, visible) => { cambioTexto.textContent = texto; cambioVer.hidden = !visible; mostrarCambio(); };
+    cambioVer.addEventListener("click", () => { viewer.repetirCambio(); mostrarCambio(); });
     // G3: banda del modo Comparar (resumen numérico + volver).
     const banda = document.createElement("div");
     banda.className = "fj-comparar";
@@ -544,7 +575,7 @@ export class TabManager {
     const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, btnParametros,
       medidas, selector, disposicion: null, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
-    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion };
+    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina };
     // Acciones del panel Indicaciones: mismos modos que los botones del visor.
     entry.designActions = {
       pointMode: () => { if (notas.modo !== "nota") btnNota.click(); },
@@ -620,6 +651,7 @@ export class TabManager {
     animation.setAssembly(ensamble.data, ensamble.revision, entry.revision);
     this.activar(ficha.id);
     viewer.ajustarVista();
+    viewer.forjar();
   }
 
   activar(docId) {
@@ -778,7 +810,7 @@ export class TabManager {
       await entry.scheduler.cancelAndWait();
       const malla = await this._bajarMalla(entry);
       if (this.tabs.get(docId) !== entry) return;
-      entry.viewer.cargarMallaSTL(malla.buffer, { conservarVista: true });
+      entry.viewer.cargarMallaSTL(malla.buffer, { conservarVista: true, resaltar: false });
       entry.viewer.ajustarVista();
       if (malla.revision !== entry.revision) entry.scheduler.notify(malla.revision);
     } catch (error) {
@@ -982,6 +1014,7 @@ export class TabManager {
     if (!entrada) return;
     const hadFocus = entrada.boton.contains(document.activeElement);
 
+    cerrarVitrina(entrada.viewer);
     entrada.scheduler.dispose();
     for (const temporizador of entrada.reintentos.values()) clearTimeout(temporizador);
 

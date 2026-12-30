@@ -26,9 +26,9 @@ Necesitas Docker con `docker compose`. Forja no se instala fuera de Docker.
 
 Con un documento abierto, el botón **Piezas** muestra el árbol de piezas: puedes buscar por nombre, seleccionar una pieza en la lista o en la vista 3D, cambiar su visibilidad y encuadrarla. **Aislar selección** muestra solo esa pieza, **Salir de aislamiento** recupera la visibilidad anterior y **Mostrar todas** vuelve a mostrar el conjunto. La selección y la visibilidad se conservan por pestaña y solo cambian la vista. En un STEP con sólidos identificados se ven sus nombres; si no se pueden confirmar, Forja avisa y usa identificadores genéricos. Un STL se presenta como una malla completa.
 
-En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejilla** muestra u oculta la cuadrícula del suelo, **Alambre** deja solo las aristas y **Explosionar** separa las piezas con un deslizador de 0 a 100 %.
+En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejilla** muestra u oculta la cuadrícula del suelo, **Alambre** deja solo las aristas y **Explosionar** separa las piezas con un deslizador de 0 a 100 %. **Vitrina** (tecla V) enseña la pieza sola, a pantalla completa y en movimiento; «Grabar vídeo» guarda un ciclo de 20 s y Esc te devuelve a la vista que tenías.
 
-El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)).
+El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)). Lo que cambió se pone al rojo y se enfría, y un aviso nombra las piezas; **Ver otra vez** lo repite ([ADR 0044](../../decisions/0044-metal-vivo.md)).
 
 ### Acceso: clave y sesiones de navegador
 

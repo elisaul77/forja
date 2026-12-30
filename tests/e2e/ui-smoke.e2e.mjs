@@ -261,3 +261,19 @@ test("13. abrir un ejemplo con una subida en curso avisa y no se pierde nada", a
   await pagina.esperar(`/Espera a que termine la operaci/.test(document.getElementById('fj-feedback').textContent) && document.getElementById('fj-feedback').classList.contains('is-aviso')`, 3000, "aviso de operacion en curso");
   await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && document.querySelectorAll('.fj-viewport[data-documento-id]').length === 1`, 40000, "la subida termino y no se perdio");
 });
+
+test("14. la Vitrina abre con la pieza sola, tapa los mandos y al salir deja todo como estaba", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStep}&depurar=1`);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && !!document.querySelector('button[aria-label="Vitrina"]')`, 30000, "documento abierto");
+  const CAMARA = `JSON.stringify(window.__forjaDepurar.pestanas()[0].camara.map(v => Math.round(v * 100)))`;
+  const antes = await pagina.evaluar(CAMARA);
+  const errores = pagina.excepciones.length;
+  await pagina.evaluar(`(document.querySelector('button[aria-label="Vitrina"]').click(), true)`);
+  await pagina.esperar(`!!document.querySelector('.fj-vitrina h2')`, 5000, "Vitrina abierta");
+  assert.equal(await pagina.evaluar(`getComputedStyle(document.querySelector('.fj-view-controls')).display`), "none");
+  await pagina.esperar(`${CAMARA} !== ${JSON.stringify(antes)}`, 5000, "la camara gira");
+  await pagina.evaluar(`(window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), true)`);
+  await pagina.esperar(`!document.querySelector('.fj-vitrina') && !document.querySelector('.fj-app--vitrina')`, 5000, "Vitrina cerrada");
+  assert.equal(await pagina.evaluar(CAMARA), antes, "la camara vuelve a su sitio");
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});

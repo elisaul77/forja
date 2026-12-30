@@ -72,7 +72,7 @@ export const ACCIONES = [
 
   listo({ id: 'vista-ajustar', etiqueta: 'Ajustar a pantalla', pestana: 'vista', grupo: 'Cámara', icono: 'frame',
     atajo: 'F', requiere: DOC, tooltip: 'Encuadra todo el modelo en el visor.',
-    ejecutar: (c) => c.visor().ajustarVista(c.visor().direccionHaciaCamara()) }),
+    ejecutar: (c) => c.visor().volarA(c.visor().direccionHaciaCamara()) }),
   listo({ id: 'vista-frontal', etiqueta: 'Frontal', pestana: 'vista', grupo: 'Vistas estándar', icono: 'cube',
     atajo: '1', requiere: DOC, tooltip: 'Mira el modelo desde delante.', ejecutar: (c) => c.visor().setVistaEstandar('frontal') }),
   listo({ id: 'vista-posterior', etiqueta: 'Posterior', pestana: 'vista', grupo: 'Vistas estándar', icono: 'cube',
@@ -134,6 +134,8 @@ export const ACCIONES = [
     atajo: 'C', requiere: DOC, tooltip: 'Descarga una imagen PNG de la vista actual.', ejecutar: (c) => c.captura() }),
   listo({ id: 'vista-enfoque', activo: (c) => c.enfoqueActivo(), etiqueta: 'Pantalla completa', pestana: 'vista', grupo: 'Ventana', icono: 'expand',
     tooltip: 'Oculta los paneles para dejar solo el visor. Pulsa de nuevo para volver.', ejecutar: (c) => c.enfoque() }),
+  listo({ id: 'vista-vitrina', etiqueta: 'Vitrina', pestana: 'vista', grupo: 'Ventana', icono: 'play', atajo: 'V', requiere: DOC,
+    tooltip: 'Muestra la pieza sola, a pantalla completa y en movimiento, y permite grabarla en vídeo.', ejecutar: (c) => c.entrada()?.acciones.vitrina.click() }),
   listo({ id: 'vista-repeticion', etiqueta: 'Repetición del diseño', pestana: 'vista', grupo: 'Salida', icono: 'play', requiere: DOC,
     tooltip: 'Reproduce cómo nació la pieza, paso a paso del historial, y permite grabarlo en vídeo.', ejecutar: (c) => c.pagina('repeticion') }),
   listo({ id: 'vista-espacio', etiqueta: 'En mi espacio', pestana: 'vista', grupo: 'Salida', icono: 'camera', requiere: DOC,

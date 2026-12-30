@@ -1,0 +1,132 @@
+/* ============================================================
+   Forja — el taller (ADR 0044)
+   La pieza manda: una sola franja arriba, mandos de vidrio sobre el
+   visor y la Vitrina. Se carga la última. Solo tokens --fj-*.
+   ============================================================ */
+
+body { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiased; }
+
+/* ---------------- Una sola franja: marca, documentos y acciones ---------------- */
+@media (min-width: 901px) {
+  .fj-app {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+  .fj-topbar { display: contents; }
+  .fj-brand, .fj-tabs, .fj-topbar__actions { grid-row: 1; min-height: 46px; background: var(--fj-surface); border-bottom: 1px solid var(--fj-line); }
+  .fj-brand { grid-column: 1; padding: 0 var(--fj-space-4); }
+  .fj-tabs, .fj-tabs:empty { grid-column: 2; display: flex; align-items: flex-end; padding: 0; scrollbar-width: none; }
+  .fj-topbar__actions { grid-column: 3; padding: 0 var(--fj-space-4); margin: 0; }
+  .fj-cinta { grid-area: 2 / 1 / auto / -1; }
+  .fj-feedback { grid-area: 3 / 1 / auto / -1; }
+  .fj-workspace { grid-area: 4 / 1 / auto / -1; min-height: 0; }
+  .fj-statusbar { grid-area: 5 / 1 / auto / -1; }
+  .fj-topbar__subtitle { display: none; }
+  .fj-tab { height: 38px; padding: 0 var(--fj-space-3); }
+}
+.fj-topbar__title { font-size: 1.125rem; letter-spacing: -.02em; }
+.fj-topbar__actions > .fj-btn { height: 30px; padding: 0 var(--fj-space-3); font-weight: 500; }
+.fj-topbar__actions > .fj-btn:not(.fj-btn--primary) { background: transparent; border-color: transparent; color: var(--fj-ink-3); }
+.fj-topbar__actions > .fj-btn:not(.fj-btn--primary):hover,
+.fj-topbar__actions > .fj-btn[aria-expanded="true"] { background: var(--fj-toque); color: var(--fj-ink-1); }
+.fj-topbar__actions > .fj-btn--primary { font-weight: 600; }
+
+/* ---------------- Cinta más baja; el bloque del agente deja de gritar ---------------- */
+.fj-cinta__claude { background: transparent; }
+.fj-cinta__claude .fj-cinta__icono { color: var(--fj-ai); }
+.fj-cinta__claude .is-disabled .fj-cinta__icono { color: inherit; }
+.fj-cinta__pestana { padding-block: 6px; }
+.fj-cinta__pestana.is-active { background: transparent; }
+.fj-cinta__titulo { display: none; }
+.fj-cinta__grupo { padding: var(--fj-space-1) var(--fj-space-2); }
+.fj-cinta__boton, .fj-cinta__mas { border-radius: var(--fj-r-md); }
+.fj-cinta__boton:hover, .fj-cinta__mas:hover { background: var(--fj-toque); border-color: transparent; }
+.fj-cinta__boton.is-on { border-color: transparent; }
+.fj-cinta__boton.is-on .fj-cinta__icono { color: var(--fj-accent); }
+
+/* ---------------- Mandos sobre el visor ---------------- */
+.fj-mode-switch, .fj-view-controls, .fj-disposiciones__botones, .fj-viewport__toolbar, .fj-cambio {
+  background: var(--fj-vidrio);
+  border: 1px solid var(--fj-vidrio-borde);
+  border-radius: var(--fj-r-lg);
+  box-shadow: var(--fj-shadow-md);
+  -webkit-backdrop-filter: var(--fj-desenfoque);
+  backdrop-filter: var(--fj-desenfoque);
+}
+.fj-mode-switch .fj-btn, .fj-view-controls .fj-btn, .fj-disposiciones__botones .fj-btn { height: 28px; font-weight: 500; }
+.fj-mode-switch .fj-btn { border-color: transparent; background: transparent; }
+.fj-view-controls .fj-btn:hover, .fj-mode-switch .fj-btn:hover, .fj-disposiciones__botones .fj-btn:hover { background: var(--fj-toque); }
+.fj-mode-switch .fj-btn[aria-pressed="true"], .fj-view-controls .fj-btn[aria-pressed="true"],
+.fj-disposiciones__botones .fj-btn[aria-pressed="true"] { background: var(--fj-accent-soft); color: var(--fj-accent); }
+.fj-view-controls .fj-btn--vitrina { color: var(--fj-accent); font-weight: 600; }
+
+.fj-viewport__toolbar { width: 176px; gap: 1px; padding: var(--fj-space-2); top: calc(var(--fj-space-3) + 46px); }
+.fj-viewport__toolbar .fj-btn { height: 30px; padding: 0 var(--fj-space-2); border-color: transparent; background: transparent; box-shadow: none; font-weight: 500; }
+.fj-viewport__toolbar .fj-btn:hover { background: var(--fj-toque); color: var(--fj-ink-1); }
+.fj-riel__rotulo { padding-left: var(--fj-space-2); letter-spacing: 0; text-transform: none; text-shadow: none; }
+.fj-viewport__toolbar .fj-btn.fj-riel__espacio { height: auto; padding: var(--fj-space-2); background: var(--fj-accent-soft); }
+.fj-viewport__toolbar .fj-btn.fj-riel__espacio:hover { background: var(--fj-accent-soft); }
+
+.fj-view-help { background: transparent; border-color: transparent; padding: 0; color: var(--fj-ink-4); }
+
+/* Lo que acaba de cambiar, mientras se enfría. */
+.fj-cambio {
+  position: absolute; left: 50%; top: calc(var(--fj-space-3) + 54px); z-index: 6;
+  display: flex; align-items: center; gap: var(--fj-space-3);
+  max-width: min(36rem, calc(100% - 430px)); min-width: 220px;
+  padding: var(--fj-space-1) var(--fj-space-1) var(--fj-space-1) var(--fj-space-3);
+  color: var(--fj-ink-1); font-size: var(--fj-text-sm);
+  transform: translateX(-50%);
+}
+.fj-cambio::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: var(--fj-r-full); background: var(--fj-accent); animation: fj-enfriar 3.2s var(--fj-ease) both; }
+.fj-cambio span { flex: 1; min-width: 0; min-height: 28px; align-content: center; }
+.fj-cambio .fj-btn { height: 28px; padding: 0 var(--fj-space-2); border-color: transparent; background: var(--fj-toque); font-size: var(--fj-text-xs); }
+@keyframes fj-enfriar { from { background: var(--fj-white); box-shadow: 0 0 14px 4px var(--fj-accent); } to { box-shadow: 0 0 0 0 transparent; } }
+
+.fj-statusbar { padding-block: 5px; }
+.fj-statusbar__label { text-transform: none; letter-spacing: 0; }
+
+/* ---------------- Vitrina ---------------- */
+.fj-vitrina { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.fj-app--vitrina { display: block; }
+.fj-app--vitrina .fj-main { position: fixed; inset: 0; z-index: 50; }
+.fj-app--vitrina .fj-viewport > :not(canvas):not(.fj-vitrina) { display: none !important; }
+.fj-vitrina__pie {
+  position: absolute; left: clamp(20px, 4vw, 72px); right: clamp(20px, 4vw, 72px); bottom: clamp(20px, 5vh, 64px);
+  animation: fj-asomar 900ms 2.1s cubic-bezier(.16, 1, .3, 1) both;
+}
+.fj-vitrina__pie h2 { max-width: 28ch; font-size: clamp(1.5rem, 2.7vw, 2.75rem); font-weight: 600; letter-spacing: -.015em; line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; }
+.fj-vitrina__pie dl { display: flex; flex-wrap: wrap; gap: var(--fj-space-3) var(--fj-space-6); margin: var(--fj-space-3) 0 0; }
+.fj-vitrina__pie dt { color: var(--fj-ink-3); font-size: var(--fj-text-sm); }
+.fj-vitrina__pie dd { margin: 0; color: var(--fj-ink-1); font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.fj-vitrina__mandos { position: absolute; top: var(--fj-space-4); right: var(--fj-space-4); display: flex; align-items: center; gap: var(--fj-space-2); pointer-events: auto; transition: opacity 400ms var(--fj-ease); }
+.fj-vitrina__mandos .fj-btn { height: 34px; background: var(--fj-vidrio); border-color: var(--fj-vidrio-borde); }
+.fj-vitrina__mandos .fj-btn:hover { background: var(--fj-surface); }
+.fj-vitrina__estado { color: var(--fj-ink-2); font-size: var(--fj-text-sm); }
+.fj-vitrina.is-quieta .fj-vitrina__mandos:not(:hover):not(:has(:focus-visible)) { opacity: 0; }
+.fj-viewport:has(> .fj-vitrina.is-quieta) { cursor: none; }
+@keyframes fj-asomar { from { opacity: 0; transform: translateY(14px); } }
+
+@container fjvp (max-width: 700px) {
+  .fj-viewport__toolbar { width: 150px; }
+  .fj-cambio { top: auto; bottom: var(--fj-space-7); max-width: calc(100% - 2 * var(--fj-space-3)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fj-vitrina__pie, .fj-cambio::before { animation: none; }
+}
+
+/* Inter Tight ya viene estrecha: el espaciado negativo era para la fuente de reserva. */
+.fj-welcome h2 { font-weight: 600; letter-spacing: -.015em; }
+
+/* Visor estrecho: los mandos de vista bajan a su propia fila, junto al riel. */
+@container fjvp (max-width: 560px) {
+  .fj-viewport:not(.fj-viewport--animation) .fj-view-controls, .fj-view-controls { top: calc(var(--fj-space-3) + 46px); right: var(--fj-space-2); max-width: calc(100% - 170px); flex-wrap: wrap; }
+  .fj-view-controls__sep { display: none; }
+  .fj-view-help { display: none; }
+  .fj-vitrina__pie h2 { font-size: 1.5rem; }
+}
+@media (max-width: 620px) {
+  .fj-topbar { flex-wrap: wrap; }
+  .fj-topbar__actions { flex-wrap: wrap; margin-left: 0; }
+}

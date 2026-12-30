@@ -7,8 +7,14 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { decodePieceBundle, nombreIdentificado } from "./piece-data.js?v=20261208";
 import { calcularEncuadre, aplicarMarcosOrtograficos, alturaAlRedimensionar, liberarAristas, liberarMalla } from "./viewer-geometria.js?v=20261208";
 import { aplicarExplosion } from "./explosion.js?v=20261208";
+import { Taller, movimientoReducido } from "./taller.js?v=20261208";
+import { piezasTocadas, textoCambio, triangulosNuevos } from "./metal-core.js?v=20261208";
 
 const loader = new STLLoader();
+
+// Sin filamento asignado la pieza es acero; con filamento, plástico de su color.
+const ACERO = { metalness: 0.62, roughness: 0.44 };
+const PLASTICO = { metalness: 0, roughness: 0.5 };
 
 // Vistas estándar (barra de herramientas): dirección desde la que mira la cámara.
 const VISTAS_ESTANDAR = {
@@ -65,7 +71,8 @@ export class ForjaViewer {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(cssVarColor("--fj-sunk", "#14110f"));
+    // ADR 0044: entorno de luz, suelo con sombra, rejilla a escala y metal al rojo.
+    this.taller = new Taller({ renderer: this.renderer, scene: this.scene, color: cssVarColor, pintar: () => this.render() });
 
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1e6);
     this.camera.up.set(0, 0, 1);
@@ -74,25 +81,21 @@ export class ForjaViewer {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = false; // renderizado por evento, no por bucle continuo
     this.controls.target.set(0, 0, 0);
-    this.controls.addEventListener("change", () => this.render());
+    this.controls.addEventListener("change", () => { if (!this._sinPintar) this.render(); });
+    this.controls.addEventListener("start", () => this.taller.parar("vuelo")); // manda la mano
 
-    // Lighting follows the camera (headlight): whatever side the user orbits
-    // to is lit, so no face is left in the dark. A soft sky/ground fill keeps
-    // shape readable and the ambient stays low to preserve contrast.
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.25));
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.35));
-    const linterna = new THREE.DirectionalLight(0xffffff, 1.1);
+    // The workshop lights the piece; a soft headlight follows the camera so
+    // whatever side the user orbits to is lit and no face is left in the dark.
+    const linterna = new THREE.DirectionalLight(0xffffff, 0.75);
     linterna.position.set(0.4, 0.6, 0); // a bit up-left of the eye, for relief
     linterna.target.position.set(0, 0, -1);
     this.camera.add(linterna);
     this.camera.add(linterna.target);
     this.scene.add(this.camera);
 
-    const colorGrid = cssVarColor("--fj-line", "#3a3532");
-    this.grid = new THREE.GridHelper(400, 40, colorGrid, colorGrid);
-    this.grid.rotation.x = Math.PI / 2; // plano XY como suelo (convención Z arriba)
-    this.scene.add(this.grid);
-    this.ejes = new THREE.AxesHelper(100);
+    this.grid = this.taller.rejilla;
+    this.ejes = new THREE.AxesHelper(1); // la escala sigue al modelo (_situarTaller)
+    this.ejes.material.toneMapped = false;
     this.scene.add(this.ejes);
 
     this.mesh = null;
@@ -267,6 +270,7 @@ export class ForjaViewer {
     this.ocultarPlanoPizarra();
     const geometria = new THREE.PlaneGeometry(tamano, tamano);
     const material = new THREE.MeshBasicMaterial({
+      toneMapped: false,
       color: cssVarColor("--fj-warn", "#e0b23c"),
       transparent: true,
       opacity: 0.15,
@@ -319,7 +323,7 @@ export class ForjaViewer {
       comentario: cssVarColor("--fj-ink-2", "#e7e5e4"),
     };
     const geometriaPin = new THREE.SphereGeometry(Math.max(this._escalaPin(), 0.05), 12, 12);
-    const materialPin = new THREE.MeshBasicMaterial({ color: colorPin });
+    const materialPin = new THREE.MeshBasicMaterial({ toneMapped: false, color: colorPin });
     for (const nota of notas) {
       if (!nota.visible) continue;
       const esfera = new THREE.Mesh(geometriaPin, materialPin);
@@ -331,6 +335,7 @@ export class ForjaViewer {
       const puntos = trazo.puntos.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
       const geometria = new THREE.BufferGeometry().setFromPoints(puntos);
       const material = new THREE.LineBasicMaterial({
+        toneMapped: false,
         color: colorTrazo[trazo.tipo] || colorPin,
         linewidth: 2,
       });
@@ -385,8 +390,9 @@ export class ForjaViewer {
 
   /** Carga una malla STL binaria (ArrayBuffer) reemplazando la anterior.
    * `conservarVista` (Fase 5C): al re-calcular por parámetros no se
-   * re-encuadra la cámara, para comparar el antes/después. */
-  cargarMallaSTL(arrayBuffer, { conservarVista = false } = {}) {
+   * re-encuadra la cámara, para comparar el antes/después. `resaltar` pone al
+   * rojo lo que cambió respecto a la malla anterior (ADR 0044). */
+  cargarMallaSTL(arrayBuffer, { conservarVista = false, resaltar = true } = {}) {
     const { stl, manifest } = decodePieceBundle(arrayBuffer);
     const geometria = loader.parse(stl);
     geometria.computeVertexNormals();
@@ -394,6 +400,10 @@ export class ForjaViewer {
     const previous = conservarVista ? new Map([...this.pieces].map(([name, piece]) => [name, piece.visible])) : new Map();
     const selected = conservarVista ? this.selectedPiece : null;
     const isolated = conservarVista ? this.isolatedPiece : null;
+    const anterior = resaltar && this.mesh ? this.mesh.geometry.getAttribute("position").array : null;
+    const nombresAntes = [...this.pieces.keys()];
+    this.taller.asentar();
+    this._ultimoCambio = null;
     this._clearPieces();
 
     if (this.mesh) {
@@ -401,9 +411,15 @@ export class ForjaViewer {
       liberarMalla(this.mesh);
     }
 
-    const colorMalla = cssVarColor("--fj-ink-3", "#a8a29e");
-    const material = new THREE.MeshStandardMaterial({ color: colorMalla, metalness: 0.1, roughness: 0.7, wireframe: this.wireframe });
+    const cambio = anterior ? triangulosNuevos(anterior, geometria.getAttribute("position").array) : null;
+    if (cambio?.nuevos) {
+      const calor = new Float32Array(cambio.total * 3);
+      for (let t = 0; t < cambio.total; t++) if (cambio.marca[t]) calor.fill(1, t * 3, t * 3 + 3);
+      geometria.setAttribute("aCalor", new THREE.BufferAttribute(calor, 1));
+    }
+    const material = this.taller.templar(new THREE.MeshStandardMaterial({ ...ACERO, color: cssVarColor("--fj-acero", "#b4b0ab"), wireframe: this.wireframe }));
     this.mesh = new THREE.Mesh(geometria, material);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.scene.add(this.mesh);
     this.pieceManifest = manifest;
     if (manifest) {
@@ -428,12 +444,14 @@ export class ForjaViewer {
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", geometria.getAttribute("position"));
         geometry.setAttribute("normal", geometria.getAttribute("normal"));
+        if (cambio?.nuevos) geometry.setAttribute("aCalor", geometria.getAttribute("aCalor"));
         geometry.setIndex(new THREE.BufferAttribute(indices, 1));
         // BufferGeometry.computeBoundingBox scans all shared positions, not
         // just this piece's indices. Accumulate this subset's actual bounds.
         geometry.boundingBox = bounds;
         geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
-        const pieceMesh = new THREE.Mesh(geometry, material.clone());
+        const pieceMesh = new THREE.Mesh(geometry, this.taller.templar(material.clone()));
+        pieceMesh.castShadow = pieceMesh.receiveShadow = true;
         pieceMesh.userData = { triangleIds, pieceName: nombreIdentificado(manifest, data.nombre) };
         this.scene.add(pieceMesh);
         this.pieces.set(data.nombre, { ...data, mesh: pieceMesh, visible: previous.get(data.nombre) ?? true });
@@ -448,12 +466,102 @@ export class ForjaViewer {
     // La barra de herramientas conserva aristas y rayos X al recargar la malla.
     if (this.aristas) this.setAristas(true);
     if (this.rayosX) this.setRayosX(true);
+    this._situarTaller();
     if (conservarVista) this.render();
     else this.ajustarVista();
+    if (cambio) this._contarCambio(cambio, nombresAntes);
+  }
+
+  /** Enciende lo que cambió y avisa a la pestaña con una frase (`onCambio`). */
+  _contarCambio(cambio, antes) {
+    const piezas = [...this.pieces.values()];
+    const texto = textoCambio({ antes, ahora: piezas.map((p) => p.nombre), nuevos: cambio.nuevos, tocadas: piezasTocadas(piezas, cambio.marca) });
+    if (!texto) return;
+    const triangulos = [];
+    for (let t = 0; t < cambio.total; t++) if (cambio.marca[t]) triangulos.push(t);
+    this._ultimoCambio = triangulos;
+    this.repetirCambio();
+    this.onCambio?.(texto, triangulos.length > 0);
+  }
+
+  /** Vuelve a poner al rojo el último cambio («Ver otra vez»). */
+  repetirCambio() {
+    if (this._ultimoCambio?.length) this.taller.encender(this.mesh.geometry.getAttribute("position").array, this._ultimoCambio);
+  }
+
+  /** La pieza se forja de abajo arriba (al abrirla y en la Vitrina). */
+  forjar(duracion) {
+    if (this.mesh) this.taller.forjar(this.mesh.geometry.getAttribute("position").array, duracion);
+  }
+
+  /** Suelo, sombra y ejes a la medida del modelo, con las piezas donde estén ahora. */
+  _situarTaller() {
+    if (!this.mesh) return;
+    const caja = new THREE.Box3();
+    const una = new THREE.Box3();
+    for (const { mesh } of this.pieces.values()) {
+      if (!mesh.geometry.boundingBox.isEmpty()) caja.union(una.copy(mesh.geometry.boundingBox).translate(mesh.position));
+    }
+    if (caja.isEmpty()) {
+      if (!this.mesh.geometry.boundingBox) this.mesh.geometry.computeBoundingBox();
+      caja.copy(this.mesh.geometry.boundingBox);
+    }
+    this.taller.situar(caja);
+    this.ejes.scale.setScalar(this.mesh.geometry.boundingSphere.radius * 0.35);
+  }
+
+  /** Como `ajustarVista`, pero la cámara viaja hasta allí en vez de saltar. */
+  volarA(direction, sphere = null) {
+    const foto = () => ({
+      posicion: this.camera.position.clone(), objetivo: this.controls.target.clone(),
+      near: this.camera.near, far: this.camera.far, altura: this._alturaOrtogonal, zoom: this.camera.zoom,
+    });
+    this.taller.parar("vuelo");
+    if (movimientoReducido() || !this.mesh || document.hidden) { this.ajustarVista(direction, sphere); return; }
+    const a = foto();
+    this._sinPintar = true;
+    this.ajustarVista(direction, sphere);
+    this._sinPintar = false;
+    const b = foto();
+    const esferica = ({ posicion, objetivo }) => {
+      const d = posicion.clone().sub(objetivo);
+      const r = d.length();
+      return { r, phi: Math.acos(Math.min(1, Math.max(-1, d.z / r))), theta: Math.atan2(d.y, d.x) };
+    };
+    const ea = esferica(a);
+    const eb = esferica(b);
+    const giro = Math.atan2(Math.sin(eb.theta - ea.theta), Math.cos(eb.theta - ea.theta));
+    const colocar = (k) => {
+      const mezcla = (x, y) => x + (y - x) * k;
+      const r = mezcla(ea.r, eb.r); const phi = mezcla(ea.phi, eb.phi); const theta = ea.theta + giro * k;
+      this.controls.target.lerpVectors(a.objetivo, b.objetivo, k);
+      this.camera.position.copy(this.controls.target).add(new THREE.Vector3(
+        r * Math.sin(phi) * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta), r * Math.cos(phi)));
+      this.camera.near = Math.min(a.near, b.near); this.camera.far = Math.max(a.far, b.far);
+      if (this.ortogonal) {
+        this._alturaOrtogonal = mezcla(a.altura ?? b.altura, b.altura);
+        this.camera.zoom = mezcla(a.zoom, b.zoom);
+        aplicarMarcosOrtograficos(this.camera, { altura: this._alturaOrtogonal, aspecto: this._aspecto });
+      } else this.camera.updateProjectionMatrix();
+      this._sinPintar = true; this.controls.update(); this._sinPintar = false;
+    };
+    const DURA = 0.55;
+    colocar(0);
+    this.taller.animar("vuelo", (t) => {
+      const x = Math.min(1, t / DURA);
+      colocar(1 - (1 - x) ** 4);
+      if (x < 1) return true;
+      this.camera.position.copy(b.posicion); this.controls.target.copy(b.objetivo);
+      this.camera.near = b.near; this.camera.far = b.far;
+      this.camera.updateProjectionMatrix();
+      this._sinPintar = true; this.controls.update(); this._sinPintar = false;
+      return false;
+    });
   }
 
   /** Encuadra la cámara sobre la malla cargada (o el origen si no hay ninguna). */
   ajustarVista(direction = [1, -1, 0.75], sphere = null) {
+    this.taller.parar("vuelo");
     if (!this.mesh || !this.mesh.geometry.boundingSphere) {
       this.render();
       return;
@@ -508,7 +616,7 @@ export class ForjaViewer {
     this.designLines=new THREE.Group();
     for(const points of lines) {
       const geometry=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p)));
-      this.designLines.add(new THREE.Line(geometry,new THREE.LineBasicMaterial({color:cssVarColor("--fj-accent", "#f97316"),depthTest:false})));
+      this.designLines.add(new THREE.Line(geometry,new THREE.LineBasicMaterial({toneMapped:false,color:cssVarColor("--fj-accent", "#f97316"),depthTest:false})));
     }
     this.scene.add(this.designLines);this.render();
   }
@@ -544,9 +652,11 @@ export class ForjaViewer {
   }
 
   _applyPieceColors() {
-    const neutro = cssVarColor("--fj-ink-3", "#a8a29e");
+    const neutro = cssVarColor("--fj-acero", "#b4b0ab");
     for (const [name, piece] of this.pieces) {
-      piece.mesh.material.color.set(this.pieceColors?.[name] ?? neutro);
+      const filamento = this.pieceColors?.[name];
+      Object.assign(piece.mesh.material, filamento ? PLASTICO : ACERO);
+      piece.mesh.material.color.set(filamento ?? neutro);
     }
   }
 
@@ -554,7 +664,7 @@ export class ForjaViewer {
   setVistaEstandar(nombre) {
     const direccion = VISTAS_ESTANDAR[nombre];
     if (!direccion) throw new Error(`vista estándar desconocida: ${nombre}`);
-    this.ajustarVista(direccion);
+    this.volarA(direccion);
   }
 
   /** Ortográfica (true) o perspectiva (false). Mantiene la posición y la luz frontal. */
@@ -588,7 +698,7 @@ export class ForjaViewer {
       if (!enabled) continue;
       const lineas = new THREE.LineSegments(
         new THREE.EdgesGeometry(objeto.geometry, 30),
-        new THREE.LineBasicMaterial({ color: cssVarColor("--fj-ink-1", "#fafaf9") }),
+        new THREE.LineBasicMaterial({ toneMapped: false, color: cssVarColor("--fj-ink-1", "#fafaf9") }),
       );
       lineas.userData.esAristas = true;
       objeto.add(lineas);
@@ -616,6 +726,7 @@ export class ForjaViewer {
 
   /** PNG de la vista actual (para descargar). */
   capturar() {
+    this.taller.asentar();
     this.render();
     return this.renderer.domElement.toDataURL("image/png");
   }
@@ -644,6 +755,11 @@ export class ForjaViewer {
   }
 
   _aplicarExplosion() {
+    this._moverExplosion();
+    this._situarTaller();
+  }
+
+  _moverExplosion() {
     const { factor, articulaciones } = this.explosion;
     // Factor 0: todas a su sitio, sin calcular nada (la carga normal no paga coste).
     if (factor === 0) {
@@ -671,13 +787,14 @@ export class ForjaViewer {
 
   framePiece(name) {
     const piece = this.pieces.get(name);
-    if (piece) this.ajustarVista(this.direccionHaciaCamara(), piece.mesh.geometry.boundingSphere);
+    if (piece) this.volarA(this.direccionHaciaCamara(), piece.mesh.geometry.boundingSphere);
   }
 
   _applyPieceVisibility() {
     for (const [name, piece] of this.pieces) {
       piece.mesh.visible = this.isolatedPiece ? name === this.isolatedPiece : piece.visible;
     }
+    this.taller.sombraSucia();
     this.render();
   }
 
@@ -721,6 +838,8 @@ export class ForjaViewer {
     agregar(bufferB, () => true, false);
     agregar(bufferA, estado => estado === "quitada", true);
     this._comparacion = grupo;
+    this.taller.asentar();
+    this.taller.sombraSucia();
     this.scene.add(grupo);
     if (this.mesh) this.mesh.visible = false;
     for (const piece of this.pieces.values()) piece.mesh.visible = false;
@@ -756,6 +875,8 @@ export class ForjaViewer {
     const grupo = new THREE.Group();
     grupo.add(grupoA, grupoB);
     this._comparacion = grupo;
+    this.taller.asentar();
+    this.taller.sombraSucia();
     this._division = { a: grupoA, b: grupoB, x: 0.5 };
     this.scene.add(grupo);
     if (this.mesh) this.mesh.visible = false;
@@ -847,6 +968,8 @@ export class ForjaViewer {
   }
 
   dispose() {
+    this.dispuesto = true;
+    this.taller.dispose();
     this.salirComparacion();
     this.ocultarEtiquetasCotas();
     this._resizeObserver.disconnect();

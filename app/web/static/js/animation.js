@@ -364,6 +364,8 @@ export class AnimationView {
     if (mode === "cad") { this.pause(); this.clearCheck(); this.resetPose(); this.ghost([]); }
     else if (this.scene) this.ghost(this.scene.transparentes ?? []);
     this.mode = mode;
+    this.viewer.taller.asentar();
+    this.viewer.renderer.shadowMap.autoUpdate = mode === "animation"; // las piezas se mueven en cada cuadro
     this.cadToolbar.hidden = mode !== "cad";
     this.panel.hidden = mode !== "animation";
     this.cadButton.setAttribute("aria-pressed", String(mode === "cad"));
@@ -378,6 +380,7 @@ export class AnimationView {
       piece.mesh.matrixAutoUpdate = true;
       piece.mesh.updateMatrixWorld(true);
     }
+    this.viewer.taller.sombraSucia();
     this.viewer.render();
   }
 

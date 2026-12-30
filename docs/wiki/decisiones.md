@@ -53,6 +53,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0041 | [Primer arranque con código de configuración y restablecer desde la terminal](../decisions/0041-primer-arranque-y-restablecer.md) | aceptada; detalla 0039 (D-A) |
 | 0042 | [Rotar la clave del agente y gestionar los navegadores con sesión desde el visor](../decisions/0042-rotacion-clave-y-dispositivos.md) | aceptada; detalla 0039 (D-B) y 0041 |
 | 0043 | [Varias disposiciones de las mismas piezas en un documento](../decisions/0043-disposiciones.md) | aceptada |
+| 0044 | [Metal vivo, el visor muestra lo recién forjado](../decisions/0044-metal-vivo.md) | aceptada |
 
 ## Ver también
 

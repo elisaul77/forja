@@ -21,6 +21,12 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- Metal vivo (ADR 0044): cuando un documento cambia, las caras nuevas se ponen al rojo y se enfrían, y un aviso nombra las piezas nuevas, cambiadas y quitadas, con «Ver otra vez». Al abrir un documento, la pieza se forja de abajo arriba. Con movimiento reducido solo sale el aviso.
+- Vitrina (botón en la barra de vista o tecla V): la pieza sola, a pantalla completa, se forja, gira y se abre en sus piezas. «Grabar vídeo» guarda un ciclo de 20 s en WebM. Al salir se recupera la vista anterior.
+- El visor tiene entorno de luz, suelo con sombra y rejilla a la escala del modelo (la ayuda dice cuánto mide el cuadro). Sin filamento la pieza se ve de acero; con filamento, de su color.
+- La cámara viaja a las vistas estándar, a «Encuadrar» y a la pieza elegida en vez de saltar.
+- Marca, documentos abiertos y acciones comparten una sola franja: el visor gana altura. Inter Tight y JetBrains Mono, que el diseño ya declaraba, se sirven desde Forja.
+
 - Varias disposiciones de las mismas piezas en un solo documento (ADR 0043): el script define `disposiciones(p, piezas)` y el visor muestra un selector, por ejemplo «Puesta | Plato». Al cambiar una medida se recalculan todas. Forja dice qué pieza falta en cada una y avisa si una pieza flexible no coincide en sólidos o volumen. La revisión de impresión, STL, 3MF y «Abrir en Orca» usan el plato; `revisar_impresion` comprueba además choques en el plato y si cabe en la cama. `exportar`, `captura`, `percibir`, `check_colisiones` y `check_fdm` aceptan `disposicion`.
 - Rotar la clave del agente desde el visor (ADR 0042): `POST /acceso/clave/rotar` con sesión abierta y `{"confirmar": true}` crea una clave nueva, la devuelve una sola vez con los comandos para quitar y volver a registrar el MCP, y la anterior deja de valer al instante sin reiniciar. Los navegadores con sesión siguen abiertos; la clave sola recibe 403, `FORJA_TOKEN` fijo recibe 409, y hay un límite de 5 rotaciones por hora y sesión (10 en total). Todas las respuestas de `/acceso/*`, también los rechazos por origen o equipo, llevan `no-store`.
 - Pantalla «Acceso» en la barra superior del visor (ADR 0042): rota la clave del asistente con confirmación y muestra la nueva una sola vez con los dos comandos (quitar el registro anterior y registrar la nueva); lista los navegadores con sesión y permite cerrar una, las demás o todas. Con `FORJA_TOKEN` fijo el botón de rotar queda desactivado y lo explica.
