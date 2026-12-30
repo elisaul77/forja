@@ -227,7 +227,7 @@ class Nivel {
   /** Inversas de los bloques de la diagonal y vectores de trabajo. */
   preparar() {
     const { bloques: B, nodos } = this;
-    this.inversas = new Float64Array(nodos * 9);
+    this.inversas ??= new Float64Array(nodos * 9);
     let traza = 0;
     for (let i = 0; i < nodos; i++) { const q = i * 243 + 117; traza = Math.max(traza, B[q] + B[q + 4] + B[q + 8]); }
     for (let i = 0; i < nodos; i++) {
@@ -242,6 +242,7 @@ class Nivel {
       this.inversas.set([A * det, (c * h - b * k) * det, (b * f - c * e) * det, P * det, (a * k - c * g) * det, (c * d - a * f) * det,
         R * det, (b * g - a * h) * det, (a * e - b * d) * det], i * 9);
     }
+    if (this.x) return;
     this.x = new Float64Array(nodos * 9); this.b = new Float64Array(nodos * 9); this.r = new Float64Array(nodos * 9);
   }
 
@@ -316,8 +317,25 @@ function factorizar(nivel) {
   };
 }
 
+const T = new Float64Array(576);
+/** Suma en `salida` (desde `o`) la matriz `K` (desde `q`) vista desde los nodos del cubo grueso. */
+function engrosar(K, q, W, vivo, salida, o) {
+  T.fill(0); // T = K·P
+  for (let a = 0; a < 8; a++) { if (!(vivo >> a & 1)) continue; for (let b = 0; b < 8; b++) { if (!(vivo >> b & 1)) continue; for (let B = 0; B < 8; B++) {
+    const w = W[b][B];
+    if (w) for (let r = 0; r < 3; r++) for (let s = 0; s < 3; s++) T[(a * 3 + r) * 24 + B * 3 + s] += w * K[q + (a * 3 + r) * 24 + b * 3 + s];
+  } } }
+  for (let a = 0; a < 8; a++) { if (!(vivo >> a & 1)) continue; for (let A = 0; A < 8; A++) {
+    const w = W[a][A];
+    if (w) for (let r = 0; r < 3; r++) for (let j = 0; j < 24; j++) salida[o + (A * 3 + r) * 24 + j] += w * T[(a * 3 + r) * 24 + j];
+  } }
+}
+
 export class Pieza {
-  /** `rejilla` de `cubicar` y `fijos` de `nodosDeCaras`. Módulo unidad: E entra al combinar. */
+  /**
+   * `rejilla` de `cubicar` y `fijos` de `nodosDeCaras`. Módulo unidad: E entra al combinar.
+   * Siempre con 64 bits: con 32, el redondeo de la matriz falsea una pieza esbelta (×2,4 en un brazo).
+   */
   constructor(rejilla, fijos) {
     this.rejilla = rejilla;
     this.fijos = fijos;
@@ -347,49 +365,77 @@ export class Pieza {
     const fino = new Nivel(n, activos);
     this.niveles = [fino];
     if (!fino.nodos) return;
-    let actuales = new Map(); // elemento -> matriz 24×24 (los del nivel fino comparten K)
-    for (const e of this.elementos) { fino.sumar(e, this.cubo.K, 0, rho[e]); actuales.set(e, null); }
-    fino.preparar();
+    this.escalera = []; // de cada nivel al siguiente: elementos, padre, hijo y nodos vivos
+    fino.elementos = Int32Array.from(this.elementos);
     let nivel = fino;
     while (nivel.nodos > 160 && Math.max(...nivel.n) > 1) {
       const ng = nivel.n.map((v) => Math.ceil(v / 2));
-      const gruesos = new Map();
-      const T = new Float64Array(576);
-      for (const [e, Ke] of actuales) {
+      const turno = new Map();
+      const { elementos } = nivel;
+      const padre = new Int32Array(elementos.length);
+      const hijo = new Uint8Array(elementos.length);
+      const vivo = new Uint8Array(elementos.length);
+      elementos.forEach((e, i) => {
         const x = e % nivel.n[0]; const y = Math.floor(e / nivel.n[0]) % nivel.n[1]; const z = Math.floor(e / (nivel.n[0] * nivel.n[1]));
-        const padre = (x >> 1) + ng[0] * ((y >> 1) + ng[1] * (z >> 1));
-        const W = INTERPOLA[(x & 1) + 2 * (y & 1) + 4 * (z & 1)];
-        const nodos = nivel.nodosDe(e);
-        const vivo = nodos.map((g) => nivel.numero[g] >= 0);
-        const K = Ke ?? this.cubo.K;
-        const peso = Ke ? 1 : rho[e];
-        let destino = gruesos.get(padre);
-        if (!destino) { destino = new Float64Array(576); gruesos.set(padre, destino); }
-        T.fill(0); // T = K·P
-        for (let a = 0; a < 8; a++) { if (!vivo[a]) continue; for (let b = 0; b < 8; b++) { if (!vivo[b]) continue; for (let B = 0; B < 8; B++) {
-          const w = W[b][B] * peso;
-          if (w) for (let r = 0; r < 3; r++) for (let s = 0; s < 3; s++) T[(a * 3 + r) * 24 + B * 3 + s] += w * K[(a * 3 + r) * 24 + b * 3 + s];
-        } } }
-        for (let a = 0; a < 8; a++) { if (!vivo[a]) continue; for (let A = 0; A < 8; A++) {
-          const w = W[a][A];
-          if (w) for (let r = 0; r < 3; r++) for (let j = 0; j < 24; j++) destino[(A * 3 + r) * 24 + j] += w * T[(a * 3 + r) * 24 + j];
-        } }
-      }
+        const g = (x >> 1) + ng[0] * ((y >> 1) + ng[1] * (z >> 1));
+        if (!turno.has(g)) turno.set(g, turno.size);
+        padre[i] = turno.get(g); hijo[i] = (x & 1) + 2 * (y & 1) + 4 * (z & 1);
+        nivel.nodosDe(e).forEach((q, k) => { if (nivel.numero[q] >= 0) vivo[i] |= 1 << k; });
+      });
+      const peldano = { elementos, padre, hijo, vivo, matrices: new Float64Array(turno.size * 576) };
+      this._subir(this.escalera.length, peldano, rho);
+      const { matrices } = peldano;
       const mg = ng.map((v) => v + 1);
       const act = new Uint8Array(mg[0] * mg[1] * mg[2]);
       const molde = new Nivel(ng, act);
       let tope = 0;
-      for (const K of gruesos.values()) for (let i = 0; i < 24; i++) tope = Math.max(tope, K[i * 25]);
-      for (const [e, K] of gruesos) molde.nodosDe(e).forEach((g, a) => { if (K[a * 75] > tope * 1e-9) act[g] = 1; });
+      for (let i = 0; i < matrices.length; i += 576) for (let k = 0; k < 24; k++) tope = Math.max(tope, matrices[i + k * 25]);
+      for (const [e, i] of turno) molde.nodosDe(e).forEach((g, k) => { if (matrices[i * 576 + k * 75] > tope * 1e-9) act[g] = 1; });
       const grueso = new Nivel(ng, act);
       if (!grueso.nodos) break;
-      for (const [e, K] of gruesos) grueso.sumar(e, K, 0, 1);
-      grueso.preparar();
+      grueso.elementos = Int32Array.from(turno.keys());
+      this.escalera.push(peldano);
       this._enlazar(nivel, grueso);
       this.niveles.push(grueso);
-      nivel = grueso; actuales = gruesos;
+      nivel = grueso;
     }
-    this.directo = nivel.nodos <= 420 ? factorizar(nivel) : null;
+    this._llenar(rho);
+  }
+
+  /** La misma pieza y la misma sujeción con otro material: `pesos` por cubo, sobre módulo 1. */
+  rehacer(pesos) {
+    this.escalera.forEach((peldano, k) => this._subir(k, peldano, pesos));
+    this._llenar(pesos);
+  }
+
+  _llenar(pesos) {
+    this.niveles.forEach((nivel, k) => {
+      nivel.bloques.fill(0);
+      if (k === 0) for (const e of nivel.elementos) nivel.sumar(e, this.cubo.K, 0, pesos[e]);
+      else { const { matrices } = this.escalera[k - 1]; nivel.elementos.forEach((e, i) => nivel.sumar(e, matrices, i * 576, 1)); }
+      nivel.preparar();
+    });
+    const ultimo = this.niveles.at(-1);
+    this.directo = ultimo.nodos <= 420 ? factorizar(ultimo) : null;
+  }
+
+  /** Matrices de los cubos gruesos: Pᵀ·K·P sumado sobre sus hijos. */
+  _subir(k, { elementos, padre, hijo, vivo, matrices }, pesos) {
+    matrices.fill(0);
+    if (k > 0) {
+      const finas = this.escalera[k - 1].matrices;
+      for (let i = 0; i < elementos.length; i++) engrosar(finas, i * 576, INTERPOLA[hijo[i]], vivo[i], matrices, padre[i] * 576);
+      return;
+    }
+    // En el nivel fino todos los cubos son el mismo: basta una matriz por postura.
+    this.moldes ??= new Map();
+    for (let i = 0; i < elementos.length; i++) {
+      const clave = hijo[i] * 256 + vivo[i];
+      let molde = this.moldes.get(clave);
+      if (!molde) { molde = new Float64Array(576); engrosar(this.cubo.K, 0, INTERPOLA[hijo[i]], vivo[i], molde, 0); this.moldes.set(clave, molde); }
+      const peso = pesos[elementos[i]];
+      for (let j = 0, o = padre[i] * 576; j < 576; j++) matrices[o + j] += peso * molde[j];
+    }
   }
 
   /** Para cada nodo fino, de qué nodos gruesos se interpola. */
@@ -463,11 +509,13 @@ export class Pieza {
     return paso ?? null;
   }
 
-  /** Lo mismo, entregando la solución de cada iteración: se puede enseñar o abandonar. */
-  * pasos(punto, { radio = 0, tolerancia = 1e-5, maximo = 120 } = {}) {
+  /**
+   * Lo mismo, entregando la solución de cada iteración: se puede enseñar o abandonar. `desde`: por dónde empezar. `punto` puede ser
+   * `{ casos: [{ peso, direccion }] }`, hasta tres repartos distintos, en vez de X, Y y Z sobre un punto. */
+  * pasos(punto, { radio = 0, tolerancia = 1e-5, maximo = 120, desde = null } = {}) {
     const f = this.niveles?.[0];
     if (!f?.nodos) return;
-    const carga = this.carga(punto, radio);
+    const carga = punto.casos ? punto : this.carga(punto, radio);
     if (!carga) return;
     const n = f.nodos * 9;
     const u = new Float64Array(n);
@@ -475,9 +523,11 @@ export class Pieza {
     const p = new Float64Array(n);
     const Ap = new Float64Array(n);
     const { h } = this.rejilla;
-    for (const [i, w] of carga.peso) for (let c = 0; c < 3; c++) r[i * 9 + c * 4] = w / h;
+    if (carga.casos) carga.casos.forEach(({ peso, direccion }, c) => { for (const [i, w] of peso) for (let k = 0; k < 3; k++) r[i * 9 + k * 3 + c] = w * direccion[k] / h; });
+    else for (const [i, w] of carga.peso) for (let c = 0; c < 3; c++) r[i * 9 + c * 4] = w / h;
     const punt = (a, b) => { const s = [0, 0, 0]; for (let i = 0; i < n; i += 3) { s[0] += a[i] * b[i]; s[1] += a[i + 1] * b[i + 1]; s[2] += a[i + 2] * b[i + 2]; } return s; };
     const norma0 = punt(r, r);
+    if (desde) { u.set(desde); f.aplicar(u, Ap); for (let i = 0; i < n; i++) r[i] -= Ap[i]; }
     let rz = null;
     let error = 1;
     for (let it = 1; it <= maximo && error >= tolerancia; it++) {
@@ -490,9 +540,11 @@ export class Pieza {
       for (let i = 0; i < n; i += 3) { p[i] = z[i] + beta[0] * p[i]; p[i + 1] = z[i + 1] + beta[1] * p[i + 1]; p[i + 2] = z[i + 2] + beta[2] * p[i + 2]; }
       f.aplicar(p, Ap);
       const pAp = punt(p, Ap);
+      // Si la cuenta se descompone, mejor decirlo que devolver ceros.
+      if (nuevo.some((v, c) => !Number.isFinite(v) || (v > 0 && !(pAp[c] > 0)))) { yield { u, iteraciones: it, error: NaN, radio: carga.radio, final: true }; return; }
       const a = rz.map((v, c) => (pAp[c] > 0 ? v / pAp[c] : 0));
       for (let i = 0; i < n; i += 3) for (let c = 0; c < 3; c++) { u[i + c] += a[c] * p[i + c]; r[i + c] -= a[c] * Ap[i + c]; }
-      error = Math.sqrt(Math.max(...punt(r, r).map((v, c) => v / norma0[c])));
+      error = Math.sqrt(Math.max(...punt(r, r).map((v, c) => v / (norma0[c] || 1))));
       yield { u, iteraciones: it, error, radio: carga.radio, final: error < tolerancia || it === maximo };
     }
   }

@@ -8,6 +8,8 @@ const COMUN = `
   uniform highp sampler3D uTrozo;
   uniform vec3 uOrigen, uNodos, uFuerza, uPlanoP, uPlanoN;
   uniform float uPaso, uExagera, uParte, uRugoso;
+  uniform highp sampler3D uForma; uniform vec3 uFormaO, uFormaM; uniform float uFormaH, uForjando;
+  vec2 forma(vec3 p) { return textureLod(uForma, ((p - uFormaO) / uFormaH + 0.5) / uFormaM, 0.0).rg; }
   vec3 aTextura(vec3 p) { return ((p - uOrigen) / uPaso + 0.5) / uNodos; }
   vec3 desplazar(vec3 p) {
     vec3 t = aTextura(p);
@@ -24,6 +26,7 @@ const COMUN = `
     return dot(p - uPlanoP, uPlanoN) + (grano(p / uRugoso * 0.9) + 0.5 * grano(p / uRugoso * 2.7) - 0.75) * uRugoso;
   }
   bool sobra(vec3 p) {
+    if (uForjando > 0.5 && forma(p).r < 0.5) return true; // material que ya se ha quitado (ADR 0050)
     if (uParte < 0.5) return false;
     bool suelto = alCorte(p) > 0.0 && textureLod(uTrozo, aTextura(p), 0.0).r > 0.5;
     return suelto != (uParte > 1.5);
@@ -73,7 +76,7 @@ function inyectar(shader) {
       vec3 ejeV = normalize((viewMatrix * vec4(uEje, 0.0)).xyz);
       vec3 enCorte = vReposo;
       if (gl_FrontFacing) normal = normalize(normal + ejeV * (fract(capas) - 0.5) * 0.5 * finas * (1.0 - smoothstep(0.7, 0.98, abs(dot(normal, ejeV)))));
-      else {
+      else if (uForjando < 0.5) {
         // Por detrás de una cara solo se mira a través del corte: se pinta el plano de la rotura.
         vec3 d = vReposo - uCamara;
         float baja = dot(d, uPlanoN);
@@ -92,9 +95,13 @@ function inyectar(shader) {
         if (uEligiendo > 0.5 && abs(vCara - uSenalada) < 0.5) outgoingLight += uMordaza * 0.35;
         float i = indice(vReposo);
         outgoingLight = mix(outgoingLight, sufrir(i), smoothstep(0.05, 0.42, i));
-      } else {
+      } else if (uForjando < 0.5) {
         float beta = fract(dot(enCorte, uEje) / uVeta);
         outgoingLight = outgoingLight * (0.8 + 0.35 * smoothstep(0.1, 0.5, beta)) * 1.25;
+      }
+      if (uForjando > 0.5) {
+        float b = forma(vReposo).g;
+        outgoingLight = mix(outgoingLight, sufrir(b), smoothstep(0.05, 0.5, b));
       }
       if (uParte > 0.5) {
         float brasa = uFresco * (gl_FrontFacing ? exp(-abs(alCorte(vReposo)) / (uRugoso * 1.2)) * (1.0 - smoothstep(0.75, 0.95, abs(dot(normalize(vNReposo), uPlanoN)))) : 0.55 + 0.45 * grano(enCorte / uRugoso * 2.0));
@@ -135,6 +142,7 @@ export class PiezaViva {
       uPlanoP: { value: new THREE.Vector3() }, uPlanoN: { value: new THREE.Vector3(0, 0, 1) }, uRugoso: { value: Math.max(rejilla.h * 0.9, radio * 0.012) },
       uEje: { value: new THREE.Vector3(0, 0, 1) }, uHilo: { value: 50 }, uCapas: { value: 27 }, uVeta: { value: radio / 42 },
       uMordaza: { value: mordaza }, uFresco: { value: 0 }, uSenalada: { value: -1 }, uEligiendo: { value: 0 },
+      uForma: { value: textura3D([1, 1, 1], new Uint8Array(2), THREE.UnsignedByteType, THREE.RGFormat) }, uFormaO: { value: new THREE.Vector3() }, uFormaM: { value: new THREE.Vector3(1, 1, 1) }, uFormaH: { value: 1 }, uForjando: { value: 0 },
     };
     for (let i = 0; i < 3; i++) this.comunes[`uMover${i}`] = { value: vacia() };
     for (let i = 0; i < 5; i++) this.comunes[`uTension${i}`] = { value: vacia() };

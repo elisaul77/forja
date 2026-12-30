@@ -381,7 +381,7 @@ const VERBOS = [
   ['partir', /\bpart(e|ir|ela|elo|irla)\b|divid|\bmitad|\bcort(a|ar|ala)\b/],
   ['escalar', /escal|\d ?%|por ciento|(doble|mitad) de (grande|tamano)|mas (grande|pequen|chic)/],
   ['girar', /\bgir(a|ar|ala|alo)\b|\brot(a|ar|ala)\b|\bvolte/],
-  ['rebajar', /rebaj|hund|mete|baj(a|ar|ala)\b|acort|recort|mas (cort|baj|fin|delgad)|menos (alt|larg|grues)|adelgaz|\bquit(a|ale|ar)\b/],
+  ['rebajar', /rebaj|hund|mete|baj(a|ar|ala)\b|acort|recort|mas (cort|baj|fin|delgad)|menos (alt|larg|grues)|adelgaz|\bquit(a|ale|ar)\b(?!.*(material|peso|sobr))/],
   ['alargar', /alarg|\bsac(a|ar|ala)\b|sub(e|ir|ela)\b|crec|extru|levant|estir|engord|engros|mas (alt|larg|grues|gord|anch)|\btir(a|ar)\b/],
   // «hazlo de 10», «que mida 8»: la medida que se tiene delante.
   ['diametro', /^(que (sea|mida)|hazl[oa]|ponl[oa]|dejal[oa]) (de |a |en )?\d/],
@@ -390,6 +390,7 @@ const VERBOS = [
 
 // Frases que no cambian la pieza: llevan a algo que Forja ya sabe hacer.
 const ATAJOS = [
+  ['insp-aligerar', /aliger|quita(r|le)? (peso|material)|menos (peso|material|filamento)|mas liger|ahorra.*(material|filamento)|(lo que|material).*sobr/],
   ['insp-prueba', /romp|resist|aguant|fuerte|\bpeso\b.*soport|soporta/],
   ['imp-simular', /(simul|cuanto|ver).*(impr|tarda)|cuanto.*(filamento|material|gasta)|tarda|capa a capa/],
   ['imp-abrir-orca', /orca|lamina(r|lo|dor)/],

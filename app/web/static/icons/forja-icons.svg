@@ -74,5 +74,6 @@
 <symbol id="i-tube" viewBox="0 0 24 24"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M9 7c0-.8 1.3-1.5 3-1.5S15 6.2 15 7"/></symbol>
 <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.500 20V4A1.5 1.5 0 0 1 8 2.500zM12 8.500l3 1.700v3.600l-3 1.700-3-1.700v-3.600zM11 18.800h2"/></symbol>
 <symbol id="i-force" viewBox="0 0 24 24"><path d="M3 6v12M3 9c7 0 11 1 15 6M3 13c6 0 9 1 12 5M18 3v7M15.500 7.500L18 10l2.500-2.500"/></symbol>
+<symbol id="i-lighten" viewBox="0 0 24 24"><path d="M4 4v16M4 5l16 6.500L4 19M4 5l8 9.700M4 19l8-9.700M4 12h4.500M16 9.800v3.600"/></symbol>
 <symbol id="i-layers" viewBox="0 0 24 24"><path d="M4 20h16M5.500 16.500h13M7 13h10M9 9.500h6M12 3v3M10.500 6h3"/></symbol>
 </svg>

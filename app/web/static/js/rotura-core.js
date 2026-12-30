@@ -127,7 +127,26 @@ export function elegirAgarre(pos, { normal }) {
     if (punto(v, normal) < lejos + (cerca - lejos) * 0.04) { punta.push(v); for (let k = 0; k < 3; k++) c[k] += v[k]; }
   }
   for (let k = 0; k < 3; k++) c[k] /= punta.length;
-  return punta.reduce((m, v) => (Math.hypot(v[0] - c[0], v[1] - c[1], v[2] - c[2]) < Math.hypot(m[0] - c[0], m[1] - c[1], m[2] - c[2]) ? v : m));
+  // El punto de la punta más cerca de su centro: de una esquina se tira torcido.
+  let mejor = null;
+  const probar = (v) => { const d = Math.hypot(v[0] - c[0], v[1] - c[1], v[2] - c[2]); if (!mejor || d < mejor.d) mejor = { d, v }; };
+  punta.forEach(probar);
+  for (let t = 0; t < pos.length; t += 9) {
+    const v = [0, 3, 6].map((k) => [pos[t + k], pos[t + k + 1], pos[t + k + 2]]);
+    if (v.some((q) => punto(q, normal) >= lejos + (cerca - lejos) * 0.04)) continue;
+    const u = v[1].map((q, k) => q - v[0][k]); const w = v[2].map((q, k) => q - v[0][k]); const p = c.map((q, k) => q - v[0][k]);
+    const uu = punto(u, u); const uw = punto(u, w); const ww = punto(w, w); const pu = punto(p, u); const pw = punto(p, w);
+    const det = uu * ww - uw * uw;
+    if (det <= 0) continue;
+    const s = (ww * pu - uw * pw) / det; const r = (uu * pw - uw * pu) / det;
+    if (s >= 0 && r >= 0 && s + r <= 1) probar(v[0].map((q, k) => q + s * u[k] + r * w[k]));
+    else for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
+      const e = v[j].map((q, k) => q - v[i][k]);
+      const f = Math.min(1, Math.max(0, punto(c.map((q, k) => q - v[i][k]), e) / (punto(e, e) || 1)));
+      probar(v[i].map((q, k) => q + f * e[k]));
+    }
+  }
+  return mejor.v;
 }
 
 /**

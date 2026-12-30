@@ -11,6 +11,12 @@ import { indices, mandar } from "./fem-core.js?v=20261208";
 import { MATERIALES } from "./resistencia-core.js?v=20261208";
 import { RIGIDEZ, Trozo, grieta, redondo, textoKilos } from "./rotura-core.js?v=20261208";
 import { PiezaViva, crearFlecha } from "./prueba-escena.js?v=20261208";
+import { Obra } from "./aligerar.js?v=20261208";
+import { escribirStl, leerStl } from "./aligerar-malla.js?v=20261208";
+import { mensajeFallo, recortarMalla, subirDocumento } from "./api.js?v=20261208";
+import { DENSIDADES } from "./manual-core.js?v=20261208";
+import { volumenDeMalla } from "./resistencia-core.js?v=20261208";
+import { tituloDe } from "./vitrina-core.js?v=20261208";
 
 const EJES = [["De pie", "Z hacia arriba", [0, 0, 1]], ["Tumbada X", "El eje X hacia arriba", [1, 0, 0]], ["Tumbada Y", "El eje Y hacia arriba", [0, 1, 0]]];
 const MAX_TRIANGULOS = 600_000;
@@ -33,13 +39,34 @@ function chasquido(contexto) {
   fuente.start(t); golpe.start(t); golpe.stop(t + 0.13);
 }
 
-export function ponerAPrueba(entrada, { avisar } = {}) {
+const MAX_FUERZAS = 4;
+const gramos = (g) => (g >= 1000 ? `${(g / 1000).toLocaleString("es", { maximumFractionDigits: 2 })} kg` : `${g.toLocaleString("es", { maximumFractionDigits: g < 10 ? 1 : 0 })} g`);
+
+/** ¿Cae `p` sobre alguno de los triángulos `tri` (9 números cada uno)? */
+function encima(p, tri, margen) {
+  for (let i = 0; i < tri.length; i += 9) {
+    const u = [tri[i + 3] - tri[i], tri[i + 4] - tri[i + 1], tri[i + 5] - tri[i + 2]]; const v = [tri[i + 6] - tri[i], tri[i + 7] - tri[i + 1], tri[i + 8] - tri[i + 2]]; const w = [p[0] - tri[i], p[1] - tri[i + 1], p[2] - tri[i + 2]];
+    const uu = u[0] * u[0] + u[1] * u[1] + u[2] * u[2]; const uv = u[0] * v[0] + u[1] * v[1] + u[2] * v[2]; const vv = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    const wu = w[0] * u[0] + w[1] * u[1] + w[2] * u[2]; const wv = w[0] * v[0] + w[1] * v[1] + w[2] * v[2];
+    const d = uu * vv - uv * uv; if (d <= 0) continue;
+    const a = (vv * wu - uv * wv) / d; const b = (uu * wv - uv * wu) / d;
+    if (a < -0.02 || b < -0.02 || a + b > 1.02) continue;
+    if (Math.hypot(...[0, 1, 2].map((k) => w[k] - a * u[k] - b * v[k])) < margen) return true;
+  }
+  return false;
+}
+
+/**
+ * `aligerar`: en cuanto se sabe cómo trabaja la pieza, empieza a quitar lo que sobra (ADR 0050).
+ * `alGuardar(id)` abre el documento nuevo que sale de ahí.
+ */
+export function ponerAPrueba(entrada, { avisar, aligerar = false, alGuardar } = {}) {
   const { viewer, contenedor } = entrada;
   if (!viewer.mesh) return;
   const piezas = piezasVisibles(viewer);
   if (!piezas.length) { avisar?.("Muestra al menos una pieza para ponerla a prueba."); return; }
   const elegida = viewer.selectedPiece;
-  const escenario = abrirEscenario(entrada, { etiqueta: "Prueba de resistencia", clase: "fj-impresion fj-prueba", alCerrar: soltarTodo, alTecla: atajo });
+  const escenario = abrirEscenario(entrada, { etiqueta: aligerar ? "Aligerar" : "Prueba de resistencia", clase: "fj-impresion fj-prueba", alCerrar: soltarTodo, alTecla: atajo });
   if (!escenario) return;
   const { taller, scene, camera, controls } = viewer;
   const lienzo = viewer.renderer.domElement;
@@ -61,6 +88,7 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
   let fraccion = 0;           // 0..1 de la rotura
   let direccion = new THREE.Vector3(0, 0, -1);
   let aguanta = Infinity;     // N que rompen en esa dirección
+  let aguantaba = null;       // lo mismo en la pieza sin aligerar, si se puede comparar
   let exagera = 1;            // lo que se amplía el movimiento para que se vea
   let muelle = null;          // rebote al soltar
   let rota = null;            // { trozo, reloj }
@@ -70,6 +98,15 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
   let radio = 50;
   let audio = null;
   let rompiendo = false;
+  let obra = null;            // Obra: se está quitando lo que sobra
+  let fuerzas = [];           // [{ punto, direccion, flecha }] con las que se diseña
+  let sumando = false;
+  let protegiendo = false;
+  let protegidas = new Set(); // caras que la obra no puede tocar
+  let guion = aligerar;       // aligerar en cuanto haya campo
+  let aligerada = null;       // { pos, antes: { gramos, aguanta }, fijas, molde } de la pieza ya cortada
+  let medida = null;          // espera de `medirOriginal`
+  let herencia = null;        // sujeción y fuerza que pasan de una pieza a la siguiente
 
   const grupo = new THREE.Group();
   scene.add(grupo);
@@ -95,6 +132,8 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
   const dFuerza = dato("Fuerza");
   const dRompe = dato("Se rompe con");
   const dFlecha = dato("Cede");
+  const dPeso = dato("Peso");
+  const dRigidez = dato("Rigidez");
   const medidor = document.createElement("div");
   medidor.className = "fj-prueba__medidor";
   medidor.setAttribute("role", "meter"); medidor.setAttribute("aria-label", "Cerca de romper");
@@ -105,6 +144,10 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
   bRomper.classList.add("fj-impresion__marcha", "fj-prueba__romper");
   const bSujetar = escenario.boton("Cambiar sujeción", () => elegirCara(!eligiendo), fila);
   bSujetar.setAttribute("aria-pressed", "false");
+  const bAligerar = escenario.boton("Aligerar", () => (aligerada ? volverALaOriginal() : empezarObra()), fila);
+  bAligerar.title = "Quitar el material que no trabaja con esta sujeción y esta fuerza";
+  const bGuardar = escenario.boton("Guardar como pieza nueva", () => void guardar(), fila);
+  bGuardar.classList.add("fj-prueba__acepta");
   const capas = document.createElement("div");
   capas.className = "fj-prueba__capas";
   capas.setAttribute("role", "group"); capas.setAttribute("aria-label", "Cómo se imprime");
@@ -120,6 +163,35 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
   selector.className = "fj-prueba__material"; selector.setAttribute("aria-label", "Material");
   for (const m of Object.keys(MATERIALES)) selector.add(new Option(m, m));
   selector.addEventListener("change", () => { material = selector.value; alCambiarMaterial(); });
+  // Mandos de la obra: cuánto material queda y qué se le pide a la pieza.
+  const cuanto = document.createElement("label");
+  cuanto.className = "fj-prueba__cuanto";
+  const rotulo = document.createElement("span");
+  const barra = document.createElement("input");
+  barra.type = "range"; barra.min = "10"; barra.max = "90"; barra.step = "5"; barra.value = "55"; barra.className = "fj-impresion__barra";
+  rotulo.textContent = "Cuánto quitar";
+  const dejar = () => 1 - barra.value / 100;
+  const pintarBarra = () => { barra.setAttribute("aria-valuetext", `${barra.value} % de lo que se puede quitar`); barra.style.setProperty("--hecho", `${(barra.value - 10) / 0.8}%`); };
+  barra.addEventListener("input", () => { pintarBarra(); obra?.pedir({ fraccion: dejar() }); });
+  pintarBarra();
+  cuanto.append(rotulo, barra);
+  const interruptor = (texto, ayuda, alCambiar) => {
+    const b = escenario.boton(texto, () => { const si = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(si)); alCambiar(si); }, fila);
+    b.title = ayuda; b.setAttribute("aria-pressed", "false");
+    return b;
+  };
+  fila.append(cuanto);
+  const bSoportes = interruptor("Evitar soportes", "Que los huecos nuevos se puedan imprimir sin soportes en la posición elegida", (si) => obra?.pedir({ capas: si ? EJES[eje][2] : null }));
+  const bLados = interruptor("Por todos lados", "Que aguante también si la fuerza viene de otro lado", (si) => obra?.pedir({ rodeado: si }));
+  const bOtra = interruptor("Otra fuerza", "El próximo tirón se suma a los que ya hay, en vez de cambiarlos", (si) => { sumando = si; decir(si ? "Tira de otro sitio: la pieza tendrá que aguantar las dos" : CONSEJO_OBRA); });
+  const bProteger = interruptor("Proteger caras", "Toca las caras que tienen que quedarse como están", (si) => {
+    protegiendo = si; viva.comunes.uEligiendo.value = si ? 1 : 0; viva.comunes.uSenalada.value = -1;
+    decir(si ? "Toca las caras que tienen que quedarse enteras" : CONSEJO_OBRA);
+  });
+  const bAcabar = escenario.boton("Quedarme con esta", () => void acabarObra(), fila);
+  bAcabar.classList.add("fj-prueba__acepta");
+  const bDejar = escenario.boton("Cancelar", () => dejarObra(), fila);
+  const CONSEJO_OBRA = "Tira de otro sitio y se rehace para aguantar esa fuerza";
   const nota = document.createElement("p");
   nota.className = "fj-impresion__nota"; nota.setAttribute("role", "status");
   fila.append(capas, selector, nota);
@@ -134,15 +206,18 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
 
   // ---------------- Cuentas ----------------
   /** N que rompen tirando hacia `dir` con las capas en `e`, y dónde. */
-  function rotura(dir, e) {
-    const i = indices(campo.critT, [dir.x, dir.y, dir.z], EJES[e][2], MATERIALES[material], campo.indice ??= new Float32Array(campo.critT.length / 18));
-    const m = mandar(i, campo.todos ??= new Uint8Array(i.length).fill(1));
+  function rotura(dir, e, c = campo) {
+    const i = indices(c.critT, [dir.x, dir.y, dir.z], EJES[e][2], MATERIALES[material], c.indice ??= new Float32Array(c.critT.length / 18));
+    const m = mandar(i, c.todos ??= new Uint8Array(i.length).fill(1));
     return { N: m.valor > 0 ? 1 / m.valor : Infinity, donde: m.donde };
   }
 
   function recalcular() {
     if (!campo || !viva) return;
     aguanta = rotura(direccion, eje).N;
+    // Solo se compara con la original tirando del mismo punto, y en la misma dirección.
+    const antes = aligerada?.antes;
+    aguantaba = antes && agarre?.distanceTo(antes.agarre) < radio * 1e-3 ? rotura(direccion, eje, antes.campo).N : null;
     const E = RIGIDEZ[material];
     // Se exagera hasta que, a punto de romper, la pieza se mueva una sexta parte de su talla.
     const total = campo.tope * aguanta / E;
@@ -178,15 +253,30 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
   function pintarDatos(ahora = Infinity) {
     if (ahora - ultimoTexto < 0.06) return;
     ultimoTexto = ahora === Infinity ? 0 : ahora;
+    if (obra) {
+      const e = obra.estado;
+      dPeso.textContent = e ? `${gramos(peso(activa) * e.llena)} de ${gramos(peso(activa))}` : "…";
+      dRigidez.textContent = e ? `${Math.round(e.rigidez * 100)} % de la original` : "…";
+      medidor.style.setProperty("--carga", "0");
+      return;
+    }
+    if (aligerada) dPeso.textContent = `${gramos(peso(activa))} (antes ${gramos(aligerada.antes.gramos)})`;
     const f = Math.min(1, Math.max(0, fraccion));
     medidor.style.setProperty("--carga", String(f));
     medidor.setAttribute("aria-valuenow", String(Math.round(f * 100)));
     if (!campo) { for (const d of [dFuerza, dRompe, dFlecha]) d.textContent = "…"; return; }
     dFuerza.textContent = textoKilos(aguanta * f);
-    dRompe.textContent = textoKilos(aguanta);
+    dRompe.textContent = aguantaba ? `${textoKilos(aguanta)} (antes ${textoKilos(aguantaba)})` : textoKilos(aguanta);
     const p = campo.punta;
     const mueve = Math.hypot(...[0, 1, 2].map((k) => p[k * 3] * direccion.x + p[k * 3 + 1] * direccion.y + p[k * 3 + 2] * direccion.z)) * aguanta * f / RIGIDEZ[material];
     dFlecha.textContent = exagera === 1 ? mm(mueve) : `${mm(mueve)} (se ve ×${exagera.toLocaleString("es", { maximumFractionDigits: exagera < 1 ? 2 : 0 })})`;
+  }
+
+  const volumenes = new Map();
+  function peso(i) {
+    const { pos } = piezas[i];
+    if (!volumenes.has(pos)) volumenes.set(pos, Math.abs(volumenDeMalla(pos)) / 1000);
+    return volumenes.get(pos) * DENSIDADES[material];
   }
 
   function alCambiarMaterial() {
@@ -197,13 +287,15 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
 
   // ---------------- Elegir pieza y sujeción ----------------
   function elegirPieza(i) {
-    if (i === activa) return;
+    if (i === activa && !herencia) return;
+    dejarObra(false);
+    if (i !== activa) aligerada = null;
     if (piezas[i].pos.length / 9 > MAX_TRIANGULOS) { decir("Esta pieza tiene demasiados triángulos para probarla.", true); return; }
     activa = i; pedido++;
     viva?.grupo.removeFromParent(); viva?.dispose(); viva = null;
     campo = datos = rota = agarre = mano = muestra = null; sujeta = false; fraccion = 0;
     fantasmas.forEach((f, k) => { f.visible = true; f.material = fantasma; f.userData.indice = k; });
-    decir("Preparando la pieza…"); pintarDatos();
+    decir(herencia && aligerada ? "Comprobando cuánto aguanta…" : "Preparando la pieza…"); pintarDatos();
     obrero.postMessage({ tipo: "preparar", pos: piezas[i].pos, cubos });
   }
 
@@ -220,23 +312,28 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
       flecha = crearFlecha(color("--fj-ink-1", "#f3eee8"), radio); grupo.add(flecha.grupo);
       const vista = caja.clone().expandByScalar(radio * 0.12);
       taller.situar(vista.isEmpty() ? caja : vista);
-      encuadrar(caja);
-      sujetar(new Set([d.sujecion.cara]));
+      if (!herencia) encuadrar(caja);
+      sujetar(herencia ? mismasCaras(d, herencia.fijas) : new Set([d.sujecion.cara]));
+      pintarMandos();
       void viewer.renderer.compileAsync?.(scene, camera);
     },
     sujeta({ vale }) {
       sujeta = vale;
       if (!vale) { decir("Esa sujeción no deja nada libre. Elige otra cara.", true); return; }
-      if (!eligiendo) { consejo(); demostrar(movimientoReducido() ? 0.6 : 0.8, true); }
+      if (herencia) { agarre = herencia.agarre.clone(); direccion = herencia.direccion.clone(); tocada = true; }
+      if (!eligiendo) { if (!herencia) consejo(); demostrar(movimientoReducido() ? 0.6 : 0.8, true); }
     },
     campo(d) {
       if (d.id !== pedido) return;
+      if (medida?.id === d.id) { if (d.vacio) medida.mal(new Error("ahí está la sujeción")); else if (d.casi) { medida.ok(d); medida = null; } return; }
       if (d.vacio) { decir("Ahí está la mordaza: agarra otra parte.", true); terminarMuestra(); return; }
       const primero = !campo;
       campo = d;
       viva.cargarCampo(d);
-      if (primero && muestra) direccion = masDebil();
+      if (primero && muestra && !herencia) direccion = masDebil();
       recalcular(); pintarDatos();
+      if (d.casi && herencia) { herencia = null; if (aligerada) contarloAligerada(); else consejo(); }
+      if (d.casi && guion) { guion = false; empezarObra(); }
     },
     rota(d) {
       if (d.id !== pedido || !rompiendo) return;
@@ -284,6 +381,142 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
     return mejor.d;
   }
 
+  // ---------------- Aligerar (ADR 0050) ----------------
+  /** Las caras de la pieza nueva que caen sobre las que estaban sujetas. */
+  function mismasCaras(d, fijas_) {
+    const visto = new Map();
+    for (let t = 0; t < d.pos.length; t += 9) {
+      const g = d.grupo[t / 3];
+      const v = visto.get(g) ?? [0, 0];
+      if (v[1] < 40) { v[1]++; if (encima([0, 1, 2].map((k) => (d.pos[t + k] + d.pos[t + 3 + k] + d.pos[t + 6 + k]) / 3), fijas_, radio * 2e-3)) v[0]++; }
+      visto.set(g, v);
+    }
+    const caras = [...visto].filter(([, [si, de]]) => si > de * 0.6).map(([g]) => g);
+    return new Set(caras.length ? caras : [d.sujecion.cara]);
+  }
+
+  /** Los triángulos de unas caras. */
+  function triangulosDe(caras) {
+    const t = [];
+    for (let i = 0; i < datos.grupo.length; i += 3) if (caras.has(datos.grupo[i])) for (let k = 0; k < 9; k++) t.push(datos.pos[i * 3 + k]);
+    return Float32Array.from(t);
+  }
+
+  const cargas = () => fuerzas.map((f) => ({ punto: f.punto.toArray(), direccion: f.direccion.toArray() }));
+
+  function ponerFuerza(punto, dir) {
+    const f = { punto: punto.clone(), direccion: dir.clone(), flecha: crearFlecha(color("--fj-ink-1", "#f3eee8"), radio) };
+    grupo.add(f.flecha.grupo); fuerzas.push(f);
+    return f;
+  }
+  function quitarFuerzas() { for (const f of fuerzas) { f.flecha.grupo.removeFromParent(); f.flecha.dispose(); } fuerzas = []; }
+  const puntaFlecha = (f) => f.punto.clone().addScaledVector(f.direccion, radio * 0.42);
+
+  function empezarObra() {
+    if (!campo || !agarre || obra || eligiendo) return;
+    if (rota) reparar(false);
+    muestra = null; mano = null; muelle = null; fraccion = 0;
+    viva.comunes.uExagera.value = viva.comunes.uCarga.value = 0;
+    flecha.tender(agarre, agarre); cartel.hidden = true;
+    const antes = { gramos: peso(activa), campo, agarre: agarre.clone() };
+    quitarFuerzas();
+    ponerFuerza(agarre, direccion);
+    const sujecion = triangulosDe(fijas);
+    sumando = protegiendo = false; protegidas = new Set();
+    for (const b of [bOtra, bProteger]) b.setAttribute("aria-pressed", "false");
+    decir("Mirando por dónde trabaja la pieza…");
+    obra = new Obra({
+      viva, padre: grupo, taller, radio, color: piezas[activa].color ? new THREE.Color(piezas[activa].color) : color("--fj-prueba", "#77736f"),
+      alListo: () => decir(CONSEJO_OBRA),
+      alVuelta: (e) => {
+        if (e.lista && !obra.avisada) { obra.avisada = true; decir("Lista. Quita más o menos, tira de otro sitio o quédate con ella"); if (escenario.grabando()) setTimeout(() => escenario.terminarGrabacion(), 2500); }
+        else if (!e.lista && obra.avisada) { obra.avisada = false; decir(CONSEJO_OBRA); }
+      },
+      alFallar: () => { dejarObra(); decir("Con esta sujeción no se puede aligerar. Prueba con otra cara.", true); },
+    });
+    obra.partida = antes; obra.fijas = sujecion;
+    obra.empezar({
+      pos: piezas[activa].pos, fijas: sujecion, cargas: cargas(), cubos, minimo: 1.6, fraccion: dejar(),
+      capas: bSoportes.getAttribute("aria-pressed") === "true" ? EJES[eje][2] : null, rodeado: bLados.getAttribute("aria-pressed") === "true",
+    });
+    pintarMandos(); pintarDatos();
+  }
+
+  /** Deja la obra sin quedarse con nada. */
+  function dejarObra(seguir = true) {
+    if (!obra) return;
+    obra.soltar(); obra = null; mano = null; protegiendo = false;
+    viva.comunes.uEligiendo.value = 0; viva.marcarFijas(fijas);
+    quitarFuerzas();
+    pintarMandos();
+    if (seguir) { consejo(); demostrar(0.8, true); }
+    taller.sombraSucia(); taller.pintar();
+  }
+
+  async function acabarObra() {
+    if (!obra?.estado || obra.cortando) return;
+    const esta = obra;
+    esta.cortando = true; bAcabar.disabled = true;
+    decir("Cortando la pieza…");
+    try {
+      const f = fuerzas[0];
+      if (!esta.partida.campo.casi || f.punto.distanceTo(esta.partida.agarre) > radio * 1e-3) esta.partida = { ...esta.partida, campo: await medirOriginal(f.punto), agarre: f.punto.clone() };
+      if (!vivo || obra !== esta) return;
+      const molde = await esta.acabar();
+      const cortada = leerStl(await recortarMalla(escribirStl(piezas[activa].pos), escribirStl(molde), entrada.id ?? entrada.ficha.id));
+      if (!vivo || obra !== esta) return;
+      // Una malla hecha de cáscaras finas puede partirse al cortarla: mejor decirlo que entregar un trozo.
+      if (volumenDeMalla(cortada) < 0.8 * esta.estado.llena * volumenDeMalla(piezas[activa].pos)) throw new Error("La pieza se parte en trozos: quita menos o protege la parte más fina");
+      const original = aligerada?.original ?? piezas[activa].pos;
+      herencia = { fijas: esta.fijas, agarre: fuerzas[0].punto.clone(), direccion: fuerzas[0].direccion.clone() };
+      piezas[activa] = { ...piezas[activa], pos: cortada };
+      aligerada = { original, antes: esta.partida, fijas: esta.fijas };
+      decir("Comprobando cuánto aguanta…");
+      elegirPieza(activa);
+    } catch (err) {
+      if (!vivo) return;
+      esta.cortando = false; // la forma sigue ahí: se cambia algo y se vuelve a intentar
+      decir(`No se pudo cortar. ${err?.detalle ?? mensajeFallo(err)}`, true);
+    } finally { bAcabar.disabled = false; }
+  }
+
+  /** Lo que aguanta la pieza sin tocar tirando de `punto`, para poder comparar. */
+  function medirOriginal(punto) {
+    return new Promise((ok, mal) => {
+      medida = { id: ++pedido, ok, mal };
+      obrero.postMessage({ tipo: "agarrar", punto: punto.toArray(), id: pedido });
+    });
+  }
+
+  function contarloAligerada() {
+    if (!aligerada) return;
+    const { antes } = aligerada;
+    const ahora = peso(activa);
+    // Con cubos de este tamaño, una diferencia pequeña no es una mejora: es el error del cálculo.
+    const igual = aguantaba && Math.abs(aguanta / aguantaba - 1) < 0.15;
+    decir(`Pesa un ${Math.round((1 - ahora / antes.gramos) * 100)} % menos y aguanta ${igual ? "casi lo mismo" : textoKilos(aguanta)}${aguantaba && !igual ? `. Antes, ${textoKilos(aguantaba)}` : ""}`);
+  }
+
+  function volverALaOriginal() {
+    herencia = { fijas: aligerada.fijas, agarre: agarre?.clone() ?? new THREE.Vector3(...datos.agarre), direccion: direccion.clone() };
+    piezas[activa] = { ...piezas[activa], pos: aligerada.original };
+    aligerada = null;
+    elegirPieza(activa);
+  }
+
+  async function guardar() {
+    if (!aligerada || bGuardar.disabled) return;
+    bGuardar.disabled = true;
+    decir("Guardando…");
+    try {
+      const base = piezas.length > 1 && piezas[activa].nombre ? piezas[activa].nombre : tituloDe(entrada.ficha.nombre);
+      const ficha = await subirDocumento(new File([escribirStl(piezas[activa].pos)], `${base} aligerada.stl`, { type: "model/stl" }));
+      if (vivo) escenario.cerrar();
+      alGuardar?.(ficha.id);
+    } catch (err) { if (vivo) decir(`No se pudo guardar: ${mensajeFallo(err)}`, true); }
+    finally { bGuardar.disabled = false; }
+  }
+
   // ---------------- Tirar ----------------
   const rayo = new THREE.Raycaster();
   function apuntar(ev, dx = 0, dy = 0) {
@@ -313,8 +546,40 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
     obrero.postMessage({ tipo: "agarrar", punto: agarre.toArray(), id: pedido });
   }
 
+  let avisada = 0;
+  /** Con la obra en marcha, tirar de la pieza no la dobla: cambia lo que tiene que aguantar. */
+  function tirarEnObra(ev) {
+    const toque = tocar(ev);
+    if (toque?.object !== viva.entera || obra.cortando) return;
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    if (protegiendo) {
+      const cara = datos.grupo[toque.faceIndex * 3];
+      if (fijas.has(cara)) { decir("Esa cara ya no se toca: es por donde se sujeta"); return; }
+      if (!protegidas.delete(cara)) protegidas.add(cara);
+      viva.marcarFijas(new Set([...fijas, ...protegidas]));
+      obra.pedir({ protegidas: triangulosDe(protegidas) });
+      return;
+    }
+    if (!sumando || fuerzas.length >= MAX_FUERZAS) quitarFuerzas();
+    const f = ponerFuerza(toque.point, direccion);
+    mano = { id: ev.pointerId, plano: new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), toque.point), hasta: toque.point.clone(), fuerza: f };
+    lienzo.setPointerCapture(ev.pointerId);
+    lienzo.style.cursor = "grabbing";
+  }
+  function moverFuerza(soltar) {
+    const { fuerza, hasta } = mano;
+    const v = hasta.clone().sub(fuerza.punto);
+    if (v.length() < radio * 0.05) { if (soltar) obra.pedir({ cargas: cargas() }); return; }
+    fuerza.direccion.copy(v.normalize()); direccion.copy(fuerza.direccion);
+    const ahora = performance.now();
+    if (!soltar && ahora - avisada < 350) return;
+    avisada = ahora;
+    obra.pedir({ cargas: cargas() });
+  }
+
   function alBajar(ev) {
     if (ev.button !== 0 || !ev.isPrimary || !viva) return;
+    if (obra) { if (obra.campo) tirarEnObra(ev); return; }
     audio ??= window.AudioContext ? new AudioContext() : null;
     const toque = tocar(ev);
     if (!toque) return;
@@ -347,18 +612,21 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
       if (!viva || ev.buttons) return;
       const toque = tocar(ev);
       const encima = toque?.object === viva.entera;
-      lienzo.style.cursor = encima ? (eligiendo ? "pointer" : "grab") : toque ? "pointer" : "";
-      const cara = encima && eligiendo ? datos.grupo[toque.faceIndex * 3] : -1;
+      lienzo.style.cursor = encima ? (eligiendo || protegiendo ? "pointer" : "grab") : toque ? "pointer" : "";
+      const cara = encima && (eligiendo || protegiendo) ? datos.grupo[toque.faceIndex * 3] : -1;
       if (viva.comunes.uSenalada.value !== cara) { viva.comunes.uSenalada.value = cara; }
       return;
     }
     if (ev.pointerId !== mano.id) return;
     apuntar(ev).ray.intersectPlane(mano.plano, mano.hasta);
+    if (mano.fuerza) moverFuerza(false);
   }
 
   function alSoltar(ev) {
     if (!mano || ev.pointerId !== mano.id) return;
+    if (mano.fuerza) moverFuerza(true);
     mano = null;
+    if (obra) { lienzo.style.cursor = "grab"; return; }
     lienzo.style.cursor = "grab";
     if (!rompiendo) rebotar();
   }
@@ -461,7 +729,20 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
     if (conMuestra) taller.pintar();
   }
 
-  function pintarMandos() { bRomper.textContent = rota ? "Reparar" : "Romper"; }
+  function pintarMandos() {
+    bRomper.textContent = rota ? "Reparar" : "Romper";
+    bAligerar.textContent = aligerada ? "Volver a la original" : "Aligerar";
+    escenario.capa.classList.toggle("is-en-obra", Boolean(obra));
+    for (const b of [bRomper, bSujetar, bAligerar, selector]) b.hidden = Boolean(obra);
+    bAligerar.classList.toggle("fj-prueba__acepta", !aligerada);
+    bGuardar.hidden = !aligerada || Boolean(obra);
+    capas.hidden = Boolean(obra);
+    for (const b of [cuanto, bSoportes, bLados, bOtra, bProteger, bAcabar, bDejar]) b.hidden = !obra;
+    for (const d of [dFuerza, dRompe, dFlecha]) d.parentElement.hidden = Boolean(obra);
+    dPeso.parentElement.hidden = !obra && !aligerada;
+    dRigidez.parentElement.hidden = !obra;
+    medidor.hidden = Boolean(obra);
+  }
 
   // ---------------- Cámara y bucle ----------------
   let tocada = false;  // ya se ha tirado a mano
@@ -494,6 +775,15 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
     const dt = previo === null ? 0 : Math.min(0.05, t - previo);
     previo = t;
     if (!viva) return true;
+    if (obra) {
+      obra.cuadro(dt);
+      for (const f of fuerzas) f.flecha.tender(f.punto, mano?.fuerza === f && mano.hasta.distanceTo(f.punto) > radio * 0.05 ? mano.hasta : puntaFlecha(f));
+      if (!girada && performance.now() - movido > 2500 && !mano && !movimientoReducido()) girar(dt * 0.13);
+      viva.mirar(camera);
+      taller.sombraSucia();
+      pintarDatos(t);
+      return true;
+    }
     if (muestra) pasoMuestra(dt);
     else if (mano && !rompiendo) {
       const v = mano.hasta.clone().sub(agarre);
@@ -553,6 +843,7 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
 
   function atajo(ev) {
     if (ev.target?.closest?.("button, select")) return false;
+    if (obra) { if (ev.key === "Enter") { void acabarObra(); return true; } return ev.key === " "; }
     if (ev.key === " " || ev.key === "Enter") { if (rota) reparar(); else demostrar(1); return true; }
     return false;
   }
@@ -575,6 +866,7 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
     vivo = false;
     viewer.alRecargar = null;
     obrero.terminate();
+    obra?.soltar(); obra = null; quitarFuerzas();
     taller.parar("prueba");
     controls.removeEventListener("start", alGirar);
     contenedor.removeEventListener("pointerdown", bajar, true);
@@ -592,7 +884,7 @@ export function ponerAPrueba(entrada, { avisar } = {}) {
     viewer._applyPieceVisibility();
   }
 
-  escenario.permitirGrabar({ sufijo: "prueba", empezar: () => { girada = false; demostrar(1); return 0; } });
+  escenario.permitirGrabar({ sufijo: "prueba", empezar: () => { girada = false; if (obra) { dejarObra(false); empezarObra(); } else demostrar(1); return 0; } });
   escenario.listo();
   pintarMandos(); pintarDatos();
   const volumen = (p) => { const b = new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(p.pos, 3)).getSize(new THREE.Vector3()); return b.length(); };

@@ -386,3 +386,18 @@ test("19. el banco: cubo de vistas, lomo, comparar tamano y una sola version no 
   assert.equal(await pagina.evaluar(`!!document.querySelector('.fj-tiempo')`), false);
   assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
 });
+
+test("20. aligerar: quita material, corta la pieza de verdad, la comprueba y la guarda aparte", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStep}&depurar=1`);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && !!document.querySelector('.fj-riel__aligerar')`, 30000, "documento abierto");
+  const errores = pagina.excepciones.length;
+  await pagina.evaluar(`(document.querySelector('.fj-riel__aligerar').click(), true)`);
+  await pagina.esperar(`/^Lista/.test(document.querySelector('.fj-prueba .fj-impresion__nota')?.textContent ?? '')`, 90000, "forma decidida");
+  const rigidez = await pagina.evaluar(`(() => { const d = [...document.querySelectorAll('.fj-prueba dl > div')].find(v => /Rigidez/.test(v.textContent)); return parseInt(d.querySelector('dd').textContent, 10); })()`);
+  assert.ok(rigidez > 0 && rigidez <= 100, `rigidez ${rigidez}`);
+  await pagina.evaluar(`(document.querySelector('.fj-prueba__acepta:not([hidden])').click(), true)`);
+  await pagina.esperar(`/^Pesa un \\d+ % menos y aguanta/.test(document.querySelector('.fj-prueba .fj-impresion__nota').textContent)`, 30000, "pieza cortada y comprobada");
+  await pagina.evaluar(`([...document.querySelectorAll('.fj-prueba .fj-btn')].find(b => b.textContent === 'Guardar como pieza nueva').click(), true)`);
+  await pagina.esperar(`!document.querySelector('.fj-prueba') && [...document.querySelectorAll('[role=tab]')].some(t => /aligerada/.test(t.textContent))`, 30000, "documento nuevo abierto");
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});

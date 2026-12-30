@@ -151,6 +151,13 @@ body { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiase
 .fj-prueba .fj-impresion__nota { color: var(--fj-ink-1); }
 .fj-prueba .fj-impresion__nota.is-aviso { color: var(--fj-warn); }
 .fj-prueba__cartel[hidden] { display: none; }
+/* Aligerar (ADR 0050): los mandos de la obra ocupan el sitio de los de la prueba. */
+.fj-impresion__fila > .fj-prueba__acepta { background: var(--fj-accent); border-color: transparent; color: var(--fj-on-accent, #1a0f08); font-weight: 600; }
+.fj-prueba__cuanto { display: flex; align-items: center; gap: var(--fj-space-3); height: 34px; color: var(--fj-ink-1); font-size: var(--fj-text-sm); font-variant-numeric: tabular-nums; }
+.fj-prueba__cuanto span { min-width: 92px; }
+.fj-prueba__cuanto .fj-impresion__barra { width: clamp(120px, 18vw, 240px); }
+.fj-prueba.is-en-obra.is-quieta .fj-impresion__fila:not(:hover):not(:has(:focus-visible)) > :not(.fj-impresion__nota) { opacity: 1; }
+.fj-prueba [hidden] { display: none !important; }
 @keyframes fj-asomar { from { opacity: 0; transform: translateY(14px); } }
 
 @container fjvp (max-width: 700px) {

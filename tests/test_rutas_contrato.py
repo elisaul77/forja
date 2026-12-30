@@ -150,6 +150,7 @@ TABLA = (
     "POST /documentos/{doc_id}/restaurar token",
     "POST /documentos/{doc_id}/trazos origen:solo_desde_forja",
     "POST /ejemplos/{ejemplo_id}/abrir token",
+    "POST /mallas/recortar origen:solo_desde_forja",
     "POST /mcp",
     "POST /papelera/{doc_id}/restaurar token",
     "POST /perfiles token",

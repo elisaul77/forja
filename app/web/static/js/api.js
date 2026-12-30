@@ -192,6 +192,17 @@ export async function subirDocumento(file) {
   return resp.json();
 }
 
+/** La parte de `pieza` que queda dentro de `molde` (los dos, STL binario). Devuelve otro STL; no guarda nada (ADR 0050). */
+export async function recortarMalla(pieza, molde, documento) {
+  const datos = new FormData();
+  datos.append("pieza", new Blob([pieza]), "pieza.stl");
+  datos.append("molde", new Blob([molde]), "molde.stl");
+  if (documento) datos.append("documento", documento);
+  const resp = await fetch(`${BASE}/mallas/recortar`, { method: "POST", body: datos });
+  if (!resp.ok) throw await parseError(resp);
+  return resp.arrayBuffer();
+}
+
 // ---------------- Fase 4: nombrado estable, notas/pizarra, historial ----------------
 
 /** Lista compacta de caras `[{id, tipo, centroide, normal, area}]` (solo STEP). */

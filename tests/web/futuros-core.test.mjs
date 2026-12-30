@@ -94,7 +94,7 @@ test("las frases se entienden sobre lo señalado", () => {
 test("sin saber dónde, pregunta; lo que ya existe lo lanza; y lo demás es para el agente", () => {
   assert.equal(interpretar("agujero de 5").tipo, "senalar");
   assert.equal(interpretar("escala 120 %", null, { pieza: "placa", caja }).futuro.id, "escalar");
-  for (const [frase, id] of [["¿cuánto aguanta?", "insp-prueba"], ["quiero verla en mi mesa", "vista-espacio"], ["sácame el pdf", "planos-generar"], ["deshaz eso", "hist-deshacer"]]) {
+  for (const [frase, id] of [["¿cuánto aguanta?", "insp-prueba"], ["hazla más ligera", "insp-aligerar"], ["quita el material que sobra", "insp-aligerar"], ["quiero verla en mi mesa", "vista-espacio"], ["sácame el pdf", "planos-generar"], ["deshaz eso", "hist-deshacer"]]) {
     assert.deepEqual(interpretar(frase, enCara()), { tipo: "accion", id }, frase);
   }
   assert.equal(interpretar("ponle un gancho para colgarla", enCara()).tipo, "encargo");

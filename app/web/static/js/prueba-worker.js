@@ -80,7 +80,7 @@ function entregar(paso, punto, id) {
     for (let g = 0; g < total; g++) for (let k = 0; k < 4 && parte * 4 + k < 18; k++) { const v = tension[g * 18 + parte * 4 + k]; if (v) t[g * 4 + k] = media(v / kTension); }
     return t;
   });
-  postMessage({ tipo: "campo", id, final: paso.final, texMover, texTension, kMover, kTension, critT, critP, punta, tope },
+  postMessage({ tipo: "campo", id, final: paso.final, casi: paso.final || paso.error < 3e-3, texMover, texTension, kMover, kTension, critT, critP, punta, tope },
     [...texMover, ...texTension, critT, critP, punta].map((v) => v.buffer));
 }
 

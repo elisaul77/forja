@@ -32,6 +32,7 @@ import papelera
 import papelera_routes
 import perfiles
 import ramas
+import recortar_malla
 import sesiones
 import rutas_analisis
 import fusion
@@ -90,6 +91,7 @@ app.include_router(assembly_routes.router)
 app.include_router(bridges.router)
 app.include_router(perfiles.router)
 app.include_router(cupon.router)
+app.include_router(recortar_malla.router)
 app.include_router(fusion.router)
 app.include_router(historial_grafo.router)
 app.include_router(ramas.router)

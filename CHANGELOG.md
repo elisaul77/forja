@@ -24,6 +24,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- **Aligerar** (barra de abajo, cinta Inspeccionar o tecla A): se dice por dónde se sujeta la pieza y de dónde se tira, y Forja quita en vivo el material que no trabaja. Se puede cambiar la fuerza, añadir otras, proteger caras, evitar soportes y elegir cuánto quitar mientras se rehace. Al acabar corta la pieza exacta, la vuelve a poner a prueba y la guarda como documento nuevo. `POST /mallas/recortar` hace el corte y no guarda nada (ADR 0050).
 - La Forja es un lugar (ADR 0048). La entrada es un almacén con todas las piezas en baldas: se buscan también por sus piezas de dentro, se ven a escala real y vuelan al banco al cogerlas. El banco tiene una sola barra de acciones, un cubo de vistas y los paneles a la derecha, con miniaturas y nombres legibles.
 - Viajar en el tiempo (barra o tecla Y): recorre las versiones de la pieza, las compara con la de hoy y vuelve a la que se quiera. Sustituye en la cinta a «Repetición del diseño», que se abre desde dentro como «Vídeo con rótulos».
 - Mover las piezas de un ensamble arrastrándolas en el visor, y definir un eje tocando un agujero, una arista o una cara.

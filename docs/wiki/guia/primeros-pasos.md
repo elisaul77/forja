@@ -38,6 +38,8 @@ En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejill
 
 **Poner a prueba** (en la barra de abajo o tecla T) deja agarrar la pieza y tirar de ella con el ratón o el dedo: se dobla, se pone al rojo donde sufre y, si te pasas, se parte. Verás la fuerza en kilos, con cuánto se rompe y cuánto cede, y lo que aguantaría impresa de pie o tumbada. «Cambiar sujeción» elige las caras o los agujeros por donde está fijada; «Romper» tira por ti hasta el final. Es un cálculo por elementos finitos que trata la pieza como maciza, con resistencias orientativas: sirve para comparar y encontrar el punto débil, no para certificar una carga.
 
+**Aligerar** (en la barra de abajo o tecla A) quita el material que no trabaja. Empieza con la cara que mejor sujeta la pieza y un tirón de ejemplo; tira tú de donde vaya a cargar y se rehace para esa fuerza. **Otra fuerza** suma tirones, **Proteger caras** deja enteras las que toques y los agujeros redondos se respetan siempre. **Quedarme con esta** corta la pieza de verdad y vuelve a medir cuánto aguanta; **Guardar como pieza nueva** la abre como documento aparte. La original no cambia.
+
 El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)). Lo que cambió se pone al rojo y se enfría, y un aviso nombra las piezas; **Ver otra vez** lo repite ([ADR 0044](../../decisions/0044-metal-vivo.md)).
 
 ### Acceso: clave y sesiones de navegador

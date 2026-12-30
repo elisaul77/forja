@@ -472,7 +472,16 @@ export class TabManager {
     prueba.addEventListener("click", () => {
       if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de poner la pieza a prueba."); return; }
       this._salirComparacion(ficha.id);
-      ponerAPrueba(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto) });
+      ponerAPrueba(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto), alGuardar: (id) => this.abrirDocumento?.(id) });
+    });
+    // ADR 0050: quitar de la pieza lo que no trabaja, con la misma mordaza y la misma mano.
+    const aligerar = document.createElement("button");
+    aligerar.type = "button"; aligerar.className = "fj-btn fj-riel__aligerar"; aligerar.textContent = "Aligerar";
+    aligerar.title = "Quitar el material que no trabaja y quedarse con lo que aguanta (tecla A)";
+    aligerar.addEventListener("click", () => {
+      if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de aligerar la pieza."); return; }
+      this._salirComparacion(ficha.id);
+      ponerAPrueba(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto), aligerar: true, alGuardar: (id) => this.abrirDocumento?.(id) });
     });
     // ADR 0048: recorrer las versiones guardadas sobre la propia pieza.
     const tiempo = document.createElement("button");
@@ -485,7 +494,7 @@ export class TabManager {
     });
     toolbar.append(
       grupo("Marcar", mando(btnNota, "pin"), mando(btnPizarra, "sketch", "Dibujar")),
-      grupo("Probar", mando(btnEspacio, "phone"), mando(impresion, "layers"), mando(prueba, "force"), mando(tiempo, "history"), mando(vitrina, "eye")),
+      grupo("Probar", mando(btnEspacio, "phone"), mando(impresion, "layers"), mando(prueba, "force"), mando(aligerar, "lighten"), mando(tiempo, "history"), mando(vitrina, "eye")),
       grupo("Sacar", ...anclasOrca.slice(0, 2).map((a, i) => mando(a, i ? "export" : "orca")), desplegable("Más", "library", [btnCupon, ...anclasOrca.slice(2)])),
     );
     contenedor.append(viewControls);
@@ -569,7 +578,7 @@ export class TabManager {
     const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, cubo,
       medidas, selector, disposicion: null, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
-    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba, tiempo };
+    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba, aligerar, tiempo };
     // ADR 0048: con el panel Ensamble abierto, las piezas se mueven con la mano.
     entry.mover = ensamble.mover = new Mover(entry);
     // Acciones del panel Indicaciones: mismos modos que los botones del visor.

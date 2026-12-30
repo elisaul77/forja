@@ -59,6 +59,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0047 | [La cinta enseña resultados, no nombres de herramientas](../decisions/0047-cinta-viva.md) | aceptada |
 | 0048 | [La Forja es un lugar](../decisions/0048-la-forja-es-un-lugar.md) | aceptada |
 | 0049 | [Las lecturas pesadas van en un proceso aparte](../decisions/0049-lecturas-pesadas-aparte.md) | aceptada |
+| 0050 | [Aligerar: quitar de la pieza lo que no trabaja](../decisions/0050-aligerar.md) | aceptada |
 
 ## Ver también
 
