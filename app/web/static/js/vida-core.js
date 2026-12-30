@@ -20,6 +20,7 @@ const OFICIOS = [
   ["rodamiento", /rodam|bearing|balero|(^|[_\s-])(6[0-3]|60[0-9]|62[0-9]|68[0-9]|69[0-9])\d?(zz|rs|2rs)?([_\s-]|$)/i],
   ["trinquete", /rueda.?libre|one.?way|unidirecc|freewheel|hf\d{4}|trinquete/i],
   ["resorte", /resorte|muelle|spring/i],
+  ["", /pi[nñ][oó]n|engran|polea|soporte|tornill|\btapa|brida|carcasa/i], // «pinon_motor» no es el motor
   ["motor", /motor|nema|servo|stepper/i],
   ["eje", /(^|[_\s-])(eje|shaft|arbol|husillo|pasador|varilla)([_\s-]|$)/i],
   ["base", /bastidor|chasis|bancada|base|carcasa|carrocer|caja|cuerpo|frame|soporte/i],
@@ -103,6 +104,27 @@ function estorbo(a, b, u, angulo, base) {
   return peor;
 }
 
+/** El eje de una pieza redonda (engranaje, polea, rueda) con agujero en su centro, o null. */
+function ejeCentral(p) {
+  const L = [0, 1, 2].map((k) => p.caja[k + 3] - p.caja[k]); const m = [0, 1, 2].map((k) => (p.caja[k] + p.caja[k + 3]) / 2);
+  for (const c of p.cilindros) {
+    if (!c.hueco) continue; const k = [0, 1, 2].find((q) => Math.abs(c.eje[q]) > 0.999); if (k === undefined) continue;
+    const [i, j] = [(k + 1) % 3, (k + 2) % 3]; const radio = (L[i] + L[j]) / 4;
+    if (Math.abs(L[i] - L[j]) < radio * 0.16 && Math.hypot(c.c[i] - m[i], c.c[j] - m[j]) < radio * 0.08 && c.r < radio * 0.9) return { c: c.c, eje: c.eje, radio };
+  }
+  return null;
+}
+
+/** El eje de una rueda que engrana, metido sin holgura en lo que sujeta el motor: así no gira. Se avisa y se le deja girar. */
+function clavados(piezas, uniones) {
+  const montados = uniones.filter((u) => u.tipo === "motor" && u.enchufa).map((u) => u.motor); if (!montados.length) return;
+  const ruedas = new Set(uniones.filter((u) => u.engrana).flatMap((u) => [u.a, u.b]));
+  const ejes = new Set(uniones.filter((u) => u.tipo === "apretada" && ruedas.has(u.a) !== ruedas.has(u.b)).map((u) => (ruedas.has(u.a) ? u.b : u.a)));
+  const fijas = new Set(montados); let crece = true;
+  while (crece) { crece = false; for (const u of uniones) if (["pegada", "fundida"].includes(u.tipo) && fijas.has(u.a) !== fijas.has(u.b)) { fijas.add(u.a); fijas.add(u.b); crece = true; } }
+  for (const u of uniones) if (u.tipo === "apretada") for (const [e, x] of [[u.a, u.b], [u.b, u.a]]) if (ejes.has(e) && fijas.has(x) && !fijas.has(e)) { u.tipo = "libre"; u.clavado = e; u.sinChoque = true; }
+}
+
 /**
  * Entiende el conjunto. `piezas`: `[{ nombre, ...preparar(pos) }]`. Devuelve las uniones
  * `{ a, b, tipo, c, eje, r, largo, holgura, … }` con tipo:
@@ -143,7 +165,7 @@ export function entender(piezas, cerca = (a, b) => vecinos(piezas[b].forma, piez
       if (u.ejes.length > 1 && !u.ejes.some((x) => x !== e && Math.abs(punto(x.eje, e.eje)) < 0.9995) && u.ejes.some((x) => fueraDeEje(e, x.c) > 0.3 && x.largo > 1)) uniones.push({ ...eje, tipo: "pegada", porque: "varios ejes" });
       else if (tr >= 0 && yoAdentro(tr)) uniones.push({ ...eje, tipo: "trinquete", dentro: tr === a ? b : a, sentido: 1 });
       else if (tr >= 0) uniones.push({ ...eje, tipo: "apretada" });
-      else if (m >= 0 && !yoAdentro(m) && e.holgura < 0.15) uniones.push({ ...eje, tipo: "motor", motor: m });
+      else if (m >= 0 && !yoAdentro(m) && e.holgura < 0.15) uniones.push({ ...eje, tipo: "motor", motor: m, enchufa: true });
       else if (e.holgura >= AJUSTADO || e.corto || (aro >= 0 && yoAdentro(aro))) uniones.push({ ...eje, tipo: "libre", rodamiento: aro >= 0 });
       else uniones.push({ ...eje, tipo: "apretada", sinChoque: t.min < -PISA });
       continue;
@@ -155,7 +177,7 @@ export function entender(piezas, cerca = (a, b) => vecinos(piezas[b].forma, piez
       // El eje que sale de un motor toca su cara, y no por eso está soldado a él.
       const m = es(u, "motor"); const otro = m === a ? b : a;
       const giro = m >= 0 && piezas[otro].cilindros.filter((c) => !c.hueco && c.vuelta > 0.8).sort((x, y) => (y.t1 - y.t0) - (x.t1 - x.t0))[0];
-      if (giro && (oficios[otro] === "eje" || giro.t1 - giro.t0 > giro.r * 4)) uniones.push({ ...base, tipo: "motor", motor: m, c: [...giro.c], eje: giro.eje, r: giro.r, largo: Math.max(giro.r * 4, (giro.t1 - giro.t0) * 0.5), holgura: 0 });
+      if (giro && (oficios[otro] === "eje" || (giro.t1 - giro.t0 > giro.r * 4 && piezas[otro].volumen < piezas[m].volumen))) uniones.push({ ...base, tipo: "motor", motor: m, c: [...giro.c], eje: giro.eje, r: giro.r, largo: Math.max(giro.r * 4, (giro.t1 - giro.t0) * 0.5), holgura: 0 });
       else uniones.push({ ...base, tipo: "pegada", c: t.centro, ancho: t.ancho });
     } else uniones.push({ ...base, tipo: "roce" });
   }
@@ -166,6 +188,17 @@ export function entender(piezas, cerca = (a, b) => vecinos(piezas[b].forma, piez
       if (u.tipo === "libre" && [0.12, -0.12].every((g) => estorbo(piezas[u.a], piezas[u.b], u, g, tope) > 0)) { u.tipo = "pegada"; u.porque = "encajan"; }
     }
   }
+  // Dos ruedas que se tocan por el canto y tienen cada una su eje engranan: no van pegadas.
+  for (const u of uniones) if (u.tipo === "pegada" && !u.porque) {
+    const x = ejeCentral(piezas[u.a]); const y = ejeCentral(piezas[u.b]);
+    if (x && y && Math.abs(punto(x.eje, y.eje)) > 0.999 && fueraDeEje(x, y.c) > Math.max(x.radio, y.radio)) { u.tipo = "roce"; u.engrana = true; }
+  }
+  // Un motor que trae su eje en el mismo sólido: gira lo que va en la punta fina; donde se apoya su cuerpo, está montado.
+  for (const m of new Set(uniones.filter((u) => u.tipo === "motor").map((u) => u.motor))) {
+    const suyas = uniones.filter((u) => u.tipo === "motor" && u.motor === m && u.enchufa).sort((x, y) => x.r - y.r);
+    suyas.forEach((u, i) => { if (i || piezas[u.a === m ? u.b : u.a].volumen > piezas[m].volumen) { u.tipo = "pegada"; u.porque = "montado"; } });
+  }
+  clavados(piezas, uniones);
   // Dos ruedas libres en la misma máquina trabajan en sentidos opuestos: una por cada giro del motor.
   uniones.filter((u) => u.tipo === "trinquete").forEach((u, i) => { u.sentido = i % 2 ? -1 : 1; });
   resortes(piezas, oficios, uniones);
@@ -198,7 +231,8 @@ export function revisar(piezas, uniones, mundo) {
   for (const u of uniones) {
     if (u.declarada || u.tipo === "resorte") continue;
     const eje = u.eje && (piezas[u.a].cilindros.some((c) => !c.hueco && Math.abs(c.r - u.r) < 0.03 && fueraDeEje(u, c.c) < 0.3) ? u.a : u.b); const otra = eje === u.a ? u.b : u.a;
-    if (u.corto) poner(0, "corto", [eje, otra], u.c, `${N(eje)} llega hasta ${N(otra)} pero ${u.entra > 0.02 ? `solo entra ${cifra(u.entra)} mm` : "no entra"}: nada lo sujeta por ahí`);
+    if (u.clavado !== undefined) poner(0, "clavado", [u.clavado, u.clavado === u.a ? u.b : u.a], u.c, `${N(u.clavado)} entra sin holgura en ${N(u.clavado === u.a ? u.b : u.a)}, que no se mueve: así no gira. Dale unas décimas`);
+    else if (u.corto) poner(0, "corto", [eje, otra], u.c, `${N(eje)} llega hasta ${N(otra)} pero ${u.entra > 0.02 ? `solo entra ${cifra(u.entra)} mm` : "no entra"}: nada lo sujeta por ahí`);
     else if (u.eje && (u.tipo === "trinquete" || u.rodamiento) && u.holgura > 0.12) poner(1, "baila", [eje, otra], u.c, `${N(eje)} baila dentro de ${N(otra)}: sobran ${cifra(u.holgura * 2)} mm de diámetro`);
     else if (u.tipo === "rotula" && u.min < -PISA) poner(1, "pisa", [u.a, u.b], u.c, `${N(u.a)} y ${N(u.b)} se pisan ${cifra(-u.min)} mm: impresas juntas saldrían pegadas`);
     else if (["roce", "libre", "rotula"].includes(u.tipo) && !mundo.maquina && u.min > 0 && u.min < 0.2) poner(3, "justo", [u.a, u.b], u.c, `Entre ${N(u.a)} y ${N(u.b)} hay ${cifra(u.min)} mm: impresas juntas pueden salir pegadas`);
@@ -207,6 +241,11 @@ export function revisar(piezas, uniones, mundo) {
     const unidas = new Set(mundo.cuerpos.filter((c) => c.fijo)); let crece = true;
     while (crece) { crece = false; for (const j of mundo.juntas) if (unidas.has(j.A) !== unidas.has(j.B)) { unidas.add(j.A); unidas.add(j.B); crece = true; } }
     for (const c of mundo.cuerpos) if (!unidas.has(c)) { const p = c.partes.reduce((x, y) => (piezas[y].volumen > piezas[x].volumen ? y : x)); poner(2, "suelta", [p], piezas[p].centro, `${N(p)} no está sujeta a nada`); }
+  }
+  else {
+    // En una cadena de piezas articuladas, la que no se une a ninguna se queda en el suelo.
+    const unida = new Set(uniones.filter((u) => u.tipo !== "roce" || u.toca).flatMap((u) => [u.a, u.b]));
+    if (unida.size > 2 && unida.size > piezas.length * 0.6) piezas.forEach((p, i) => { if (!unida.has(i)) poner(0, "suelta", [i], p.centro, `${N(i)} no se une a ninguna otra: al cogerlo se queda atrás`); });
   }
   for (const s of sal) if (s.veces > 1) s.texto += ` (y ${s.veces - 1 === 1 ? "otra pareja igual" : `otras ${s.veces - 1} parejas iguales`})`;
   return sal.sort((x, y) => x.peso - y.peso).slice(0, 8).map(({ k, peso, veces, ...r }) => r);
@@ -510,6 +549,7 @@ export class Mundo {
       c.w[0] = s * (-aw * bx + ax * bw - ay * bz + az * by); c.w[1] = s * (-aw * by + ax * bz + ay * bw - az * bx); c.w[2] = s * (-aw * bz - ax * by + ay * bx + az * bw);
     }
     for (const j of this.juntas) if (j.eje) this._frenoEje(j, h);
+    for (const [u, m] of this.motores) this._lectura(u, m, h);
   }
 
   /** Corrige `c` mm a lo largo de `n` entre los puntos `rA` y `rB` (mundo, desde cada centro). Devuelve el empuje. */
@@ -571,7 +611,13 @@ export class Mundo {
     if (!repaso) { m.rampa = Math.min(1, (m.rampa ?? 0) + h * 2.5); m.dado = 0; }
     const quiere = m.velocidad * m.rampa;
     m.dado += Math.abs(this._torcer(j.A, j.B, e, quiere * h - va, Math.max(0, T * h * h - m.dado)));
-    if (!repaso) return;
+  }
+
+  /** Lo que de verdad gira el motor al acabar el paso, y cuánto lleva sin poder con ello. */
+  _lectura(u, m, h) {
+    const j = this.juntas.find((x) => x.u === u); if (!j) return;
+    const e = this._t[2]; giraA(j.A.R, j.eje[0], j.eje[1], j.eje[2], e);
+    const va = (this._giro(j.A, e) - this._giro(j.B, e)); const quiere = m.velocidad * m.rampa;
     m.real = (m.real ?? 0) + (va / h - (m.real ?? 0)) * Math.min(1, h * 12);
     if (Math.abs(quiere) > 0.05 && m.real / quiere < 0.25 && m.rampa === 1) m.atasco += h; else m.atasco = Math.max(0, m.atasco - h * 3);
   }

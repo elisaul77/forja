@@ -105,6 +105,7 @@ const encargos = {
   soltar() { mundo?.soltar(); },
   despegar({ pieza }) { if (mundo.despegar(pieza)) { contar(); postMessage({ tipo: "despegada", pieza }); } },
   motor({ pieza, velocidad }) { const u = mundo.motor(pieza, velocidad); if (u) contar(); else postMessage({ tipo: "sinEje", pieza }); },
+  todos({ velocidad }) { for (const j of mundo.juntas) if (j.u.tipo === "motor") mundo.motores.set(j.u, { velocidad, atasco: 0 }); contar(); },
   ritmo({ factor }) { for (const m of mundo.motores.values()) { m.velocidad = factor * Math.sign(m.velocidad || 1); m.atasco = 0; } contar(); },
   invertir() { for (const m of mundo.motores.values()) { m.velocidad = -m.velocidad; m.rampa = 0; m.atasco = 0; } contar(); },
   pararMotores() { mundo.motores.clear(); contar(); },

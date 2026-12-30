@@ -206,7 +206,8 @@ export function darVida(entrada, { avisar } = {}) {
   function alternarMotor() {
     ruido.despertar(); terminarGuion(); atasco = null; if (senaladas?.dura > 100) senaladas = null;
     if (est.motores.length) { pedir("pararMotores"); return; }
-    const m = est.ejes.find((e) => e.tipo === "motor") ?? est.ejes.find((e) => [e.a, e.b].includes(elegida)); if (!m) return;
+    if (est.ejes.some((e) => e.tipo === "motor")) { pedir("todos", { velocidad: rpm * RPM }); consejo(); return; }
+    const m = est.ejes.find((e) => [e.a, e.b].includes(elegida)); if (!m) return;
     motorEn(est.fijos[est.cuerpoDe[m.a]] ? m.b : m.a); consejo();
   }
   function motorEn(pieza) {
@@ -229,7 +230,7 @@ export function darVida(entrada, { avisar } = {}) {
     guion.t += dt; const { t } = guion;
     if (guion.tipo === "motor") {
       if (t > 1.5 && !guion.cerca) { guion.cerca = true; acercar(); }
-      if (t > 2.4) { guion = null; const m = est.ejes.find((e) => e.tipo === "motor"); motorEn(est.fijos[est.cuerpoDe[m.a]] ? m.b : m.a); }
+      if (t > 2.4) { guion = null; pedir("todos", { velocidad: rpm * RPM }); }
       return null;
     }
     if (t < 1.8) return null;
