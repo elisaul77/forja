@@ -122,7 +122,7 @@ export function darVida(entrada, { avisar } = {}) {
       if (d.partes.length === 1) decir("Es una sola pieza: no hay nada que se mueva dentro. Enciende la gravedad y lánzala");
       else if (!d.ejes.length && !d.rotulas.length && d.maquina) decir("No he visto ejes. Tira de una pieza y se suelta de las demás");
       else consejo();
-      if (!quieto) empezarGuion();
+      if (quieto) { if (est.maquina) acercar(); } else empezarGuion();
     },
     estado(d) { est = { ...est, ...d }; ejes.poner(d.ejes, d.rotulas); pintarColores(); pintarEstado(); },
     despegada({ pieza }) { ruido.clac(); destello(pieza); if (mano) mano.libre = true; decir(`${NOMBRES(pieza)} se ha soltado. Con «Volver a montar» regresa a su sitio`); },
@@ -238,7 +238,7 @@ export function darVida(entrada, { avisar } = {}) {
     const s = t - 1.8; const L = lista.talla; const c = [0, 1].map((k) => (lista.caja[k] + lista.caja[k + 3]) / 2);
     if (s > 9) { terminarGuion(); return null; }
     const alza = suave(Math.min(1, s / 2.6)); const vaiven = s > 3.2 ? Math.sin((s - 3.2) * 2.6) * 0.2 * L * suave(Math.min(1, (s - 3.2) / 1.5)) : 0;
-    return [THREE.MathUtils.lerp(guion.desde.x, c[0], alza) + vaiven, THREE.MathUtils.lerp(guion.desde.y, c[1], alza), guion.desde.z + alza * L * 1.02];
+    return [THREE.MathUtils.lerp(guion.desde.x, c[0], alza) + vaiven, THREE.MathUtils.lerp(guion.desde.y, c[1], alza), guion.desde.z + alza * L * (1.02 - 0.5 * Math.min(1, lista.partes[guion.pieza].talla / L))];
   }
   function terminarGuion() { if (!guion) return; if (guion.cogida) pedir("soltar"); guion = null; }
 

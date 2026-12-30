@@ -528,7 +528,7 @@ export function ejesComunes(cilA, cilB) {
   for (const [ejes, huecos] of [[cilA, cilB], [cilB, cilA]]) for (const s of ejes) if (!s.hueco && s.vuelta > 0.3) for (const g of huecos) {
     if (!g.hueco || g.vuelta < 0.55) continue;
     const holgura = g.r - s.r;
-    if (holgura < -0.06 - s.r * 0.01 || holgura > 0.35 + s.r * 0.08) continue;
+    if (holgura < -0.06 - s.r * 0.01 || holgura > 0.62 + s.r * 0.03) continue;
     if (Math.abs(punto(s.eje, g.eje)) < 0.9998) continue;
     if (alEje(g, s.c) > 0.05 + Math.max(0, holgura)) continue;
     const d = punto(s.c.map((x, k) => x - g.c[k]), g.eje); const l = (s.t1 - s.t0) / 2;
@@ -537,6 +537,8 @@ export function ejesComunes(cilA, cilB) {
     // Alineado, de la misma medida y pegado a la boca, pero sin entrar: casi seguro que debía.
     if (entra < minimo && (entra < -0.6 || holgura > 0.12 || Math.min(s.t1 - s.t0, g.t1 - g.t0) < 1)) continue;
     const corto = entra < minimo;
+    // Más holgura solo si es una bisagra impresa: redonda del todo y metida de lado a lado.
+    if (holgura > 0.35 + s.r * 0.08 && !(s.vuelta > 0.8 && g.vuelta > 0.9 && entra > 0.9 * (g.t1 - g.t0))) continue;
     sal.push({ c: g.c.map((x, k) => x + g.eje[k] * (bajo + alto) / 2), eje: g.eje, r: s.r, holgura, largo: Math.max(entra, 0.5), corto, entra: Math.max(0, entra) });
   }
   return sal;

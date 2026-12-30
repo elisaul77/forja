@@ -85,23 +85,34 @@ function ejesDe(a, b) {
 const fueraDeEje = (s, p) => { const d = p.map((x, k) => x - s.c[k]); const t = punto(d, s.eje); return Math.hypot(...d.map((x, k) => x - t * s.eje[k])); };
 
 /** ¿Se estorban al girar `b` un ángulo sobre el eje de la unión? Devuelve lo que se clavan de más. */
-function estorbo(a, b, u, angulo, base) {
+function estorbo(a, b, u, angulo, base, avance = 0, muestra = 1500) {
   const [x, y, z] = u.eje; const c = Math.cos(angulo); const s = Math.sin(angulo); const t = 1 - c;
   const R = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
   let peor = 0;
-  for (const [p, q, R2] of [[b, a, R], [a, b, [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]]]]) {
-    const { puntos } = p; const salto = Math.max(1, Math.floor(puntos.length / 3 / 1500));
+  for (const [p, q, R2, m] of [[b, a, R, avance], [a, b, [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]], -avance]]) {
+    const { puntos } = p; const salto = Math.max(1, Math.floor(puntos.length / 3 / muestra));
     for (let i = 0; i < puntos.length; i += 3 * salto) {
       const dx = puntos[i] - u.c[0]; const dy = puntos[i + 1] - u.c[1]; const dz = puntos[i + 2] - u.c[2];
       const e = dx * x + dy * y + dz * z;
       if (e < -u.largo * 0.5 - u.r * 3 || e > u.largo * 0.5 + u.r * 3) continue;
-      const w = [R2[0] * dx + R2[1] * dy + R2[2] * dz + u.c[0], R2[3] * dx + R2[4] * dy + R2[5] * dz + u.c[1], R2[6] * dx + R2[7] * dy + R2[8] * dz + u.c[2]];
+      const w = [R2[0] * dx + R2[1] * dy + R2[2] * dz + u.c[0] + m * x, R2[3] * dx + R2[4] * dy + R2[5] * dz + u.c[1] + m * y, R2[6] * dx + R2[7] * dy + R2[8] * dz + u.c[2] + m * z];
       const g = q.caja; if (w[0] < g[0] || w[1] < g[1] || w[2] < g[2] || w[0] > g[3] || w[1] > g[4] || w[2] > g[5]) continue;
       const d = q.forma.exacta(w[0], w[1], w[2], 1.5);
       if (d < 1.4 && -d - base > peor) peor = -d - base;
     }
   }
   return peor;
+}
+
+/** Cuánto puede deslizar `b` sobre `a` a lo largo del eje, `[menos, más]` en mm, si hay un tope que lo retenga. */
+function recorrido(a, b, u) {
+  const base = Math.max(0.03, -u.min) + 0.05;
+  const giros = [0, 0.25, -0.25].filter((g) => !g || estorbo(a, b, u, g, base, 0, 500) <= 0);
+  return [-1, 1].map((lado) => {
+    let libre = 0;
+    for (const s of [0.25, 0.5, 0.8, 1.2, 1.8, 2.6, 3.6, 5]) { if (giros.every((g) => estorbo(a, b, u, g, base, lado * s, 500) > 0)) return lado * libre; libre = s; }
+    return lado * Infinity;
+  });
 }
 
 /** El eje de una pieza redonda (engranaje, polea, rueda) con agujero en su centro, o null. */
@@ -199,6 +210,7 @@ export function entender(piezas, cerca = (a, b) => vecinos(piezas[b].forma, piez
     suyas.forEach((u, i) => { if (i || piezas[u.a === m ? u.b : u.a].volumen > piezas[m].volumen) { u.tipo = "pegada"; u.porque = "montado"; } });
   }
   clavados(piezas, uniones);
+  for (const u of uniones) if (u.tipo === "libre" || u.tipo === "trinquete") u.tramo = recorrido(piezas[u.a], piezas[u.b], u);
   // Dos ruedas libres en la misma máquina trabajan en sentidos opuestos: una por cada giro del motor.
   uniones.filter((u) => u.tipo === "trinquete").forEach((u, i) => { u.sentido = i % 2 ? -1 : 1; });
   resortes(piezas, oficios, uniones);
@@ -340,6 +352,13 @@ const VACIO = { i: [], d: [] };
 const TOPE = 120;        // puntos de contacto por pareja y lado
 const JUNTAS = new Set(["apretada", "pegada", "fundida"]);
 
+/** Suma a la junta `j` el recorrido de una unión, visto como avance de `j.B` sobre `j.A` por `j.eje`. */
+function acotar(j, u, cuerpoDeA) {
+  j.tramo ??= [-Infinity, Infinity]; if (!u.tramo || !j.eje) return;
+  const s = Math.sign(punto(j.eje, u.eje)) * (cuerpoDeA === j.A ? 1 : -1); const t = s > 0 ? u.tramo : [-u.tramo[1], -u.tramo[0]];
+  j.tramo = [Math.max(j.tramo[0], t[0]), Math.min(j.tramo[1], t[1])];
+}
+
 export class Mundo {
   /**
    * `piezas` y lo que devuelve `entender`. `base`: índice de la pieza que se queda quieta, -1 si
@@ -409,7 +428,7 @@ export class Mundo {
     const vale = (c) => c.masa * (c.partes.some((p) => this.oficios[p] === "base") ? 2 : 1) * (1 + this.juntas.filter((j) => j.A === c || j.B === c).length * 0.3);
     const mayor = this.cuerpos.filter((c) => !c.adorno).reduce((x, y) => (vale(y) > vale(x) ? y : x), this.cuerpos[0]);
     // Una máquina tiene un cuerpo que se queda quieto. Si todo son eslabones sueltos, es un juguete: se coge y cuelga.
-    const seria = this.uniones.some((u) => ["motor", "trinquete", "resorte", "apretada"].includes(u.tipo) || u.rodamiento || (u.tipo === "pegada" && !u.porque));
+    const seria = this.uniones.some((u) => u.declarada || ["motor", "trinquete", "resorte", "apretada"].includes(u.tipo) || u.rodamiento || (u.tipo === "pegada" && !u.porque));
     this.maquina = base === undefined ? seria || this.cuerpos.length === 1 || this.uniones.length === 0 : base >= 0;
     if (base >= 0) this.fijar(base, true);
     else if (this.maquina && base === undefined) this.fijar(mayor.partes.reduce((x, y) => (this.piezas[y].volumen > this.piezas[x].volumen ? y : x)), true);
@@ -451,12 +470,13 @@ export class Mundo {
         const ya = vistos.find((j) => ((j.A === A && j.B === B) || (j.A === B && j.B === A)) && j.u.eje && Math.abs(punto(j.u.eje, u.eje)) > 0.9995 && fueraDeEje(j.u, u.c) < 0.2);
         if (ya) {
           const d = punto(u.c.map((x, k) => x - ya.c[k]), ya.eje); const bajo = Math.min(-ya.media, d - u.largo / 2); const alto = Math.max(ya.media, d + u.largo / 2);
-          ya.c = ya.c.map((x, k) => x + ya.eje[k] * (bajo + alto) / 2); ya.media = (alto - bajo) / 2; ya.juego = Math.min(ya.juego, Math.max(0, u.holgura));
-          if (u.tipo === "motor" || u.tipo === "trinquete") { ya.u = u; if (ya.A !== A) { ya.A = A; ya.B = B; } }
+          ya.c = ya.c.map((x, k) => x + ya.eje[k] * (bajo + alto) / 2); ya.media = (alto - bajo) / 2; ya.juego = Math.min(ya.juego, Math.max(0, u.holgura)); acotar(ya, u, A);
+          if (u.tipo === "motor" || u.tipo === "trinquete") { ya.u = u; if (ya.A !== A) { ya.A = A; ya.B = B; ya.tramo = [-ya.tramo[1], -ya.tramo[0]]; } }
           continue;
         }
       }
       const j = { u, A, B, c: u.c, eje: u.eje, media: (u.largo ?? 0) / 2, juego: Math.max(0, u.holgura ?? 0) };
+      if (u.eje) acotar(j, u, A);
       vistos.push(j); this.juntas.push(j);
     }
     for (const j of this.juntas) if (j.eje) {
@@ -642,6 +662,12 @@ export class Mundo {
       if (g < 0) this._torcer(A, B, e, -(this._giro(A, e) - this._giro(B, e)), Infinity);
     }
     if (u.declarada) this._declarada(j, e, t0, t1);
+    else if (j.tramo[0] > -Infinity || j.tramo[1] < Infinity) {
+      // Lo que una cabeza o un reborde retienen no se sale, por fuerte que se tire.
+      giraA(A.R, j.eje[0], j.eje[1], j.eje[2], e); const p = A.aMundo(j.c, t0); const q = B.aMundo(j.c, t1);
+      const s = (q[0] - p[0]) * e[0] + (q[1] - p[1]) * e[1] + (q[2] - p[2]) * e[2]; const sobra = s < j.tramo[0] ? s - j.tramo[0] : s > j.tramo[1] ? s - j.tramo[1] : 0;
+      if (sobra) this._empujar(A, B, p[0] - A.x[0], p[1] - A.x[1], p[2] - A.x[2], q[0] - B.x[0], q[1] - B.x[1], q[2] - B.x[2], e[0], e[1], e[2], sobra);
+    }
     for (const P of [j.p1, j.p2]) {
       giraA(A.R, j.eje[0], j.eje[1], j.eje[2], e);
       const p = A.aMundo(P, t0); const q = B.aMundo(P, t1);

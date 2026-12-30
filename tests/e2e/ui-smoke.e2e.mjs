@@ -401,3 +401,23 @@ test("20. aligerar: quita material, corta la pieza de verdad, la comprueba y la 
   await pagina.esperar(`!document.querySelector('.fj-prueba') && [...document.querySelectorAll('[role=tab]')].some(t => /aligerada/.test(t.textContent))`, 30000, "documento nuevo abierto");
   assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
 });
+
+test("21. dar vida: prepara el conjunto en segundo plano, se coge una pieza y al salir todo sigue igual", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStep}`);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && !!document.querySelector('.fj-riel__vida')`, 30000, "documento abierto");
+  const errores = pagina.excepciones.length;
+  const revision = `document.querySelector('.fj-tab.is-active')?.dataset.revision ?? ''`;
+  const antes = await pagina.evaluar(revision);
+  await pagina.evaluar(`(document.querySelector('.fj-riel__vida').click(), true)`);
+  await pagina.esperar(`!!document.querySelector('.fj-vida__lado:not([hidden])')`, 60000, "conjunto entendido");
+  assert.ok(await pagina.evaluar(`Number(document.querySelector('.fj-vida dl dd').textContent) >= 1`), "cuenta las piezas");
+  const gravedad = `[...document.querySelectorAll('.fj-vida .fj-btn')].find(b => b.textContent === 'Gravedad')`;
+  const estaba = await pagina.evaluar(`${gravedad}.getAttribute('aria-pressed')`);
+  await pagina.evaluar(`(${gravedad}.click(), true)`);
+  await pagina.esperar(`${gravedad}.getAttribute('aria-pressed') !== ${JSON.stringify(estaba)}`, 5000, "la gravedad cambia");
+  await pagina.evaluar(`([...document.querySelectorAll('.fj-vida .fj-btn')].find(b => b.textContent === 'Volver a montar').click(), true)`);
+  await pagina.evaluar(`([...document.querySelectorAll('.fj-vida .fj-btn')].find(b => b.textContent === 'Salir').click(), true)`);
+  await pagina.esperar(`!document.querySelector('.fj-vida')`, 5000, "de vuelta al banco");
+  assert.equal(await pagina.evaluar(revision), antes, "mover no cambia el documento");
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});
