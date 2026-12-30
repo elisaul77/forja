@@ -7,14 +7,16 @@ import * as THREE from "three";
 import {
   ajustarValor, cifra, describir, futurosDe, interpretar, leerEnsayo, mover, textoEncargo, textoValor, textoVolumen,
 } from "./futuros-core.js?v=20261208";
-import {
-  aplicarCandidatoDiseno, ensayarCambio, esCancelacion, obtenerDocumento, prepararCandidatoDiseno,
-} from "./api.js?v=20261208";
+import { ensayarCambio, esCancelacion, obtenerCandidatos } from "./api.js?v=20261208";
+import { Adivino } from "./adivino.js?v=20261208";
+import { costumbres } from "./costumbres.js?v=20261208";
+import { forjar } from "./forjar.js?v=20261208";
 import { Mano } from "./mano.js?v=20261208";
 import { geometriaDe, pintarMini } from "./minis.js?v=20261208";
 import { ACCIONES } from "./toolbar-actions.js?v=20261208";
 import { debeIgnorarAtajo } from "./toolbar.js?v=20261208";
 import { cssVarColor } from "./viewer.js?v=20261208";
+import { tanda } from "./ysi-core.js?v=20261208";
 
 const SPRITE = "/static/icons/forja-icons.svg?v=20261208";
 const PX_POR_PASO = 9;
@@ -84,7 +86,7 @@ export function montarCintaViva({ tabs, barra }) {
   const puede = () => {
     const e = entrada();
     return Boolean(e && mano && e.viewer === mano.viewer && !aplicando && !e.viewer.soloVista && e.viewer.explosion.factor === 0
-      && !e.viewer.corteActivo && !e.alSalirComparacion && !(e.mover?.alMover && !e.mover.pidiendo) && e.viewer.canSelectPiece?.() !== false && !app.classList.contains("fj-app--vitrina")
+      && !e.viewer.corteActivo && !e.alSalirComparacion && !(e.mover?.alMover && !e.mover.pidiendo) && e.viewer.canSelectPiece?.() !== false && !e.adivino?.ocupado && !app.classList.contains("fj-app--vitrina")
       && (tabs.panel.hidden || tabs.panelActivo !== "design"));
   };
 
@@ -143,6 +145,12 @@ export function montarCintaViva({ tabs, barra }) {
   }
 
   function fallar(t, error) {
+    if (t.futuro.idea && error.status === 422) { // una idea que no sale no se enseña
+      tarjetas = tarjetas.filter((x) => x !== t);
+      t.caja.remove();
+      if (encima === t) mirar(null);
+      return;
+    }
     t.motivo = error.status === 409 ? "La pieza cambió: vuelve a tocarla" : error.detalle ?? error.message;
     t.listo = null;
     pintarTarjeta(t);
@@ -307,28 +315,25 @@ export function montarCintaViva({ tabs, barra }) {
       mano.mostrarFuturo(sel.pieza, t.geometria);
       avisar("Forjando…");
       quieto = true;
-      e.localRefresh = true; // el aviso del servidor llegaría a la vez que nuestra recarga
       const texto = t.futuro.hecho(t.valor);
-      const { revision, state_revision } = await mano.diseno();
-      const candidato = await prepararCandidatoDiseno(id, {
-        revision, state_revision, request_id: globalThis.crypto.randomUUID?.() ?? `cinta-${Date.now()}-${Math.floor(performance.now() * 1000)}`,
-        operations: t.futuro.operaciones(t.valor), summary: `${t.futuro.nombre}: ${texto}`.slice(0, 500),
-      });
-      await aplicarCandidatoDiseno(id, candidato.id);
-      await tabs.recargarTrasRevision(id, await obtenerDocumento(id));
+      const operaciones = t.futuro.operaciones(t.valor);
+      const { adivino } = e;
+      const antes = { operaciones, pieza: sel.pieza, cara: sel.normal && sel.indice !== undefined && !sel.arista ? adivino?.cara(sel.indice) : null };
+      await forjar(tabs, e, { operaciones, resumen: `${t.futuro.nombre}: ${texto}`, diseno: await mano.diseno() });
       quieto = false;
       hecho = texto;
       entradaTexto.value = "";
       if (entrada() === e) {
         aplicando = false;
         volviendo = recienHecho = true;
+        if (t.futuro.idea) { volviendo = false; mano.soltar(); recibir(null); t.futuro.alHacer?.(); return; }
         try { if (!await mano.volverA(lugar)) { mano.soltar(); recibir(null); } } finally { volviendo = false; }
+        void adivino?.trasLaCinta(antes);
       }
     } catch (error) {
       mano.quitarFuturo();
       avisar(esCancelacion(error) ? error.message : error.status === 409 && !error.detalle ? "La pieza cambió: vuelve a tocarla" : `No se pudo: ${error.detalle ?? error.message}`, true);
     } finally {
-      if (e.localRefresh) { e.localRefresh = false; e.scheduler.flush(true); }
       aplicando = quieto = false;
       t.caja.classList.remove("is-aplicando");
       siguiente();
@@ -351,6 +356,11 @@ export function montarCintaViva({ tabs, barra }) {
   // ---------------- Ficha: qué es esto ----------------
   function avisar(texto, esError = false) {
     ficha.replaceChildren(el("p", `fj-viva__aviso${esError ? " is-error" : ""}`, texto));
+  }
+
+  /** Lo que se hizo desde la pieza (Tab) se cuenta en el visor: abrir la tira movería la vista. */
+  function decirHecho(texto) {
+    mano?.viewer.onCambio?.(`Hecho: ${texto}. Ctrl+Z lo deshace`, true);
   }
 
   function pintarFicha(lectura) {
@@ -566,11 +576,21 @@ export function montarCintaViva({ tabs, barra }) {
       if (visor) {
         mano = manos.get(visor) ?? new Mano(e, { puede, alSenalar: recibir });
         manos.set(visor, mano);
+        if (!e.adivino) {
+          e.mano = mano;
+          e.adivino = new Adivino({ tabs, entrada: e, mano, avisar: (texto, esError) => barra.contexto.mostrar(texto, esError) });
+          e.adivino.antesDeAplicar = () => { mano.soltar(); if (entrada() === e) cerrar(); };
+          e.adivino.alAplicar = (p) => { e.esbozo?.hecho(p); if (entrada() === e) decirHecho(p.texto); };
+          setTimeout(() => { if (entrada() === e) e.adivino.mirarPieza(); }, 1600);
+          // Lo ya hecho en esta pieza enseña qué medidas se usan. Si no llega, se propone igual.
+          void obtenerCandidatos(e.ficha.id).then((lista) => costumbres.aprenderDe(lista)).catch(() => {});
+        }
         visor.controls.addEventListener("change", alGirar);
       }
       return;
     }
     if (!mano) return;
+    e.adivino?.revisar();
     // La malla cambió por otro camino (el agente, otra pestaña, deshacer): lo medido ya no vale.
     if (!mano.vigente() && !aplicando && (sel || abierta)) { if (hecho) recibir(null); else cerrar(); return; }
     // Se quitó la selección (Esc, «Seleccionar»): se suelta también el sitio.
@@ -579,4 +599,53 @@ export function montarCintaViva({ tabs, barra }) {
   }
 
   barra.unir({ pestana, linea, tira, plegar, alRedibujar });
+
+  /** Enseña en la tira unos cambios de la pieza entera: `futuros` como los de futuros-core. */
+  function proponer(titulo, futuros, { otras = null, dicho = null } = {}) {
+    const entera = piezaEntera();
+    if (!entera) { barra.contexto.mostrar("Elige primero una pieza.", "aviso"); return; }
+    mano.soltar();
+    olvidarFrase();
+    hecho = null;
+    sel = entera;
+    vaciar();
+    tarjetas = futuros.map((f) => crearTarjeta(f));
+    pista.replaceChildren(...tarjetas.map((t) => t.caja), ...(otras ? [tarjetaSimple("", "spark", "Otras ideas", "", otras)] : []));
+    pista.scrollLeft = 0;
+    recienHecho = Boolean(dicho);
+    if (dicho) {
+      hecho = dicho;
+      pintarFicha(null);
+      ficha.append(el("span", "fj-viva__ayuda", "¿Y ahora? Puedes seguir desde aquí."));
+    } else ficha.replaceChildren(el("strong", "fj-viva__titulo", titulo), el("span", "fj-viva__ayuda", "Pasa por encima para verlo en la pieza. Arrastra para cambiar la medida."));
+    for (const t of tarjetas) pintarTarjeta(t);
+    apartada = false;
+    abrir();
+    pestana.textContent = titulo;
+    siguiente();
+  }
+
+  // ---------------- ¿Y si…? (ADR 0052) ----------------
+  let vuelta = 0;
+  const hechas = new WeakMap(); // por visor: las ideas ya hechas no se vuelven a enseñar
+  async function imaginar({ dicho = null, otra = false } = {}) {
+    const e = entrada();
+    if (!e?.adivino || aplicando) return;
+    const entera = piezaEntera();
+    if (!entera) { barra.contexto.mostrar("Elige primero una pieza y te enseño en qué podría convertirse.", "aviso"); return; }
+    vuelta = otra ? vuelta + 1 : 0;
+    e.adivino.quitar();
+    const topo = await mano._topologia(mano.viewer.pieces.has(entera.pieza) ? entera.pieza : null)?.promesa ?? null;
+    const pieza = await mano._pieza(entera.pieza);
+    if (entrada() !== e || !pieza) return;
+    const gastadas = hechas.get(e.viewer) ?? hechas.set(e.viewer, new Set()).get(e.viewer);
+    if (!dicho && !otra) gastadas.clear();
+    const todas = e.adivino.ideas({ ...entera, pieza, topo }).filter((f) => !gastadas.has(f.id));
+    if (!todas.length) { barra.contexto.mostrar("Esta pieza no tiene ninguna cara plana de la que partir.", "aviso"); return; }
+    proponer("¿Y si…?", tanda(todas, vuelta, 8, (id) => costumbres.peso("ysi", id)).map((f) => ({ ...f, alHacer: () => { costumbres.anotar("ysi", f.id, true); gastadas.add(f.id); void imaginar({ dicho: f.nombre }); } })),
+      { dicho, otras: todas.length > 8 ? () => void imaginar({ otra: true }) : null });
+  }
+  tabs.alImaginar = () => imaginar();
+
+  return { imaginar };
 }

@@ -16,6 +16,8 @@ export function abrirEscenario(entrada, { etiqueta, clase = "", alCerrar, alTecl
   if (abierto) return null;
   const { viewer, ficha, contenedor } = entrada;
   const app = document.querySelector(".fj-app");
+  entrada.esbozo?.salir();
+  entrada.adivino?.quitar();
   const previo = {
     posicion: viewer.camera.position.clone(), objetivo: viewer.controls.target.clone(),
     zoom: viewer.camera.zoom, explosion: viewer.explosion, ejes: viewer.ejes.visible,

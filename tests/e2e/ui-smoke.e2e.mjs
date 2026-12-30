@@ -421,3 +421,41 @@ test("21. dar vida: prepara el conjunto en segundo plano, se coge una pieza y al
   assert.equal(await pagina.evaluar(revision), antes, "mover no cambia el documento");
   assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
 });
+
+test("22. esbozar: un circulo a medio dibujar se completa, no cambia nada hasta aceptarlo, y la hoja en blanco se abre y se cierra", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStep}`);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && !!document.querySelector('.fj-riel__esbozo')`, 30000, "documento abierto");
+  const errores = pagina.excepciones.length;
+  const revision = `document.querySelector('.fj-tab.is-active')?.dataset.revision ?? ''`;
+  const antes = await pagina.evaluar(revision);
+  await new Promise((r) => setTimeout(r, 2600)); // la pieza termina de forjarse
+  await pagina.evaluar(`(document.querySelector('.fj-riel__esbozo').click(), true)`);
+  await pagina.esperar(`!!document.querySelector('.fj-viewport--esbozo') && /Dibuja/.test(document.querySelector('.fj-renglon:not([hidden])')?.textContent ?? '')`, 5000, "invita a dibujar");
+  const marco = await pagina.evaluar(`(() => { const r = document.querySelector('.fj-viewport.is-active canvas').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
+  const raton = (type, x, y, buttons = 0) => pagina.send("Input.dispatchMouseEvent", { type, x, y, button: buttons || type !== "mouseMoved" ? "left" : "none", buttons, clickCount: 1 });
+  let leido = false;
+  for (let k = 0; k < 20 && !leido; k++) {
+    const [cx, cy] = [marco[0] + marco[2] * (0.4 + (k % 5) * 0.05), marco[1] + marco[3] * (0.34 + Math.floor(k / 5) * 0.08)];
+    const en = (g) => [cx + 26 * Math.cos(g), cy + 16 * Math.sin(g)];
+    await raton("mouseMoved", ...en(0));
+    await raton("mousePressed", ...en(0), 1);
+    for (let i = 1; i <= 24; i++) { await raton("mouseMoved", ...en(i / 24 * 5), 1); await new Promise((r) => setTimeout(r, 12)); }
+    await raton("mouseReleased", ...en(5));
+    await new Promise((r) => setTimeout(r, 250));
+    leido = await pagina.evaluar(`/Tab/.test(document.querySelector('.fj-renglon:not([hidden])')?.textContent ?? '')`);
+  }
+  assert.ok(leido, "el trazo no se ha completado en ninguna cara");
+  await pagina.evaluar(`(window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })), true)`);
+  await pagina.esperar(`/Dibuja/.test(document.querySelector('.fj-renglon:not([hidden])')?.textContent ?? '')`, 5000, "Esc quita la propuesta");
+  await pagina.evaluar(`(document.querySelector('.fj-riel__esbozo').click(), true)`);
+  await pagina.esperar(`!document.querySelector('.fj-viewport--esbozo')`, 5000, "se deja de esbozar");
+  assert.equal(await pagina.evaluar(revision), antes, "dibujar no cambia el documento");
+  await pagina.evaluar(`(document.querySelector('.fj-riel__ysi').click(), true)`);
+  await pagina.esperar(`document.querySelectorAll('.fj-futuro[data-futuro]').length >= 3 && /(mm³|cm³)$/.test(document.querySelector('.fj-futuro[data-futuro] .fj-futuro__cambio')?.textContent ?? '')`, 30000, "ideas calculadas");
+  assert.equal(await pagina.evaluar(revision), antes, "imaginar no cambia el documento");
+  await pagina.evaluar(`(document.getElementById('fj-btn-nueva').click(), true)`);
+  await pagina.esperar(`!!document.querySelector('.fj-hoja canvas')`, 5000, "hoja en blanco");
+  await pagina.evaluar(`(document.querySelector('.fj-hoja__cerrar').click(), true)`);
+  await pagina.esperar(`!document.querySelector('.fj-hoja')`, 5000, "hoja cerrada");
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});

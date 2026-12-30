@@ -254,8 +254,9 @@ test('visibleEnCinta: fuera las «próximamente» y las de la cabecera; siguen e
   assert.equal(visibleEnCinta({ estado: 'proximamente', fase: 'F22' }), false);
   assert.equal(visibleEnCinta({ estado: 'listo', soloPaleta: true }), false);
   const ids = pestanasConBotones(PESTANAS, ACCIONES).map((p) => p.id);
-  assert.ok(!ids.includes('croquis') && !ids.includes('claude'));
-  assert.ok(ids.includes('vista') && ids.includes('imprimir'));
+  assert.ok(!ids.includes('claude'));
+  // Croquis tiene ya una herramienta de verdad: esbozar (ADR 0052).
+  assert.ok(ids.includes('croquis') && ids.includes('vista') && ids.includes('imprimir'));
   const enPaleta = filtrarPaleta(ACCIONES, '').map((a) => a.id);
   assert.ok(enPaleta.includes('vista-abrir') && enPaleta.includes('croq-plano'));
 });

@@ -57,6 +57,15 @@ const cursorHistoria = (campo, sinPaso) => (estado) => {
 };
 
 export const ACCIONES = [
+  // ---------------- Crear (ADR 0052) ----------------
+  listo({ id: 'crear-esbozar', etiqueta: 'Esbozar', pestana: 'croquis', grupo: 'Crear', icono: 'stroke', atajo: 'E',
+    tooltip: 'Dibuja a mano sobre la pieza: Forja termina la forma mientras la trazas y Tab la hace. Sin ninguna abierta, empieza una nueva.', ejecutar: (c) => c.esbozar() }),
+  listo({ id: 'crear-nueva', soloPaleta: true, etiqueta: 'Dibujar una pieza nueva', pestana: 'croquis', grupo: 'Crear', icono: 'stroke',
+    tooltip: 'Traza su contorno en el suelo: Forja lo endereza y lo levanta.', ejecutar: (c) => c.piezaNueva() }),
+  listo({ id: 'crear-adivinar', soloPaleta: true, etiqueta: 'Proponer el siguiente paso: activar o quitar', pestana: 'solido', grupo: 'Ideas', icono: 'spark',
+    tooltip: 'Después de cada cambio Forja enseña el siguiente y Tab lo hace. Aquí se apaga y se enciende.', ejecutar: (c) => c.alternarAdivino() }),
+  listo({ id: 'crear-ysi', etiqueta: '¿Y si…?', pestana: 'solido', grupo: 'Ideas', icono: 'spark', atajo: 'Q', requiere: DOC,
+    tooltip: 'Enseña en qué más podría convertirse esta pieza, ya calculado: pasa por encima y quédate con lo que te guste.', ejecutar: (c) => c.entrada()?.acciones.ysi.click() }),
   // ---------------- Vista ----------------
   listo({ id: 'vista-abrir', soloPaleta: true, etiqueta: 'Abrir archivo', pestana: 'vista', grupo: 'Archivo', icono: 'folder',
     tooltip: 'Sube un modelo STEP o STL desde tu equipo.', ejecutar: (c) => c.clic('fj-btn-abrir-archivo') }),

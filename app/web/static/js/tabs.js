@@ -28,6 +28,7 @@ import { abrirVitrina } from "./vitrina.js?v=20261208";
 import { cerrarEscenario } from "./escenario.js?v=20261208";
 import { simularImpresion } from "./impresion.js?v=20261208";
 import { ponerAPrueba } from "./prueba.js?v=20261208";
+import { Esbozo } from "./esbozo.js?v=20261208";
 import { darVida } from "./vida.js?v=20261208";
 import { viajar } from "./tiempo.js?v=20261208";
 import { tituloDe } from "./vitrina-core.js?v=20261208";
@@ -279,7 +280,7 @@ export class TabManager {
 
     const notas = new ForjaNotasControlador(viewer, ficha.id);
     notas.alCambiarMarcas = () => this._refrescarIndicaciones(ficha.id);
-    viewer.canSelectPiece = () => !notas.modo && animation.mode === "cad";
+    viewer.canSelectPiece = () => !notas.modo && animation.mode === "cad" && !viewer.esbozando;
     viewer.onPieceSelection = () => {
       if (this.activeId === ficha.id && !this.panel.hidden && this.panelActivo === "piezas") {
         const actual = this.tabs.get(ficha.id);
@@ -502,7 +503,29 @@ export class TabManager {
       this._salirComparacion(ficha.id);
       void viajar(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto) });
     });
+    // ADR 0052: dibujar sobre la pieza y que Forja termine el trazo; y ver en qué podría convertirse.
+    const esbozo = document.createElement("button");
+    esbozo.type = "button"; esbozo.className = "fj-btn fj-riel__esbozo"; esbozo.textContent = "Esbozar"; esbozo.setAttribute("aria-pressed", "false");
+    esbozo.title = "Dibujar a mano sobre la pieza: Forja termina la forma y la hace (tecla E)";
+    esbozo.addEventListener("click", () => {
+      const entrada = this.tabs.get(ficha.id);
+      if (entrada.esbozo?.activo) { entrada.esbozo.salir(); return; }
+      if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de esbozar."); return; }
+      this._salirComparacion(ficha.id);
+      entrada.esbozo ??= new Esbozo(entrada, { alCambiar: (si) => { esbozo.setAttribute("aria-pressed", String(si)); esbozo.classList.toggle("is-active", si); } });
+      entrada.esbozo.entrar();
+    });
+    const ysi = document.createElement("button");
+    ysi.type = "button"; ysi.className = "fj-btn fj-riel__ysi"; ysi.textContent = "¿Y si…?";
+    ysi.title = "Ver en qué más podría convertirse esta pieza (tecla Q)";
+    ysi.addEventListener("click", () => {
+      if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de pedir ideas."); return; }
+      this._salirComparacion(ficha.id);
+      this.tabs.get(ficha.id).esbozo?.salir();
+      void this.alImaginar?.(this.tabs.get(ficha.id));
+    });
     toolbar.append(
+      grupo("Crear", mando(esbozo, "stroke"), mando(ysi, "spark")),
       grupo("Marcar", mando(btnNota, "pin"), mando(btnPizarra, "sketch", "Dibujar")),
       grupo("Probar", mando(btnEspacio, "phone"), mando(impresion, "layers"), mando(prueba, "force"), mando(aligerar, "lighten"), mando(vida, "gears"), mando(tiempo, "history"), mando(vitrina, "eye")),
       grupo("Sacar", ...anclasOrca.slice(0, 2).map((a, i) => mando(a, i ? "export" : "orca")), desplegable("Más", "library", [btnCupon, ...anclasOrca.slice(2)])),
@@ -588,7 +611,7 @@ export class TabManager {
     const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, cubo,
       medidas, selector, disposicion: null, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
-    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba, aligerar, vida, tiempo };
+    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba, aligerar, vida, tiempo, esbozo, ysi };
     // ADR 0048: con el panel Ensamble abierto, las piezas se mueven con la mano.
     entry.mover = ensamble.mover = new Mover(entry);
     // Acciones del panel Indicaciones: mismos modos que los botones del visor.
@@ -664,7 +687,7 @@ export class TabManager {
     animation.setAssembly(ensamble.data, ensamble.revision, entry.revision);
     this.activar(ficha.id);
     viewer.ajustarVista();
-    viewer.forjar();
+    if (this.sinEntrada !== ficha.id) viewer.forjar(); // la recién dibujada ya se ha visto levantarse
   }
 
   activar(docId) {
@@ -1039,6 +1062,8 @@ export class TabManager {
     entrada.animation.dispose();
     entrada.cubo.dispose();
     entrada.mover.dispose();
+    entrada.esbozo?.dispose();
+    entrada.adivino?.dispose();
     entrada.viewer.dispose();
     entrada.contenedor.remove();
     entrada.boton.remove();

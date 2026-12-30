@@ -1,0 +1,49 @@
+/* Forja — esbozar y adivinar (ADR 0052): el renglón junto a la pieza y la hoja en blanco. */
+.fj-visualmente-oculto { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.fj-renglon {
+  position: absolute; z-index: 7; top: 0; left: 0; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 24px); padding: 4px;
+  border: 1px solid color-mix(in oklab, var(--fj-accent) 45%, var(--fj-vidrio-borde)); border-radius: 13px;
+  background: color-mix(in oklab, var(--fj-surface) 88%, transparent); -webkit-backdrop-filter: var(--fj-desenfoque); backdrop-filter: var(--fj-desenfoque);
+  box-shadow: var(--fj-shadow-lg); color: var(--fj-ink-1); font-size: var(--fj-text-sm); white-space: nowrap; will-change: transform; animation: fj-renglon 180ms var(--fj-ease);
+}
+.fj-renglon[hidden] { display: none; }
+@keyframes fj-renglon { from { opacity: 0; } }
+.fj-renglon button { display: inline-flex; align-items: center; height: 34px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.fj-renglon button[hidden] { display: none; }
+.fj-renglon button:hover { background: var(--fj-toque); }
+.fj-renglon button:focus-visible { outline: 2px solid var(--fj-accent); outline-offset: 1px; }
+.fj-renglon__si { gap: 9px; min-width: 0; padding: 0 10px 0 6px; font-weight: 550; }
+.fj-renglon__tecla { padding: 2px 8px; border-radius: 6px; background: var(--fj-accent); color: var(--fj-on-accent, #1a0f08); font-family: inherit; font-size: var(--fj-text-xs); font-weight: 700; }
+.fj-renglon__medida { color: var(--fj-accent); font-variant-numeric: tabular-nums; }
+.fj-renglon__medida[hidden], .fj-renglon__razon[hidden] { display: none; }
+.fj-renglon__razon { overflow: hidden; text-overflow: ellipsis; color: var(--fj-ink-3); font-size: var(--fj-text-xs); font-weight: 400; }
+.fj-renglon .fj-renglon__otra { padding: 0 9px; color: var(--fj-ink-3); font-size: var(--fj-text-xs); font-variant-numeric: tabular-nums; }
+.fj-renglon .fj-renglon__no { justify-content: center; width: 30px; color: var(--fj-ink-3); font-size: 18px; }
+.fj-renglon.is-leer { border-color: var(--fj-vidrio-borde); pointer-events: none; }
+.fj-renglon.is-leer .fj-renglon__tecla, .fj-renglon.is-ocupado .fj-renglon__tecla { display: none; }
+.fj-renglon.is-leer .fj-renglon__si, .fj-renglon.is-ocupado .fj-renglon__si { padding-left: 12px; }
+.fj-renglon.is-ocupado { pointer-events: none; }
+.fj-renglon.is-ocupado .fj-renglon__texto { animation: fj-renglon-late 900ms ease-in-out infinite alternate; }
+@keyframes fj-renglon-late { to { opacity: .45; } }
+
+.fj-viewport--esbozo canvas { touch-action: none; }
+.fj-viewport--esbozo .fj-mano, .fj-app--vitrina .fj-viewport .fj-renglon, .fj-app--almacen .fj-viewport .fj-renglon { display: none; }
+
+@media (max-width: 760px) { .fj-renglon__razon { display: none; } }
+@media (prefers-reduced-motion: reduce) { .fj-renglon, .fj-renglon.is-ocupado .fj-renglon__texto { animation: none; } }
+
+/* ---------------- La hoja en blanco ---------------- */
+.fj-nueva { width: var(--fj-button-height); padding: 0; justify-content: center; font-size: 1.25rem; line-height: 1; }
+.fj-brand:has(.fj-nueva) { gap: var(--fj-space-2); }
+.fj-brand .fj-topbar__title { margin-right: var(--fj-space-2); }
+.fj-hoja { position: fixed; inset: 0; z-index: 40; background: var(--fj-sunk); animation: fj-renglon 260ms var(--fj-ease); }
+.fj-hoja__visor { position: absolute; inset: 0; }
+.fj-hoja__visor canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.fj-hoja__lema { position: absolute; top: clamp(28px, 11vh, 110px); left: 0; right: 0; display: grid; justify-items: center; gap: var(--fj-space-2); padding: 0 var(--fj-space-4); text-align: center; pointer-events: none; transition: opacity 260ms var(--fj-ease), translate 260ms var(--fj-ease); }
+.fj-hoja__lema strong { color: var(--fj-ink-1); font-size: clamp(1.75rem, 4.4vw, 3.25rem); font-weight: 600; letter-spacing: -.035em; line-height: 1.05; text-wrap: balance; }
+.fj-hoja__lema span { max-width: 46ch; color: var(--fj-ink-3); text-wrap: balance; }
+.fj-hoja__lema.is-fuera { opacity: 0; translate: 0 -10px; }
+.fj-hoja .fj-hoja__cerrar { position: absolute; top: var(--fj-space-4); right: var(--fj-space-4); }
+.fj-hoja__pie { position: absolute; left: var(--fj-space-4); bottom: var(--fj-space-4); margin: 0; color: var(--fj-ink-4); font-size: var(--fj-text-xs); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fj-hoja { animation: none; } .fj-hoja__lema { transition: none; } }

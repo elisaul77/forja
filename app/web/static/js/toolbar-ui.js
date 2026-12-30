@@ -2,6 +2,7 @@
 // fijo a la derecha, tooltips propios, paleta de comandos (Ctrl+K) y hoja de
 // atajos (?). Todo sale de ACCIONES (toolbar-actions.js) y la lógica de
 // toolbar.js. Los textos se escriben solo con textContent.
+import { costumbres } from "./costumbres.js?v=20261208";
 import { abrirDialogoEspacio } from "./ar-qr.js?v=20261208";
 import { dejarEncargo } from "./agente.js?v=20261208";
 import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=20261208";
@@ -189,6 +190,17 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     rehacer: () => moverHistoria("rehacer"),
     visor: () => requerirEntrada().viewer,
     entrada: () => entradaActiva(),
+    // ADR 0052: sobre la pieza abierta, o en la hoja en blanco si no hay ninguna delante.
+    esbozar() {
+      const entrada = app?.classList.contains("fj-app--almacen") ? null : entradaActiva();
+      if (entrada) entrada.acciones.esbozo.click(); else tabs.piezaNueva();
+    },
+    piezaNueva: () => tabs.piezaNueva(),
+    alternarAdivino() {
+      const activo = costumbres.alternar();
+      if (!activo) for (const e of tabs.tabs.values()) e.adivino?.quitar();
+      mostrar(activo ? "Forja propone el siguiente paso después de cada cambio." : "Forja ya no propone el siguiente paso.");
+    },
     pieza: () => entradaActiva()?.viewer.selectedPiece ?? null,
     // Fase 24d (ADR-0029): formulario de un rasgo; crea un candidato, nunca cambia la geometría.
     rasgo(tipo) {
@@ -710,7 +722,8 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     fila.append(kbd, descripcion);
     return fila;
   };
-  filas.append(filaAtajo("?", "Mostrar esta ayuda"), filaAtajo("Ctrl+K", "Paleta de comandos"), filaAtajo("/", "Decir qué quieres hacer"));
+  filas.append(filaAtajo("?", "Mostrar esta ayuda"), filaAtajo("Ctrl+K", "Paleta de comandos"), filaAtajo("/", "Decir qué quieres hacer"),
+    filaAtajo("Tab", "Hacer lo que Forja propone"), filaAtajo("↑ ↓", "Ver otra propuesta"), filaAtajo("Esc", "Quitar la propuesta"));
   for (const accion of ACCIONES.filter((a) => a.atajo)) {
     filas.append(filaAtajo(accion.atajo, accion.etiqueta));
     if (accion.atajoAlterno) filas.append(filaAtajo(accion.atajoAlterno, accion.etiqueta));

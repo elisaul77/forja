@@ -8,6 +8,7 @@ import { montarSoltar } from "./soltar.js?v=20261208";
 import { TabManager } from "./tabs.js?v=20261208";
 import { montarBarraHerramientas } from "./toolbar-ui.js?v=20261208";
 import { montarCintaViva } from "./cinta-viva.js?v=20261208";
+import { abrirHoja } from "./hoja.js?v=20261208";
 import { startLive } from "./live.js?v=20261208";
 import { iniciarAgente } from "./agente.js?v=20261208";
 import { iniciarPanelPerfil } from "./perfil.js?v=20261208";
@@ -149,6 +150,28 @@ function abrirEjemplo(ejemplo) {
   });
 }
 
+// ---------------- La hoja en blanco (ADR 0052) ----------------
+/** Se dibuja el contorno de una pieza, se levanta y se abre lista para seguir dibujando encima. */
+function piezaNueva() {
+  abrirHoja({
+    app: document.querySelector(".fj-app"),
+    alCrear: async (id, { posicion, objetivo }) => {
+      tabs.sinEntrada = id;
+      await abrirDocumentoPorId(id);
+      const entrada = tabs.tabs.get(id);
+      for (let k = 0; k < 40 && entrada && !entrada.adivino; k++) await new Promise((ok) => setTimeout(ok, 50));
+      if (!entrada?.adivino) return;
+      const { camera, controls } = entrada.viewer;
+      entrada.viewer.taller.parar("vuelo");
+      camera.position.copy(posicion); controls.target.copy(objetivo); controls.update();
+      entrada.acciones.esbozo.click();
+      void entrada.adivino.alNacer();
+    },
+  });
+}
+tabs.piezaNueva = piezaNueva;
+document.getElementById("fj-btn-nueva").addEventListener("click", piezaNueva);
+
 void cargarEjemplos(document.getElementById("fj-ejemplos-lista"), abrirEjemplo);
 
 const almacen = montarAlmacen({
@@ -156,6 +179,7 @@ const almacen = montarAlmacen({
   hayBanco: () => tabs.tabs.size > 0,
   abrirEjemplo,
   elegirArchivo: () => btnAbrirArchivo.click(),
+  piezaNueva,
   abrirDocumento: async doc => {
     await withLoading(`Abriendo ${doc.nombre}…`, () => abrirDocumentoPorId(doc.id));
     return tabs.activeId === doc.id;

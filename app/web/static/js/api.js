@@ -396,6 +396,25 @@ export async function ensayarCambio(id, revision, operations, signal) {
   return resp.arrayBuffer();
 }
 
+/** Los cambios preparados y aplicados de un documento, con sus operaciones. */
+export async function obtenerCandidatos(id) {
+  const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/design/candidates`);
+  if (!resp.ok) throw await parseError(resp);
+  const cuerpo = await resp.json();
+  return cuerpo.items ?? cuerpo.candidates ?? [];
+}
+
+/** Crea un documento con un script de build123d (la hoja en blanco, ADR 0052). */
+export async function crearDesdeScript(codigo, nombre) {
+  const resp = await fetch(`${BASE}/documentos/script`, {
+    method: "POST", headers: await cabecerasConClave("Vas a crear una pieza nueva", { "Content-Type": "application/json" }),
+    body: JSON.stringify({ codigo, nombre, permanente: true, motivo: "Esbozada a mano" }),
+  });
+  if (resp.status === 401) forgetSessionToken();
+  if (!resp.ok) throw await parseError(resp);
+  return resp.json();
+}
+
 /** Aplica un candidato ya preparado: aquí sí cambia el documento, con su paso en el historial. */
 export async function aplicarCandidatoDiseno(id, candidato) {
   const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/design/candidates/${encodeURIComponent(candidato)}/apply`, {

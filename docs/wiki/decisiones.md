@@ -61,6 +61,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0049 | [Las lecturas pesadas van en un proceso aparte](../decisions/0049-lecturas-pesadas-aparte.md) | aceptada |
 | 0050 | [Aligerar: quitar de la pieza lo que no trabaja](../decisions/0050-aligerar.md) | aceptada |
 | 0051 | [Dar vida: el conjunto se mueve por contacto, sin definir articulaciones](../decisions/0051-dar-vida.md) | aceptada |
+| 0052 | [Esbozar a mano y adivinar el siguiente paso](../decisions/0052-adivinar-el-siguiente-paso.md) | aceptada |
 
 ## Ver también
 
