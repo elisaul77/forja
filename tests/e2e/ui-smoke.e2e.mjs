@@ -297,3 +297,22 @@ test("15. simular la impresion: lamina, deja ir a una capa, y al salir vuelve la
   assert.equal(await pagina.evaluar(CAMARA), antes, "la camara vuelve a su sitio");
   assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
 });
+
+test("16. poner a prueba: calcula cuanto aguanta, se rompe, se repara, y al salir vuelve la vista", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStep}&depurar=1`);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && !!document.querySelector('.fj-riel__prueba')`, 30000, "documento abierto");
+  const CAMARA = `JSON.stringify(window.__forjaDepurar.pestanas()[0].camara.map(v => Math.round(v * 100)))`;
+  const antes = await pagina.evaluar(CAMARA);
+  const errores = pagina.excepciones.length;
+  await pagina.evaluar(`(document.querySelector('.fj-riel__prueba').click(), true)`);
+  await pagina.esperar(`/(g|t)$/.test(document.querySelectorAll('.fj-prueba dd')[1]?.textContent ?? '')`, 20000, "kilos que la rompen");
+  assert.equal(await pagina.evaluar(`[...document.querySelectorAll('.fj-prueba__capas strong')].filter(v => /(g|t)$/.test(v.textContent)).length`), 3);
+  await pagina.evaluar(`(document.querySelector('.fj-prueba__romper').click(), true)`);
+  await pagina.esperar(`/^(Se rompió|Se despegó|Cede con)/.test(document.querySelector('.fj-prueba .fj-impresion__nota').textContent)`, 30000, "pieza rota");
+  await pagina.evaluar(`(() => { const b = document.querySelector('.fj-prueba__romper'); if (b.textContent === 'Reparar') b.click(); return true; })()`);
+  await pagina.esperar(`document.querySelector('.fj-prueba__romper').textContent === 'Romper'`, 3000, "pieza reparada");
+  await pagina.evaluar(`(window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true)`);
+  await pagina.esperar(`!document.querySelector('.fj-prueba') && !document.querySelector('.fj-app--vitrina')`, 5000, "prueba cerrada");
+  assert.equal(await pagina.evaluar(CAMARA), antes);
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});

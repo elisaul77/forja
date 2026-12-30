@@ -135,6 +135,22 @@ body { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiase
 .fj-impresion__nota.is-aviso { color: var(--fj-warn); }
 .fj-impresion .fj-impresion__fila { transition: opacity 400ms var(--fj-ease); }
 .fj-impresion.is-quieta .fj-impresion__fila:not(:hover):not(:has(:focus-visible)) { opacity: 0; }
+/* Poner a prueba (ADR 0046). El medidor usa la rampa del metal: de frío a blanco. */
+.fj-prueba__medidor { position: relative; height: 6px; border-radius: var(--fj-r-full); background: var(--fj-vidrio-borde); overflow: hidden; }
+.fj-prueba__medidor::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, #5a1508, #c8330c 40%, #f58a25 72%, #ffe9c4); clip-path: inset(0 calc(100% - var(--carga, 0) * 100%) 0 0 round 3px); }
+.fj-prueba__capas { display: flex; gap: 2px; }
+.fj-prueba__capas .fj-btn { display: grid; justify-items: start; align-content: center; gap: 0; height: 44px; padding: 0 var(--fj-space-3); background: var(--fj-vidrio); border-color: var(--fj-vidrio-borde); font-size: var(--fj-text-xs); color: var(--fj-ink-2); line-height: 1.25; }
+.fj-prueba__capas strong { color: var(--fj-ink-1); font-size: var(--fj-text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fj-prueba__capas .is-mejor strong { color: var(--fj-run); }
+.fj-prueba__capas .fj-btn[aria-pressed="true"] { background: var(--fj-accent-soft); color: var(--fj-ink-1); border-color: var(--fj-accent); }
+.fj-prueba__material { height: 34px; padding: 0 var(--fj-space-2); border: 1px solid var(--fj-vidrio-borde); border-radius: var(--fj-r-sm); background: var(--fj-surface); color: var(--fj-ink-1); font: inherit; font-size: var(--fj-text-sm); }
+.fj-prueba__cartel { position: absolute; top: 0; left: 0; color: var(--fj-ink-1); font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 10px var(--fj-taller-borde), 0 0 3px var(--fj-taller-borde); will-change: transform; }
+.fj-impresion.fj-prueba.is-quieta .fj-impresion__fila:not(:hover):not(:has(:focus-visible)) { opacity: 1; }
+.fj-prueba .fj-impresion__fila > :not(.fj-impresion__nota) { transition: opacity 400ms var(--fj-ease); }
+.fj-prueba.is-quieta:not(.is-eligiendo) .fj-impresion__fila:not(:hover):not(:has(:focus-visible)) > :not(.fj-impresion__nota) { opacity: 0; }
+.fj-prueba .fj-impresion__nota { color: var(--fj-ink-1); }
+.fj-prueba .fj-impresion__nota.is-aviso { color: var(--fj-warn); }
+.fj-prueba__cartel[hidden] { display: none; }
 @keyframes fj-asomar { from { opacity: 0; transform: translateY(14px); } }
 
 @container fjvp (max-width: 700px) {

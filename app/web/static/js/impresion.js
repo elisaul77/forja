@@ -20,7 +20,7 @@ const CAPA_LENTA = 2.4; // segundos por capa en «Capa a capa»
 const FILAMENTOS = [["Hueso", "#d3ccc0"], ["Naranja", "#f0772b"], ["Rojo", "#c93a34"], ["Verde", "#4d9a64"], ["Azul", "#3f7fc4"], ["Grafito", "#4b4a4c"]];
 
 /** Lo que se ve en el visor: `[{ nombre, pos, geometria, color }]`. */
-function piezasVisibles(viewer) {
+export function piezasVisibles(viewer) {
   const base = viewer.mesh.geometry.getAttribute("position").array;
   if (!viewer.pieces.size) return [{ nombre: "", pos: base, geometria: viewer.mesh.geometry, color: null }];
   const salida = [];

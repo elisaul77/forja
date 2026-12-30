@@ -81,6 +81,8 @@
   --fj-plato-linea:   #cfc6bd;
   --fj-plato-letra:   #f0772b;
   --fj-plato-canto:   #77726f;
+  --fj-prueba:        #807b76;   /* Pieza en el banco de pruebas (ADR 0046) */
+  --fj-mordaza:       #6f93a8;   /* Por donde está sujeta */
   --fj-laton:         #c9a24b;   /* Boquilla */
   --fj-carcasa:       #2a2728;   /* Cabezal */
   --fj-vidrio:        color-mix(in oklab, var(--fj-surface) 74%, transparent);   /* Mandos sobre el visor */

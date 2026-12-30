@@ -266,6 +266,8 @@ export const ACCIONES = [
     tooltip: 'Tabla con volumen, masa y filamento por pieza.' }),
 
   // ---------------- Inspeccionar ----------------
+  listo({ id: 'insp-prueba', etiqueta: 'Poner a prueba', pestana: 'inspeccionar', grupo: 'Resistencia', icono: 'check', atajo: 'T', requiere: DOC,
+    tooltip: 'Agarra la pieza, tira de ella y mira cuánto cede, dónde sufre y con cuántos kilos se rompe.', ejecutar: (c) => c.entrada()?.acciones.prueba.click() }),
   listo({ id: 'insp-resistencia', etiqueta: 'Resistencia para FDM', pestana: 'inspeccionar', grupo: 'Resistencia', icono: 'check', requiere: DOC,
     tooltip: 'Marca dónde está sujeta la pieza y dónde va la fuerza: dice si las capas quedan a tracción, la sección más débil y la mejor orientación de impresión.', ejecutar: (c) => c.pagina('resistencia') }),
   listo({ id: 'inspec-seleccionar', etiqueta: 'Seleccionar', pestana: 'inspeccionar', grupo: 'Seleccionar', icono: 'cursor',

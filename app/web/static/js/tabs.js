@@ -27,6 +27,7 @@ import { ForjaMedidasControlador } from "./medidas.js?v=20261208";
 import { abrirVitrina } from "./vitrina.js?v=20261208";
 import { cerrarEscenario } from "./escenario.js?v=20261208";
 import { simularImpresion } from "./impresion.js?v=20261208";
+import { ponerAPrueba } from "./prueba.js?v=20261208";
 
 /** `formato` no cambia en la vida de un documento: lo conserva si la ficha nueva no lo trae. */
 export function conFormato(nueva, anterior) {
@@ -508,7 +509,16 @@ export class TabManager {
       this._salirComparacion(ficha.id);
       simularImpresion(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto) });
     });
-    btnCupon.before(impresion);
+    // ADR 0046: agarrar la pieza, tirar y ver cuánto aguanta.
+    const prueba = document.createElement("button");
+    prueba.type = "button"; prueba.className = "fj-btn fj-riel__prueba"; prueba.textContent = "Poner a prueba";
+    prueba.title = "Tirar de la pieza con el ratón y ver cuánto aguanta antes de romperse (tecla T)";
+    prueba.addEventListener("click", () => {
+      if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de poner la pieza a prueba."); return; }
+      this._salirComparacion(ficha.id);
+      ponerAPrueba(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto) });
+    });
+    btnCupon.before(impresion, prueba);
     contenedor.append(viewControls);
     const selector = crearSelectorDisposicion(document, nombre => void this.elegirDisposicion(ficha.id, nombre));
     contenedor.append(selector.caja);
@@ -587,7 +597,7 @@ export class TabManager {
     const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, btnParametros,
       medidas, selector, disposicion: null, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
-    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion };
+    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba };
     // Acciones del panel Indicaciones: mismos modos que los botones del visor.
     entry.designActions = {
       pointMode: () => { if (notas.modo !== "nota") btnNota.click(); },
