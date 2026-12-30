@@ -21,6 +21,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- Simular la impresión (riel, bloque Imprimir, o tecla L; ADR 0045): las piezas se apoyan en su mejor cara, se reparten en platos de 220 × 220 mm y se imprimen capa a capa con sus paredes y su relleno; al acabar, el conjunto se monta solo. Muestra tiempo y filamento aproximados, avisa de lo que no cabe, tiene modo «Capa a capa» y se puede grabar en vídeo.
 - Metal vivo (ADR 0044): cuando un documento cambia, las caras nuevas se ponen al rojo y se enfrían, y un aviso nombra las piezas nuevas, cambiadas y quitadas, con «Ver otra vez». Al abrir un documento, la pieza se forja de abajo arriba. Con movimiento reducido solo sale el aviso.
 - Vitrina (botón en la barra de vista o tecla V): la pieza sola, a pantalla completa, se forja, gira y se abre en sus piezas. «Grabar vídeo» guarda un ciclo de 20 s en WebM. Al salir se recupera la vista anterior.
 - El visor tiene entorno de luz, suelo con sombra y rejilla a la escala del modelo (la ayuda dice cuánto mide el cuadro). Sin filamento la pieza se ve de acero; con filamento, de su color.

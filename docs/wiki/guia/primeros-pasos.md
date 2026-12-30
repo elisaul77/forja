@@ -28,6 +28,8 @@ Con un documento abierto, el botón **Piezas** muestra el árbol de piezas: pued
 
 En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejilla** muestra u oculta la cuadrícula del suelo, **Alambre** deja solo las aristas y **Explosionar** separa las piezas con un deslizador de 0 a 100 %. **Vitrina** (tecla V) enseña la pieza sola, a pantalla completa y en movimiento; «Grabar vídeo» guarda un ciclo de 20 s y Esc te devuelve a la vista que tenías.
 
+**Simular impresión** (en el riel, bloque Imprimir, o tecla L) enseña cómo se imprimiría lo que ves: cada pieza se apoya en su mejor cara, se reparte en platos de 220 × 220 mm y crece capa a capa; al final el conjunto se monta solo. Arrastra la barra para ir a una capa, pulsa **Capa a capa** para seguir la boquilla y espacio para pausar. El tiempo y el filamento son aproximados y no cuentan soportes: para el dato exacto, [abre la pieza en OrcaSlicer](abrir-en-orca.md) ([ADR 0045](../../decisions/0045-simular-impresion.md)).
+
 El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)). Lo que cambió se pone al rojo y se enfría, y un aviso nombra las piezas; **Ver otra vez** lo repite ([ADR 0044](../../decisions/0044-metal-vivo.md)).
 
 ### Acceso: clave y sesiones de navegador

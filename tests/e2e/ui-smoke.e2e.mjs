@@ -277,3 +277,23 @@ test("14. la Vitrina abre con la pieza sola, tapa los mandos y al salir deja tod
   assert.equal(await pagina.evaluar(CAMARA), antes, "la camara vuelve a su sitio");
   assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
 });
+
+test("15. simular la impresion: lamina, deja ir a una capa, y al salir vuelve la vista de antes", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStep}&depurar=1`);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && !!document.querySelector('.fj-riel__impresion')`, 30000, "documento abierto");
+  const CAMARA = `JSON.stringify(window.__forjaDepurar.pestanas()[0].camara.map(v => Math.round(v * 100)))`;
+  const antes = await pagina.evaluar(CAMARA);
+  const errores = pagina.excepciones.length;
+  await pagina.evaluar(`(document.querySelector('.fj-riel__impresion').click(), true)`);
+  await pagina.esperar(`/ g$/.test(document.querySelectorAll('.fj-impresion dd')[3]?.textContent ?? '')`, 15000, "tiempo y material calculados");
+  const CAPA = `document.querySelector('.fj-impresion dd').textContent`;
+  const total = Number((await pagina.evaluar(CAPA)).split(" de ")[1]);
+  assert.ok(total > 1, `capas: ${total}`);
+  await pagina.evaluar(`(() => { const b = document.querySelector('.fj-impresion__barra'); b.value = 500; b.dispatchEvent(new Event('input')); return true; })()`);
+  const capa = Number((await pagina.evaluar(CAPA)).split(" de ")[0]);
+  assert.ok(Math.abs(capa / total - 0.5) < 0.1, `${capa} de ${total}`);
+  await pagina.evaluar(`(window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), true)`);
+  await pagina.esperar(`!document.querySelector('.fj-impresion') && !document.querySelector('.fj-app--vitrina')`, 5000, "simulacion cerrada");
+  assert.equal(await pagina.evaluar(CAMARA), antes, "la camara vuelve a su sitio");
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});

@@ -342,6 +342,8 @@ export const ACCIONES = [
     atajo: 'Ctrl+E', requiere: DOC, tooltip: 'Descarga el modelo en 3MF con un objeto por pieza.', ejecutar: (c) => c.exportar('3mf') }),
   listo({ id: 'imp-exportar-stl', etiqueta: 'Exportar STL', pestana: 'imprimir', grupo: 'Salida', icono: 'export',
     requiere: DOC, tooltip: 'Descarga el modelo en STL.', ejecutar: (c) => c.exportar('stl') }),
+  listo({ id: 'imp-simular', etiqueta: 'Simular impresión', pestana: 'imprimir', grupo: 'Salida', icono: 'printer', atajo: 'L', requiere: DOC,
+    tooltip: 'Muestra cómo se imprime lo que se ve, capa a capa, con su tiempo y su material aproximados.', ejecutar: (c) => c.entrada()?.acciones.impresion.click() }),
   listo({ id: 'imp-abrir-orca', etiqueta: 'Abrir en OrcaSlicer', pestana: 'imprimir', grupo: 'Salida', icono: 'orca',
     requiere: DOC, tooltip: 'Abre el modelo en OrcaSlicer mediante su enlace.', ejecutar: (c) => c.orca() }),
   pronto('24h', { id: 'imp-orientar', etiqueta: 'Orientación recomendada', pestana: 'imprimir', grupo: 'Orientar', icono: 'orient',

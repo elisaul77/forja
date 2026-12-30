@@ -393,6 +393,7 @@ export class ForjaViewer {
    * re-encuadra la cámara, para comparar el antes/después. `resaltar` pone al
    * rojo lo que cambió respecto a la malla anterior (ADR 0044). */
   cargarMallaSTL(arrayBuffer, { conservarVista = false, resaltar = true } = {}) {
+    this.alRecargar?.(); // la simulación de impresión usa la malla que está a punto de irse
     const { stl, manifest } = decodePieceBundle(arrayBuffer);
     const geometria = loader.parse(stl);
     geometria.computeVertexNormals();

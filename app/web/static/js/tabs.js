@@ -24,7 +24,9 @@ import { createRefreshScheduler } from "./live-core.js?v=20261208";
 import { ForjaRamasControlador, renderizarPanelRamas, textoResumen } from "./ramas.js?v=20261208";
 import { crearSelectorDisposicion, fichaEnDisposicion, rotuloDisposicion } from "./disposiciones.js?v=20261208";
 import { ForjaMedidasControlador } from "./medidas.js?v=20261208";
-import { abrirVitrina, cerrarVitrina } from "./vitrina.js?v=20261208";
+import { abrirVitrina } from "./vitrina.js?v=20261208";
+import { cerrarEscenario } from "./escenario.js?v=20261208";
+import { simularImpresion } from "./impresion.js?v=20261208";
 
 /** `formato` no cambia en la vida de un documento: lo conserva si la ficha nueva no lo trae. */
 export function conFormato(nueva, anterior) {
@@ -497,6 +499,16 @@ export class TabManager {
       abrirVitrina(this.tabs.get(ficha.id));
     });
     viewControls.append(vitrina);
+    // ADR 0045: cómo se imprimiría lo que se ve, capa a capa.
+    const impresion = document.createElement("button");
+    impresion.type = "button"; impresion.className = "fj-btn fj-riel__impresion"; impresion.textContent = "Simular impresión";
+    impresion.title = "Ver cómo se imprime capa a capa, con su tiempo y su material (tecla L)";
+    impresion.addEventListener("click", () => {
+      if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de simular la impresión."); return; }
+      this._salirComparacion(ficha.id);
+      simularImpresion(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto) });
+    });
+    btnCupon.before(impresion);
     contenedor.append(viewControls);
     const selector = crearSelectorDisposicion(document, nombre => void this.elegirDisposicion(ficha.id, nombre));
     contenedor.append(selector.caja);
@@ -575,7 +587,7 @@ export class TabManager {
     const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, btnParametros,
       medidas, selector, disposicion: null, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
-    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina };
+    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion };
     // Acciones del panel Indicaciones: mismos modos que los botones del visor.
     entry.designActions = {
       pointMode: () => { if (notas.modo !== "nota") btnNota.click(); },
@@ -1014,7 +1026,7 @@ export class TabManager {
     if (!entrada) return;
     const hadFocus = entrada.boton.contains(document.activeElement);
 
-    cerrarVitrina(entrada.viewer);
+    cerrarEscenario(entrada.viewer);
     entrada.scheduler.dispose();
     for (const temporizador of entrada.reintentos.values()) clearTimeout(temporizador);
 
