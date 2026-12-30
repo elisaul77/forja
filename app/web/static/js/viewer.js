@@ -34,7 +34,7 @@ const VISTAS_ESTANDAR = {
  * se usa como conversor final. Nunca se hardcodea un color en JS: todo
  * sale de las custom properties del tema.
  */
-function cssVarColor(nombre, fallback) {
+export function cssVarColor(nombre, fallback) {
   const sonda = document.createElement("span");
   sonda.style.display = "none";
   sonda.style.color = `var(${nombre})`;

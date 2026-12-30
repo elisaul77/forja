@@ -21,6 +21,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- La cinta viva (ADR 0047): al tocar una cara, una arista o un agujero, la cinta muestra la propia pieza con cada cambio ya hecho (sacar o meter la cara, redondear, biselar, agujeros, tornillos, insertos, vaciar, espejo…). Se ve a tamaño real al pasar por encima, se arrastra para cambiar la medida, dice el máximo que cabe y se aplica con un clic. También entiende frases (tecla `/`), y lo que no sabe hacer se lo pide al agente con el sitio señalado.
 - Poner a prueba una pieza (riel, bloque Imprimir, o tecla T; ADR 0046): se agarra, se tira y se ve doblarse, calentarse donde sufre y partirse, con los kilos que aguanta según el material y la orientación de impresión. Cálculo por elementos finitos en el navegador; aproximado, trata la pieza como maciza.
 - Simular la impresión (riel, bloque Imprimir, o tecla L; ADR 0045): las piezas se apoyan en su mejor cara, se reparten en platos de 220 × 220 mm y se imprimen capa a capa con sus paredes y su relleno; al acabar, el conjunto se monta solo. Muestra tiempo y filamento aproximados, avisa de lo que no cabe, tiene modo «Capa a capa» y se puede grabar en vídeo.
 - Metal vivo (ADR 0044): cuando un documento cambia, las caras nuevas se ponen al rojo y se enfrían, y un aviso nombra las piezas nuevas, cambiadas y quitadas, con «Ver otra vez». Al abrir un documento, la pieza se forja de abajo arriba. Con movimiento reducido solo sale el aviso.

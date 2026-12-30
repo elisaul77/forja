@@ -366,3 +366,31 @@ export async function prepararCandidatoDiseno(id, cuerpo) {
   if (!resp.ok) throw await parseError(resp);
   return resp.json();
 }
+
+// ---------------- Cinta viva: ensayos (ADR 0047) ----------------
+
+/** Caras y aristas de una pieza, tal como se señalan en el visor. */
+export async function obtenerTopologia(id, pieza) {
+  const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/design/topologia?${new URLSearchParams({ pieza })}`);
+  if (!resp.ok) throw await parseError(resp);
+  return resp.json();
+}
+
+/** Cómo quedaría la pieza (sobre FJE1). No guarda nada ni pide clave. */
+export async function ensayarCambio(id, revision, operations, signal) {
+  const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/design/ensayo`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision, operations }), signal,
+  });
+  if (!resp.ok) throw await parseError(resp);
+  return resp.arrayBuffer();
+}
+
+/** Aplica un candidato ya preparado: aquí sí cambia el documento, con su paso en el historial. */
+export async function aplicarCandidatoDiseno(id, candidato) {
+  const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/design/candidates/${encodeURIComponent(candidato)}/apply`, {
+    method: "POST", headers: await cabecerasConClave("Este cambio modifica la pieza"),
+  });
+  if (resp.status === 401) forgetSessionToken();
+  if (!resp.ok) throw await parseError(resp);
+  return resp.json();
+}

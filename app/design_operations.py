@@ -328,6 +328,18 @@ def _limitaciones(operaciones):
     return texto
 
 
+def validar_piezas(piezas, design, operaciones):
+    """Las piezas existen y las que cambian no están protegidas."""
+    for op in operaciones:
+        if op.piece not in piezas:
+            raise ValueError("Pieza desconocida")
+        if op.other is not None and op.other not in piezas:
+            raise ValueError("Pieza auxiliar desconocida")
+        role = design.parts.get(op.piece, state.PartRole())
+        if role.locked or role.role != "design":
+            raise ValueError(f"Pieza protegida: {op.piece}")
+
+
 def prepare(doc_id, body):
     from build123d import Compound
 
@@ -356,14 +368,7 @@ def prepare(doc_id, body):
             raise ValueError("Indicación desconocida")
         before = geo.objects(doc_id)
         path = incorporar._ruta_doc(doc_id)
-        for op in body.operations:
-            if op.piece not in before:
-                raise ValueError("Pieza desconocida")
-            if op.other is not None and op.other not in before:
-                raise ValueError("Pieza auxiliar desconocida")
-            role = design.parts.get(op.piece, state.PartRole())
-            if role.locked or role.role != "design":
-                raise ValueError(f"Pieza protegida: {op.piece}")
+        validar_piezas(before, design, body.operations)
         is_step = incorporar._es_step(path)
         shapes = {}
         if is_step:

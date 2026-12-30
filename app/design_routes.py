@@ -16,6 +16,7 @@ import design_geometry as geo
 import design_analysis as analysis
 import design_operations as ops
 import design_features as features
+import ensayo
 import design_jobs as jobs
 import design_assets
 
@@ -32,6 +33,7 @@ from design_contracts import (
     Batch,
     Operation,
     Prepare,
+    Ensayo,
     IntentCreate,
     IntentUserAction,
     IntentAgent,
@@ -434,6 +436,28 @@ def referencias_route(
     """Aristas o caras de una pieza B-rep con su huella (solo lectura, ADR-0029)."""
     try:
         return features.referencias(doc_id, pieza, tipo)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.get("/documentos/{doc_id}/design/topologia")
+def topologia_route(doc_id: str, pieza: str = ParametroURL(min_length=1, max_length=128)):
+    """Caras y aristas de una pieza tal como se señalan en el visor (solo lectura, ADR 0047)."""
+    try:
+        return Response(ensayo.topologia(doc_id, pieza), media_type="application/json")
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.post(
+    "/documentos/{doc_id}/design/ensayo",
+    dependencies=[Depends(origen.solo_desde_forja)],
+)
+def ensayo_route(doc_id: str, body: Ensayo):
+    """Cómo quedaría la pieza, sin guardar nada. Abierta como las indicaciones: no
+    cambia el documento, y el cálculo va de uno en uno (ADR 0047)."""
+    try:
+        return Response(ensayo.ensayar(doc_id, body), media_type="application/octet-stream")
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 

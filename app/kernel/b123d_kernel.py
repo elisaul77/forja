@@ -346,6 +346,61 @@ def _point_in_solid(solido: Shape, punto) -> bool:
     return BRepClass3d_SolidClassifier(solido.wrapped, gp_Pnt(*punto), 1e-6).State() == TopAbs_IN
 
 
+def datos_cilindro(cara: Shape, forma: Shape) -> dict | None:
+    """Eje, radio y largo de una cara cilíndrica de `forma`; None si no lo es.
+    `hueco`: el material queda por fuera (un agujero). `completo`: da la vuelta
+    entera; un redondeo no la da."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.BRepTools import BRepTools
+
+    if cara.geom_type != GeomType.CYLINDER:
+        return None
+    cilindro = BRepAdaptor_Surface(cara.wrapped).Cylinder()
+    d, o = cilindro.Axis().Direction(), cilindro.Axis().Location()
+    umin, umax, vmin, vmax = BRepTools.UVBounds_s(cara.wrapped)
+    direccion = (d.X(), d.Y(), d.Z())
+    base = (o.X(), o.Y(), o.Z())
+    centro = point_on_axis(base, direccion, (vmin + vmax) / 2)
+    # La normal exterior mira al eje cuando el material está por fuera.
+    punto = cara.position_at(0.5, 0.5)
+    normal = cara.normal_at(punto)
+    hacia = (centro[0] - punto.X, centro[1] - punto.Y, centro[2] - punto.Z)
+    return {
+        "radio": round(float(cilindro.Radius()), 4),
+        "eje": [round(c, 6) for c in direccion],
+        "centro": [round(float(c), 4) for c in centro],
+        "largo": round(float(vmax - vmin), 4),
+        "hueco": normal.X * hacia[0] + normal.Y * hacia[1] + normal.Z * hacia[2] > 0,
+        "completo": float(umax - umin) > 2 * math.pi - TOLERANCIA_GIRO,
+    }
+
+
+def clave_superficie(cara: Shape) -> tuple:
+    """Identidad de la superficie que lleva una cara, sin su contorno: dos caras del
+    mismo plano o del mismo cilindro comparten clave aunque su área sea otra."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+
+    superficie = BRepAdaptor_Surface(cara.wrapped)
+    if cara.geom_type == GeomType.PLANE:
+        d, o = superficie.Plane().Axis().Direction(), superficie.Plane().Location()
+        n = (d.X(), d.Y(), d.Z())
+        altura = o.X() * n[0] + o.Y() * n[1] + o.Z() * n[2]
+        # El mismo plano puede venir con la normal al revés.
+        signo = next((1 if c > 0 else -1 for c in n if abs(c) > 1e-6), 1)
+        return ("plano", *(round(c * signo, 3) + 0.0 for c in n), round(altura * signo, 2) + 0.0)
+    if cara.geom_type == GeomType.CYLINDER:
+        cilindro = superficie.Cylinder()
+        d, o = cilindro.Axis().Direction(), cilindro.Axis().Location()
+        n = (d.X(), d.Y(), d.Z())
+        t = o.X() * n[0] + o.Y() * n[1] + o.Z() * n[2]
+        pie = (o.X() - t * n[0], o.Y() - t * n[1], o.Z() - t * n[2])
+        signo = next((1 if c > 0 else -1 for c in n if abs(c) > 1e-6), 1)
+        return ("cilindro", *(round(c * signo, 3) + 0.0 for c in n), *(round(c, 2) + 0.0 for c in pie),
+                round(cilindro.Radius(), 2))
+    c = cara.center()
+    return (cara.geom_type.name, round(c.X, 2), round(c.Y, 2), round(c.Z, 2), round(cara.area, 2))
+
+
 def point_on_axis(loc: tuple[float, float, float], direccion: tuple[float, float, float], t: float):
     return tuple(loc[i] + t * direccion[i] for i in range(3))
 
@@ -522,14 +577,42 @@ def vaciar_caras(solido: Shape, caras: list[Any], espesor: float) -> Shape:
     return offset(solido, amount=-espesor, openings=caras)
 
 
+def _cortar(solido: Shape, util: Shape, holgura: float | None) -> Shape:
+    """`solido.cut(util)` con holgura opcional, que build123d solo ofrece al unir."""
+    if holgura is None:
+        return solido.cut(util)
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.collections import List_TopoDS_Shape
+
+    argumentos, utiles = List_TopoDS_Shape(), List_TopoDS_Shape()
+    argumentos.Append(solido.wrapped)
+    utiles.Append(util.wrapped)
+    corte = BRepAlgoAPI_Cut()
+    corte.SetArguments(argumentos)
+    corte.SetTools(utiles)
+    corte.SetFuzzyValue(holgura)
+    corte.Build()
+    return Shape.cast(corte.Shape())
+
+
 def desfasar_cara(solido: Shape, cara: Any, distancia: float) -> Shape:
     """Empuja (`distancia` > 0, añade material) o tira (< 0, quita material)
-    una cara plana a lo largo de su normal exterior."""
+    una cara plana a lo largo de su normal exterior.
+
+    El volumen cambia como mucho área x distancia y en el sentido pedido. Con STEP
+    importados la booleana exacta falla a veces, incluso sin quejarse: se comprueba
+    y se repite con una holgura de una micra antes de rendirse."""
     from build123d import Solid, Vector
 
     normal = cara.normal_at(cara.center()) * distancia
     prisma = Solid.extrude(cara, Vector(normal.X, normal.Y, normal.Z))
-    return solido.fuse(prisma) if distancia > 0 else solido.cut(prisma)
+    antes, maximo = solido.volume, cara.area * abs(distancia)
+    for holgura in (None, 1e-3):
+        forma = solido.fuse(prisma, tol=holgura) if distancia > 0 else _cortar(solido, prisma, holgura)
+        cambio = (sum(s.volume for s in forma.solids()) - antes) * (1 if distancia > 0 else -1)
+        if forma.is_valid and 0 < cambio <= maximo * 1.001:
+            return forma
+    raise ValueError("Esta cara no se puede desplazar esa distancia sin romper el sólido")
 
 
 def espejar(solido: Shape, eje: str, desplazamiento: float) -> Shape:

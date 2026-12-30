@@ -56,6 +56,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0044 | [Metal vivo, el visor muestra lo recién forjado](../decisions/0044-metal-vivo.md) | aceptada |
 | 0045 | [Simular la impresión en el visor](../decisions/0045-simular-impresion.md) | aceptada |
 | 0046 | [Poner a prueba una pieza en el visor](../decisions/0046-poner-a-prueba.md) | aceptada |
+| 0047 | [La cinta enseña resultados, no nombres de herramientas](../decisions/0047-cinta-viva.md) | aceptada |
 
 ## Ver también
 

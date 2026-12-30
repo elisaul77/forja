@@ -44,6 +44,8 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
   // Cinta de una fila: pestaña activa, grupos que no caben y estado del menú «más».
   let entradasGrupos = [];
   let masAbierto = false;
+  // Cinta viva (ADR 0047): se entera de cada redibujo y pone su pestaña la primera.
+  let viva = null;
 
   // ---------------- Estado y avisos ----------------
   const entradaActiva = () => tabs.tabs.get(tabs.activeId) ?? null;
@@ -286,9 +288,9 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     },
     // Encargo ya redactado para el agente: una indicación más, que él recoge
     // con `esperar_indicacion` (o cuando se le pida revisar Forja).
-    async encargo(texto) {
+    async encargo(texto, lugar = null) {
       const entrada = requerirEntrada();
-      await dejarEncargo(entrada.ficha.id, texto);
+      await dejarEncargo(entrada.ficha.id, texto, lugar);
       tabs.abrirPanel("design");
       mostrar("Encargo guardado en Indicaciones. Claude lo recoge si está a la escucha, o cuando le pidas revisar Forja.");
     },
@@ -534,7 +536,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       boton.setAttribute("aria-selected", String(activa));
       boton.tabIndex = activa ? 0 : -1;
       boton.textContent = p.etiqueta;
-      boton.addEventListener("click", () => { pestanaActiva = p.id; renderizar(); });
+      boton.addEventListener("click", () => { pestanaActiva = p.id; viva?.plegar(); renderizar(); });
       boton.addEventListener("keydown", (evento) => {
         const paso = evento.key === "ArrowRight" ? 1 : evento.key === "ArrowLeft" ? -1 : 0;
         if (!paso) return;
@@ -579,6 +581,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     for (const accion of ACCIONES.filter((a) => a.pestana === "claude" && visibleEnCinta(a))) {
       claudeEl.append(crearBoton(accion, estado, { ia: true }));
     }
+    if (viva) { pestanasEl.prepend(viva.pestana); viva.alRedibujar(entradaActiva()); }
     if (idFoco === "mas") masBoton.focus();
     else if (idFoco) documento.querySelector(`#fj-cinta [data-accion="${idFoco}"]`)?.focus();
   }
@@ -620,8 +623,10 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       item.type = "button";
       item.className = `fj-paleta__item${habilitada ? "" : " is-disabled"}`;
       item.setAttribute("role", "option");
-      item.setAttribute("aria-disabled", String(!habilitada));
+      const pedible = accion.estado === "proximamente" && Boolean(estado.documento);
+      item.setAttribute("aria-disabled", String(!habilitada && !pedible));
       item.dataset.accion = accion.id;
+      if (habilitada) item.dataset.listo = "";
       const nombre = documento.createElement("span");
       nombre.className = "fj-paleta__nombre";
       nombre.textContent = accion.etiqueta;
@@ -632,11 +637,16 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       if (!habilitada) {
         const aviso = documento.createElement("span");
         aviso.className = "fj-paleta__motivo";
-        aviso.textContent = motivo;
+        // Lo que aún no es un botón ya se puede tener: lo hace el agente.
+        aviso.textContent = pedible ? "Todavía no es un botón. Pulsa para pedírselo a Claude." : motivo;
         item.append(aviso);
       }
       item.addEventListener("click", () => {
         paleta.close();
+        if (pedible) {
+          contexto.encargo(`${accion.etiqueta}: ${accion.tooltip}`).catch((error) => mostrar(`No se pudo guardar el encargo: ${error.message}`, true));
+          return;
+        }
         ejecutarAccion(accion);
       });
       lista.append(item);
@@ -647,7 +657,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
   busqueda.addEventListener("keydown", (evento) => {
     if (evento.key === "Enter") {
       evento.preventDefault();
-      lista.querySelector('[role="option"]:not([aria-disabled="true"])')?.click();
+      lista.querySelector("[data-listo]")?.click(); // un encargo no sale con un Enter suelto
     } else if (evento.key === "ArrowDown") {
       evento.preventDefault();
       lista.querySelector('[role="option"]')?.focus();
@@ -700,7 +710,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     fila.append(kbd, descripcion);
     return fila;
   };
-  filas.append(filaAtajo("?", "Mostrar esta ayuda"), filaAtajo("Ctrl+K", "Paleta de comandos"));
+  filas.append(filaAtajo("?", "Mostrar esta ayuda"), filaAtajo("Ctrl+K", "Paleta de comandos"), filaAtajo("/", "Decir qué quieres hacer"));
   for (const accion of ACCIONES.filter((a) => a.atajo)) {
     filas.append(filaAtajo(accion.atajo, accion.etiqueta));
     if (accion.atajoAlterno) filas.append(filaAtajo(accion.atajoAlterno, accion.etiqueta));
@@ -760,5 +770,16 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     else cursores.delete(docId);
   };
   renderizar();
-  return { actualizar: renderizar, ejecutar: ejecutarAccion };
+  return {
+    actualizar: renderizar,
+    ejecutar: ejecutarAccion,
+    contexto,
+    /** Une la cinta viva: `{ pestana, linea, tira, plegar(), alRedibujar(entrada) }`. */
+    unir(cintaViva) {
+      viva = cintaViva;
+      pistaEl.after(viva.linea);
+      cinta.append(viva.tira);
+      renderizar();
+    },
+  };
 }

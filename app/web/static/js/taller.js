@@ -26,7 +26,7 @@ const SOMBRA = 0.72;
 const suave = (x) => x * x * (3 - 2 * x);
 
 /** Estudio con paneles de luz: da reflejos con forma, no un brillo plano. Z arriba. */
-function crearEntorno(renderer) {
+export function crearEntorno(renderer) {
   const escena = new THREE.Scene();
   const cuarto = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(0.11, 0.105, 0.1), side: THREE.BackSide }));

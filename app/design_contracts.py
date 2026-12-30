@@ -162,6 +162,13 @@ class Prepare(ds.Model):
     summary: str = Field(default="", max_length=500)
 
 
+class Ensayo(ds.Model):
+    """Ruta abierta y sin efecto: qué quedaría al aplicar (ADR 0047)."""
+
+    revision: str
+    operations: list[Operation] = Field(min_length=1, max_length=4)
+
+
 class IntentCreate(ds.Model):
     """Open route (like notes): the user explains a change, optionally
     linking marks (notes/strokes ids) and a region of a piece."""

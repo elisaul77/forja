@@ -702,7 +702,7 @@ export class TabManager {
 
   /** Callback del panel de historial tras un `restaurar` exitoso: recarga
    * la malla/ficha/notas de la pestaña con el estado ya restaurado. */
-  async _alRestaurar(docId, registroActualizado) {
+  async _alRestaurar(docId, registroActualizado, { conservarVista = false } = {}) {
     const entrada = this.tabs.get(docId);
     if (!entrada) return;
     entrada.localRefresh = true;
@@ -714,7 +714,7 @@ export class TabManager {
       entrada.boton.querySelector(".fj-tab__nombre").textContent = registroActualizado.nombre;
       entrada.animation.pause();
       entrada.animation.resetPose();
-      entrada.viewer.cargarMallaSTL(malla.buffer);
+      entrada.viewer.cargarMallaSTL(malla.buffer, { conservarVista });
       this._setRevision(entrada, malla.revision);
       entrada.notas.invalidarCaras();
       await Promise.all([entrada.notas.recargar(), entrada.historial.cargarInicial(), entrada.ramas.cargarInicial().catch(() => {}), entrada.h2.invalidar(), entrada.parametros.cargarInicial(), entrada.ensamble.cargarInicial(), this._cargarMateriales(entrada), this._recargarDisposicion(entrada)]);
@@ -731,10 +731,11 @@ export class TabManager {
     }
   }
 
-  /** Recarga la pestaña tras deshacer o rehacer desde la barra (24a2): `registro` es la
-   * respuesta del servidor, con el mismo significado que en `restaurar`. */
+  /** Recarga la pestaña tras deshacer, rehacer o aplicar un cambio desde la barra (24a2,
+   * ADR 0047): `registro` es la respuesta del servidor. La cámara no se mueve: quien
+   * trabaja sobre un sitio de la pieza lo sigue teniendo delante. */
   recargarTrasRevision(docId, registro) {
-    return this._alRestaurar(docId, registro);
+    return this._alRestaurar(docId, registro, { conservarVista: true });
   }
 
   /** Tras crear o cambiar una marca: refresca Indicaciones si está a la vista. */

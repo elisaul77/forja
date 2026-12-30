@@ -6,6 +6,7 @@ import { createLibrary, latestStep } from "./library.js?v=20261208";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=20261208";
 import { TabManager } from "./tabs.js?v=20261208";
 import { montarBarraHerramientas } from "./toolbar-ui.js?v=20261208";
+import { montarCintaViva } from "./cinta-viva.js?v=20261208";
 import { startLive } from "./live.js?v=20261208";
 import { iniciarAgente } from "./agente.js?v=20261208";
 import { iniciarPanelPerfil } from "./perfil.js?v=20261208";
@@ -25,7 +26,7 @@ const tabs = new TabManager({
   },
 });
 
-montarBarraHerramientas({ tabs });
+montarCintaViva({ tabs, barra: montarBarraHerramientas({ tabs }) });
 
 const deletedDocuments = new Set();
 tabs.abrirDocumento = (id) => abrirDocumentoPorId(id);

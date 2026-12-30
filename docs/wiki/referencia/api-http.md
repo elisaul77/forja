@@ -80,6 +80,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `GET\|PUT /documentos/{id}/design` | PUT sí | Estado de diseño |
 | `POST .../design/query` | sí | Lote de consultas |
 | `GET .../design/referencias?pieza=&tipo=` | no | Referencias de aristas o caras con su huella |
+| `GET .../design/topologia?pieza=`; `POST .../design/ensayo` | no (solo desde el visor) | Caras y aristas de una pieza; resultado de un cambio sin guardarlo (sobre binario FJE1, [ADR 0047](../../decisions/0047-cinta-viva.md)) |
 | `GET .../design/candidates`, `.../candidates/{key}/preview`; `POST .../design/candidates`, `.../candidates/{key}/apply`; `DELETE .../candidates/{key}` | POST y DELETE sí | Candidatos |
 | `GET /design/jobs/{key}`; `POST /design/jobs/{key}/cancel` | cancelar sí | Trabajos en segundo plano |
 | `GET .../design/export/{fmt}` | no | Exportación por roles y postura |

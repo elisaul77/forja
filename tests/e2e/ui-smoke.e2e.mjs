@@ -316,3 +316,37 @@ test("16. poner a prueba: calcula cuanto aguanta, se rompe, se repara, y al sali
   assert.equal(await pagina.evaluar(CAMARA), antes);
   assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
 });
+
+test("17. la cinta viva: se senala una cara, propone cambios ya calculados, entiende una frase y no toca el documento", async () => {
+  await pagina.navegar(`${BASE}/?abrir=${idStep}&depurar=1`);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && !!document.querySelector('.fj-decir__campo')`, 30000, "documento abierto");
+  await new Promise((r) => setTimeout(r, 1500));
+  const revision = async () => (await (await fetch(`${BASE}/documentos/${idStep}/design`)).json()).revision;
+  const antes = await revision();
+  const errores = pagina.excepciones.length;
+  const marco = await pagina.evaluar(`(() => { const r = document.querySelector('.fj-viewport canvas').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
+  const raton = (type, x, y, buttons = 0) => pagina.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", buttons, clickCount: 1 });
+  // Se barre el centro del visor hasta que el cursor dice «Cara plana».
+  let sitio = null;
+  for (let i = 0; i < 81 && !sitio; i++) {
+    const x = marco[0] + marco[2] * (0.36 + (i % 9) * 0.035);
+    const y = marco[1] + marco[3] * (0.4 + Math.floor(i / 9) * 0.04);
+    await raton("mouseMoved", x, y);
+    await new Promise((r) => setTimeout(r, 60));
+    if (/^Cara plana/.test(await pagina.evaluar(`document.querySelector('.fj-mano:not([hidden])')?.textContent ?? ''`))) sitio = [x, y];
+  }
+  assert.ok(sitio, "ninguna cara plana bajo el cursor");
+  await raton("mousePressed", ...sitio, 1);
+  await raton("mouseReleased", ...sitio);
+  await pagina.esperar(`/(mm³|cm³)$/.test(document.querySelector('.fj-futuro[data-futuro] .fj-futuro__cambio')?.textContent ?? '')`, 25000, "primer cambio calculado");
+  assert.equal(await pagina.evaluar(`document.querySelector('.fj-viva__pestana').textContent`), "Cara plana");
+  await pagina.evaluar(`(() => { const c = document.querySelector('.fj-decir__campo'); c.value = 'poste de 7'; c.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await pagina.esperar(`document.querySelector('.fj-futuro.is-frase')?.dataset.futuro === 'poste' && document.querySelector('.is-frase .fj-futuro__valor').value.includes('7 mm')`, 5000, "la frase va la primera con su valor");
+  await pagina.esperar(`/^\\+/.test(document.querySelector('.is-frase .fj-futuro__cambio').textContent)`, 25000, "la frase, calculada");
+  await pagina.evaluar(`(() => { const c = document.querySelector('.fj-decir__campo'); c.value = '¿cuánto aguanta?'; c.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await pagina.esperar(`document.querySelector('.is-frase .fj-futuro__nombre')?.textContent === 'Poner a prueba'`, 5000, "la pregunta lleva a la accion que la responde");
+  await pagina.evaluar(`(document.querySelector('.fj-viva button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true)`);
+  await pagina.esperar(`document.querySelector('.fj-viva').hidden && !document.querySelector('.fj-app--viva')`, 5000, "tira cerrada");
+  assert.equal(await revision(), antes, "ensayar no cambia el documento");
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});
