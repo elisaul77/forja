@@ -149,6 +149,7 @@ export function montarCintaViva({ tabs, barra }) {
       tarjetas = tarjetas.filter((x) => x !== t);
       t.caja.remove();
       if (encima === t) mirar(null);
+      if (!tarjetas.length) ficha.append(el("span", "fj-viva__ayuda", "Esta pieza no admite estos cambios."));
       return;
     }
     t.motivo = error.status === 409 ? "La pieza cambió: vuelve a tocarla" : error.detalle ?? error.message;
@@ -385,7 +386,7 @@ export function montarCintaViva({ tabs, barra }) {
   function piezaEntera() {
     const v = mano?.viewer;
     const nombre = v?.selectedPiece ?? (v?.pieces.size === 1 ? [...v.pieces.keys()][0] : null);
-    return nombre ? { pieza: nombre, caja: mano.caja(nombre) } : null;
+    return nombre ? { pieza: (v.pieces.size === 1 && mano.unica) || nombre, caja: mano.caja(nombre) } : null;
   }
 
   function vaciar() {
@@ -540,6 +541,8 @@ export function montarCintaViva({ tabs, barra }) {
     e.preventDefault();
     pista.scrollLeft += e.deltaY;
   }, { passive: false });
+  // El nombre de una pieza suelta lo dice el servidor: se pide antes de que se escriba la frase.
+  entradaTexto.addEventListener("focus", () => { mano?.diseno().catch(() => {}); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.ctrlKey || e.altKey) return;
     if (debeIgnorarAtajo(e, { target: e.target, dialogoAbierto: Boolean(document.querySelector("dialog[open]")) })) return;
@@ -627,6 +630,7 @@ export function montarCintaViva({ tabs, barra }) {
 
   // ---------------- ¿Y si…? (ADR 0052) ----------------
   let vuelta = 0;
+  const LENTAS = new Set(["suave", "gema", "esbelta", "cascara"]); // con mucho detalle, al final
   const hechas = new WeakMap(); // por visor: las ideas ya hechas no se vuelven a enseñar
   async function imaginar({ dicho = null, otra = false } = {}) {
     const e = entrada();
@@ -637,12 +641,13 @@ export function montarCintaViva({ tabs, barra }) {
     e.adivino.quitar();
     const topo = await mano._topologia(mano.viewer.pieces.has(entera.pieza) ? entera.pieza : null)?.promesa ?? null;
     const pieza = await mano._pieza(entera.pieza);
+    const pesada = (topo?.caras.length ?? 0) > 300;
     if (entrada() !== e || !pieza) return;
     const gastadas = hechas.get(e.viewer) ?? hechas.set(e.viewer, new Set()).get(e.viewer);
     if (!dicho && !otra) gastadas.clear();
     const todas = e.adivino.ideas({ ...entera, pieza, topo }).filter((f) => !gastadas.has(f.id));
     if (!todas.length) { barra.contexto.mostrar("Esta pieza no tiene ninguna cara plana de la que partir.", "aviso"); return; }
-    proponer("¿Y si…?", tanda(todas, vuelta, 8, (id) => costumbres.peso("ysi", id)).map((f) => ({ ...f, alHacer: () => { costumbres.anotar("ysi", f.id, true); gastadas.add(f.id); void imaginar({ dicho: f.nombre }); } })),
+    proponer("¿Y si…?", tanda(todas, vuelta, 8, (id) => costumbres.peso("ysi", id) * (pesada && LENTAS.has(id) ? 0.1 : 1)).map((f) => ({ ...f, alHacer: () => { costumbres.anotar("ysi", f.id, true); gastadas.add(f.id); void imaginar({ dicho: f.nombre }); } })),
       { dicho, otras: todas.length > 8 ? () => void imaginar({ otra: true }) : null });
   }
   tabs.alImaginar = () => imaginar();

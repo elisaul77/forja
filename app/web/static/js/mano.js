@@ -50,6 +50,7 @@ export class Mano {
     this._topos = new Map();
     this._caras = null;
     this._diseno = null;
+    this.unica = null;
     this._bajo = null;
     this.sel = null;
     this.quitarFuturo();
@@ -64,14 +65,15 @@ export class Mano {
   }
 
   diseno() {
-    this._diseno ??= obtenerDisenoDocumento(this.entrada.ficha.id).catch((error) => { this._diseno = null; throw error; });
+    this._diseno ??= obtenerDisenoDocumento(this.entrada.ficha.id).then((d) => { this.unica = d.pieces?.length === 1 ? d.pieces[0].name : null; return d; }).catch((error) => { this._diseno = null; throw error; });
     return this._diseno;
   }
 
+  /** El nombre que entiende el servidor: el visor llama a su manera a una malla suelta. */
   async _pieza(nombre) {
-    if (nombre) return nombre;
+    if (nombre && this.viewer.pieces.size > 1) return nombre;
     const { pieces } = await this.diseno();
-    return pieces?.length === 1 ? pieces[0].name : null;
+    return pieces?.length === 1 ? pieces[0].name : nombre ?? null;
   }
 
   /** Caras y aristas de la pieza, con el triángulo de cada cara. `null` si no las tiene. */
