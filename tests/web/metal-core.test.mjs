@@ -1,7 +1,7 @@
 // Metal vivo y Vitrina (ADR 0044): qué cambió entre dos mallas y cómo se cuenta.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { huellas, pasoRejilla, piezasTocadas, textoCambio, triangulosNuevos } from '../../app/web/static/js/metal-core.js';
+import { huellas, pasoRejilla, piezasTocadas, superficieNueva, textoCambio, triangulosNuevos } from '../../app/web/static/js/metal-core.js';
 import { CICLO, aperturaEn, datosDe, tituloDe } from '../../app/web/static/js/vitrina-core.js';
 
 // Tira de `n` triángulos separados 10 mm en X.
@@ -59,4 +59,15 @@ test('Vitrina: título legible y datos del documento', () => {
   assert.equal(tituloDe('Juego de ajedrez paramétrico.STEP'), 'Juego de ajedrez paramétrico');
   assert.equal(tituloDe('.stl'), 'Sin nombre');
   assert.deepEqual(datosDe({ bbox: [0, 10, -5, 5, 0, 2.5], solidos: 1, volumen: 2500 }), [['Medidas', '10 × 10 × 2,5 mm'], ['Material', '2,5 cm³']]);
+});
+
+test('al trocear de nuevo una cara solo cuenta como nueva la superficie que antes no existía', () => {
+  const cara = Float32Array.from([0, 0, 0, 10, 0, 0, 0, 10, 0]);
+  // La misma cara en otros dos triángulos, y una pared.
+  const ahora = Float32Array.from([0, 0, 0, 5, 0, 0, 0, 10, 0, 5, 0, 0, 10, 0, 0, 0, 10, 0, 2, 2, 0, 3, 2, 0, 2, 2, -4]);
+  const { marca } = triangulosNuevos(cara, ahora);
+  assert.deepEqual([...marca], [1, 1, 1]);
+  assert.deepEqual([...superficieNueva(cara, ahora, marca)], [0, 0, 1]);
+  // Si todo sigue en los mismos planos se enseña el cambio entero, no nada.
+  assert.deepEqual([...superficieNueva(cara, ahora.slice(0, 18), Uint8Array.of(1, 1))], [1, 1]);
 });

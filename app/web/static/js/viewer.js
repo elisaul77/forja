@@ -8,7 +8,7 @@ import { decodePieceBundle, nombreIdentificado } from "./piece-data.js?v=2026120
 import { calcularEncuadre, aplicarMarcosOrtograficos, alturaAlRedimensionar, liberarAristas, liberarMalla } from "./viewer-geometria.js?v=20261208";
 import { aplicarExplosion } from "./explosion.js?v=20261208";
 import { Taller, movimientoReducido } from "./taller.js?v=20261208";
-import { piezasTocadas, textoCambio, triangulosNuevos } from "./metal-core.js?v=20261208";
+import { piezasTocadas, superficieNueva, textoCambio, triangulosNuevos } from "./metal-core.js?v=20261208";
 
 const loader = new STLLoader();
 
@@ -414,8 +414,9 @@ export class ForjaViewer {
 
     const cambio = anterior ? triangulosNuevos(anterior, geometria.getAttribute("position").array) : null;
     if (cambio?.nuevos) {
+      cambio.caliente = superficieNueva(anterior, geometria.getAttribute("position").array, cambio.marca);
       const calor = new Float32Array(cambio.total * 3);
-      for (let t = 0; t < cambio.total; t++) if (cambio.marca[t]) calor.fill(1, t * 3, t * 3 + 3);
+      for (let t = 0; t < cambio.total; t++) if (cambio.caliente[t]) calor.fill(1, t * 3, t * 3 + 3);
       geometria.setAttribute("aCalor", new THREE.BufferAttribute(calor, 1));
     }
     const material = this.taller.templar(new THREE.MeshStandardMaterial({ ...ACERO, color: cssVarColor("--fj-acero", "#b4b0ab"), wireframe: this.wireframe }));
@@ -479,7 +480,7 @@ export class ForjaViewer {
     const texto = textoCambio({ antes, ahora: piezas.map((p) => p.nombre), nuevos: cambio.nuevos, tocadas: piezasTocadas(piezas, cambio.marca) });
     if (!texto) return;
     const triangulos = [];
-    for (let t = 0; t < cambio.total; t++) if (cambio.marca[t]) triangulos.push(t);
+    for (let t = 0; t < cambio.total; t++) if (cambio.caliente?.[t]) triangulos.push(t);
     this._ultimoCambio = triangulos;
     this.repetirCambio();
     this.onCambio?.(texto, triangulos.length > 0);

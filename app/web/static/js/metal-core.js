@@ -53,6 +53,30 @@ export function triangulosNuevos(antes, ahora) {
   return { marca, nuevos, total: actuales.length };
 }
 
+/**
+ * De los triángulos marcados, solo los de una superficie que antes no existía. Al taladrar una
+ * cara se vuelve a trocear entera, pero lo nuevo es la pared del agujero. Si no queda ninguno
+ * (algo creció sin cambiar de plano), se devuelve la marca de partida.
+ */
+export function superficieNueva(antes, ahora, marca) {
+  const plano = (m, t) => {
+    const i = t * 9;
+    const [ax, ay, az] = [m[i + 3] - m[i], m[i + 4] - m[i + 1], m[i + 5] - m[i + 2]];
+    const [bx, by, bz] = [m[i + 6] - m[i], m[i + 7] - m[i + 1], m[i + 8] - m[i + 2]];
+    const [x, y, z] = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+    const l = Math.hypot(x, y, z);
+    if (l < 1e-9) return null;
+    const d = (x * m[i] + y * m[i + 1] + z * m[i + 2]) / l;
+    return `${Math.round(x / l * 200)},${Math.round(y / l * 200)},${Math.round(z / l * 200)},${Math.round(d * 20)}`;
+  };
+  const viejos = new Set();
+  for (let t = 0; t < antes.length / 9; t++) viejos.add(plano(antes, t));
+  const salida = new Uint8Array(marca.length);
+  let quedan = 0;
+  for (let t = 0; t < marca.length; t++) if (marca[t] && !viejos.has(plano(ahora, t))) { salida[t] = 1; quedan++; }
+  return quedan ? salida : marca;
+}
+
 /** Piezas `{nombre, rangos}` con algún triángulo nuevo, de la que más cambió a la que menos. */
 export function piezasTocadas(piezas, marca) {
   const salida = [];
