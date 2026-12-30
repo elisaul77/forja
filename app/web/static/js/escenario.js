@@ -43,6 +43,7 @@ export function abrirEscenario(entrada, { etiqueta, clase = "", alCerrar, alTecl
   viewer.selectPiece(null);
   viewer.ejes.visible = false;
   viewer._grupoAnotaciones.visible = false;
+  if (viewer.alLado) viewer.alLado.visible = false;
   viewer.taller.parar("vuelo");
   document.documentElement.requestFullscreen?.().catch(() => {}); // sin permiso, llena la ventana
 
@@ -114,6 +115,7 @@ export function abrirEscenario(entrada, { etiqueta, clase = "", alCerrar, alTecl
     viewer.setExplosion(previo.explosion.factor, previo.explosion.articulaciones);
     viewer.ejes.visible = previo.ejes;
     viewer._grupoAnotaciones.visible = previo.anotaciones;
+    if (viewer.alLado) viewer.alLado.visible = true;
     viewer.selectPiece(previo.pieza);
     viewer.camera.clearViewOffset();
     viewer.ajustarVista();

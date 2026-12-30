@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="/static/css/forja-base.css?v=20261208">
 <link rel="stylesheet" href="/static/css/forja-toolbar.css?v=20261208">
 <link rel="stylesheet" href="/static/css/forja-taller.css?v=20261208">
+<link rel="stylesheet" href="/static/css/forja-almacen.css?v=20261208">
+<link rel="stylesheet" href="/static/css/forja-banco.css?v=20261208">
 <script type="importmap">
 {
   "imports": {
@@ -20,20 +22,11 @@
 <body>
 <div class="fj-app">
   <header class="fj-topbar">
-    <div class="fj-brand"><h1 class="fj-topbar__title"><span class="fj-accent-dot" aria-hidden="true">◈</span> Forja</h1><span class="fj-topbar__subtitle">Taller de diseño 3D</span></div>
+    <div class="fj-brand"><h1 class="fj-topbar__title"><span class="fj-accent-dot" aria-hidden="true">◈</span> Forja</h1><button id="fj-btn-almacen" class="fj-btn" type="button" title="Todas tus piezas (tecla B)">Almacén</button></div>
     <div class="fj-topbar__actions">
       <button id="fj-btn-abrir-archivo" class="fj-btn fj-btn--primary" type="button">Abrir archivo</button>
       <input id="fj-input-archivo" type="file" accept=".step,.stp,.stl" hidden>
-      <button id="fj-btn-documentos" class="fj-btn" type="button" aria-haspopup="true" aria-expanded="false">
-        Lista de documentos
-      </button>
-      <div id="fj-dropdown-documentos" class="fj-dropdown" hidden>
-        <div class="fj-library-heading"><strong>Biblioteca de documentos</strong><span>Guardados en este servidor</span></div>
-        <label class="fj-library-search" for="fj-document-search">Buscar documento<input id="fj-document-search" class="fj-input" type="search" placeholder="Nombre del documento…" autocomplete="off"></label>
-        <div id="fj-lista-documentos"></div>
-      </div>
-      <button id="fj-btn-galeria" class="fj-btn" type="button">Galería</button>
-      <button id="fj-btn-perfil" class="fj-btn" type="button" aria-haspopup="dialog">Perfil de impresora</button>
+      <button id="fj-btn-perfil" class="fj-btn" type="button" aria-haspopup="dialog">Impresora</button>
       <button id="fj-btn-acceso" class="fj-btn" type="button" aria-haspopup="dialog">Acceso</button>
     </div>
   </header>
@@ -51,7 +44,7 @@
           <span class="fj-eyebrow">TU ESPACIO DE TRABAJO</span>
           <h2>De la idea a la pieza.</h2>
           <p>Abre un modelo para explorar su geometría, ajustar sus parámetros y revisar cada detalle.</p>
-          <div class="fj-welcome__actions"><button id="fj-empty-open" class="fj-btn fj-btn--primary" type="button">Abrir archivo</button><button id="fj-empty-documents" class="fj-btn" type="button">Explorar biblioteca</button></div>
+          <div class="fj-welcome__actions"><button id="fj-empty-open" class="fj-btn fj-btn--primary" type="button">Abrir archivo</button><button id="fj-empty-documents" class="fj-btn" type="button">Ir al almacén</button></div>
           <section class="fj-ejemplos" aria-labelledby="fj-ejemplos-titulo">
             <h3 id="fj-ejemplos-titulo">Ejemplos para empezar</h3>
             <p class="fj-ejemplos__ayuda">Ábrelos para ver cómo está construida cada pieza. Cada uno se crea como documento nuevo.</p>
@@ -65,14 +58,7 @@
 
     <aside id="fj-panel-lateral" class="fj-panel-lateral" hidden>
       <div class="fj-panel-lateral__header">
-        <div class="fj-panel-lateral__tabs">
-          <button type="button" class="fj-panel-lateral__tab is-active" data-panel="design" aria-pressed="true">Indicaciones</button>
-          <button type="button" class="fj-panel-lateral__tab" data-panel="piezas" aria-pressed="false">Piezas</button>
-          <button type="button" class="fj-panel-lateral__tab" data-panel="historial">Historial</button>
-          <button type="button" class="fj-panel-lateral__tab" data-panel="parametros">Parámetros</button>
-          <button type="button" class="fj-panel-lateral__tab" data-panel="ensamble">Ensamble</button>
-          <button type="button" class="fj-panel-lateral__tab" data-panel="medidas" aria-pressed="false">Medidas</button>
-        </div>
+        <h2 id="fj-panel-titulo">Indicaciones</h2>
         <button type="button" id="fj-panel-lateral-cerrar" class="fj-btn fj-btn--ghost fj-btn--icon" aria-label="Cerrar panel">×</button>
       </div>
       <div id="fj-panel-historial" class="fj-panel-lateral__seccion" hidden></div>
@@ -84,6 +70,15 @@
       <div id="fj-panel-design" class="fj-panel-lateral__seccion" hidden></div>
       <div id="fj-panel-piezas" class="fj-panel-lateral__seccion" hidden></div>
     </aside>
+
+    <nav id="fj-lomo" class="fj-lomo" aria-label="Cuaderno de la pieza" hidden>
+      <button type="button" class="fj-panel-lateral__tab" data-panel="piezas" data-icono="box" aria-pressed="false">Piezas</button>
+      <button type="button" class="fj-panel-lateral__tab" data-panel="parametros" data-icono="sliders" aria-pressed="false">Parámetros</button>
+      <button type="button" class="fj-panel-lateral__tab" data-panel="ensamble" data-icono="joint" aria-pressed="false">Ensamble</button>
+      <button type="button" class="fj-panel-lateral__tab" data-panel="medidas" data-icono="ruler" aria-pressed="false">Medidas</button>
+      <button type="button" class="fj-panel-lateral__tab" data-panel="design" data-icono="pin" aria-pressed="false">Indicaciones</button>
+      <button type="button" class="fj-panel-lateral__tab" data-panel="historial" data-icono="branch" aria-pressed="false">Historial</button>
+    </nav>
   </div>
 
   <dialog id="fj-dialogo-comentario" class="fj-dialogo">
@@ -131,11 +126,6 @@
     </form>
   </dialog>
 
-  <dialog id="fj-dialogo-ejemplos" class="fj-gallery" aria-labelledby="fj-ejemplos-dialogo-titulo">
-    <header><div><h2 id="fj-ejemplos-dialogo-titulo">Ejemplos</h2><p>Piezas paramétricas de muestra. Al abrir una se crea un documento nuevo que puedes modificar.</p></div><button id="fj-ejemplos-cerrar" class="fj-btn" type="button">Cerrar</button></header>
-    <div id="fj-ejemplos-dialogo-lista" class="fj-ejemplos__lista"></div>
-  </dialog>
-
   <dialog id="fj-dialogo-perfil" class="fj-dialogo fj-dialogo--perfil" aria-labelledby="fj-perfil-titulo">
     <div class="fj-dialogo__form">
       <div class="fj-perfil__cabecera">
@@ -147,27 +137,13 @@
     </div>
   </dialog>
 
-  <footer class="fj-statusbar">
-    <div class="fj-statusbar__item">
-      <span class="fj-statusbar__label">Nombre</span>
-      <span id="fj-status-nombre" class="fj-statusbar__valor">—</span>
-    </div>
-    <div class="fj-statusbar__item">
-      <span class="fj-statusbar__label">Volumen</span>
-      <span id="fj-status-volumen" class="fj-statusbar__valor">—</span>
-    </div>
-    <div class="fj-statusbar__item">
-      <span class="fj-statusbar__label">Dimensiones</span>
-      <span id="fj-status-bbox" class="fj-statusbar__valor">—</span>
-    </div>
-    <div class="fj-statusbar__item">
-      <span class="fj-statusbar__label">Sólidos</span>
-      <span id="fj-status-solidos" class="fj-statusbar__valor">—</span>
-    </div>
-    <div class="fj-statusbar__item">
-      <span class="fj-statusbar__label">Válido</span>
-      <span id="fj-status-valido" class="fj-badge">—</span>
-    </div>
+  <footer id="fj-status" class="fj-statusbar is-vacia" aria-label="Datos de la pieza">
+    <strong id="fj-status-nombre" class="fj-status__nombre"></strong>
+    <span id="fj-status-bbox"></span>
+    <span id="fj-status-volumen"></span>
+    <span id="fj-status-solidos"></span>
+    <span id="fj-status-valido" class="fj-status__salud"></span>
+    <select id="fj-status-comparar" class="fj-status__comparar" aria-label="Comparar tamaño con algo conocido"></select>
   </footer>
 </div>
 

@@ -57,6 +57,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0045 | [Simular la impresión en el visor](../decisions/0045-simular-impresion.md) | aceptada |
 | 0046 | [Poner a prueba una pieza en el visor](../decisions/0046-poner-a-prueba.md) | aceptada |
 | 0047 | [La cinta enseña resultados, no nombres de herramientas](../decisions/0047-cinta-viva.md) | aceptada |
+| 0048 | [La Forja es un lugar](../decisions/0048-la-forja-es-un-lugar.md) | aceptada |
 
 ## Ver también
 

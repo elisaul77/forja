@@ -28,22 +28,19 @@ import { abrirVitrina } from "./vitrina.js?v=20261208";
 import { cerrarEscenario } from "./escenario.js?v=20261208";
 import { simularImpresion } from "./impresion.js?v=20261208";
 import { ponerAPrueba } from "./prueba.js?v=20261208";
+import { viajar } from "./tiempo.js?v=20261208";
+import { tituloDe } from "./vitrina-core.js?v=20261208";
+import { Mover } from "./mover.js?v=20261208";
+import { esferaConAlLado, ponerAlLado, situarAlLado } from "./escala.js?v=20261208";
+import { CONOCIDOS, material as textoMaterial, medidas as textoMedidas, parecido } from "./escala-core.js?v=20261208";
+import { montarCubo } from "./cubo.js?v=20261208";
+import { desplegable, grupo, icono, mando, vista } from "./banco.js?v=20261208";
 
 /** `formato` no cambia en la vida de un documento: lo conserva si la ficha nueva no lo trae. */
 export function conFormato(nueva, anterior) {
   return nueva.formato || !anterior?.formato ? nueva : { ...nueva, formato: anterior.formato };
 }
 
-function formatoVolumen(mm3) {
-  return `${mm3.toFixed(2)} mm³`;
-}
-
-function formatoBbox(bbox) {
-  // Orden del backend: (xmin, xmax, ymin, ymax, zmin, zmax)
-  const [xmin, xmax, ymin, ymax, zmin, zmax] = bbox;
-  const f = (n) => n.toFixed(1);
-  return `${f(xmax - xmin)} × ${f(ymax - ymin)} × ${f(zmax - zmin)} mm`;
-}
 
 export class TabManager {
   constructor({ tabsEl, mainEl, vacioEl, statusEls }) {
@@ -51,12 +48,21 @@ export class TabManager {
     this.mainEl = mainEl;
     this.vacioEl = vacioEl;
     this.statusEls = statusEls;
+    statusEls.comparar.addEventListener("change", () => {
+      const viewer = this.tabs.get(this.activeId)?.viewer;
+      if (!viewer) return;
+      ponerAlLado(viewer, statusEls.comparar.value || null);
+      viewer.volarA(viewer.direccionHaciaCamara(), esferaConAlLado(viewer));
+    });
     this.tabs = new Map(); // docId -> { boton, contenedor, viewer, ficha, notas, historial }
     this.activeId = null;
     // Lo asigna app.js: abre (o activa) la pestaña de un documento por id.
     this.abrirDocumento = null;
     // Barra de herramientas (24a): avisa cuando cambian pestaña activa o selección.
     this.onEstadoCambio = null;
+    // El almacén (ADR 0048) se aparta cuando una pestaña pasa delante y vuelve al cerrar la última.
+    this.onActivar = null;
+    this.onVacio = null;
     // Cursor de deshacer (24a2): avisa cuando el historial de un documento cambió.
     this.onHistorialCambio = null;
 
@@ -78,18 +84,22 @@ export class TabManager {
     this.avisoFallos.setAttribute("role", "status");
     this.avisoFallos.hidden = true;
     this.panel.querySelector(".fj-panel-lateral__header")?.after(this.avisoFallos);
-    document.getElementById("fj-panel-lateral-cerrar").addEventListener("click", () => {
-      this.panel.hidden = true;
-      this.panelReturnFocus?.focus();
-    });
-    this.panel.addEventListener("keydown", event => {
-      if (event.key === "Escape") {
-        this.panel.hidden = true;
-        this.panelReturnFocus?.focus();
-      }
-    });
-    for (const boton of document.querySelectorAll(".fj-panel-lateral__tab")) {
-      boton.addEventListener("click", () => this.abrirPanel(boton.dataset.panel));
+    this.panelTitulo = document.getElementById("fj-panel-titulo");
+    document.getElementById("fj-panel-lateral-cerrar").addEventListener("click", () => this.cerrarPanel());
+    this.panel.addEventListener("keydown", event => { if (event.key === "Escape") this.cerrarPanel(); });
+    // Pasar por un par de «Medidas» enciende sus dos piezas; pulsarlo, las trae cerca.
+    const visorActivo = () => this.tabs.get(this.activeId)?.viewer;
+    this.panelSeccionMedidas.addEventListener("pointerover", (ev) => { const f = ev.target.closest("li[data-a]"); visorActivo()?.avivarPieza(f ? [f.dataset.a, f.dataset.b] : null); });
+    this.panelSeccionMedidas.addEventListener("pointerleave", () => visorActivo()?.avivarPieza(null));
+    this.panelSeccionMedidas.addEventListener("click", (ev) => { const f = ev.target.closest("li[data-a]"); if (f) visorActivo()?.framePiece(f.dataset.a); });
+    // El lomo (ADR 0048): las fichas del cuaderno, siempre a la vista. Pulsar la abierta lo cierra.
+    this.lomo = document.getElementById("fj-lomo");
+    for (const boton of this.lomo.querySelectorAll(".fj-panel-lateral__tab")) {
+      boton.prepend(icono(boton.dataset.icono));
+      boton.addEventListener("click", () => {
+        if (!this.panel.hidden && this.panelActivo === boton.dataset.panel) this.cerrarPanel();
+        else this.abrirPanel(boton.dataset.panel);
+      });
     }
   }
 
@@ -98,6 +108,7 @@ export class TabManager {
   }
 
   _mostrarSeccionPanel(seccion) {
+    if (seccion !== "ensamble") this.tabs.get(this.activeId)?.mover.soltar();
     this.panelActivo = seccion;
     this.panelSeccionDesign.hidden = seccion !== "design";
     this.panelSeccionHistorial.hidden = seccion !== "historial";
@@ -107,9 +118,28 @@ export class TabManager {
     this.panelSeccionEnsamble.hidden = seccion !== "ensamble";
     this.panelSeccionMedidas.hidden = seccion !== "medidas";
     this.panelSeccionPiezas.hidden = seccion !== "piezas";
-    for (const boton of document.querySelectorAll(".fj-panel-lateral__tab")) {
-      boton.classList.toggle("is-active", boton.dataset.panel === seccion);
-      boton.setAttribute("aria-pressed", String(boton.dataset.panel === seccion));
+    this._pintarLomo();
+  }
+
+  cerrarPanel() {
+    if (this.panel.hidden) return;
+    this.tabs.get(this.activeId)?.mover.soltar();
+    this.panel.hidden = true;
+    this._pintarLomo();
+    this.panelReturnFocus?.focus();
+  }
+
+  /** Qué ficha está abierta y cuáles tienen algo dentro para este documento. */
+  _pintarLomo() {
+    const entrada = this.tabs.get(this.activeId);
+    this.lomo.hidden = !entrada;
+    for (const boton of this.lomo.children) {
+      const abierta = !this.panel.hidden && boton.dataset.panel === this.panelActivo;
+      boton.classList.toggle("is-active", abierta);
+      boton.setAttribute("aria-pressed", String(abierta));
+      if (abierta) this.panelTitulo.textContent = boton.textContent;
+      // Sin parámetros, la ficha se quita; si no se pudieron leer, se deja: el panel explica qué falló.
+      if (boton.dataset.panel === "parametros" && entrada) boton.hidden = !abierta && !entrada.parametros.tieneParametros() && !entrada.fallos.has("parametros");
     }
   }
 
@@ -120,7 +150,7 @@ export class TabManager {
     this.panel.hidden = false;
     this._mostrarSeccionPanel(seccion);
     this._renderizarPanelPestanaActiva();
-    this.panel.querySelector(`[data-panel="${seccion}"]`)?.focus();
+    this.lomo.querySelector(`[data-panel="${seccion}"]`)?.focus();
   }
 
   _renderizarPanelPestanaActiva() {
@@ -309,36 +339,6 @@ export class TabManager {
       btnNota.classList.toggle("is-active", activos.nota);
       btnPizarra.classList.toggle("is-active", activos.pizarra);
     };
-    const btnPanel = document.createElement("button");
-    btnPanel.type = "button";
-    btnPanel.className = "fj-btn";
-    btnPanel.textContent = "Indicaciones";
-    btnPanel.addEventListener("click", () => this.abrirPanel("design"));
-    const btnParametros = document.createElement("button");
-    btnParametros.type = "button";
-    btnParametros.className = "fj-btn";
-    btnParametros.textContent = "Parámetros";
-    btnParametros.hidden = true; // solo si el script declara PARAMETROS
-    btnParametros.addEventListener("click", () => this.abrirPanel("parametros"));
-    const btnEnsamble = document.createElement("button");
-    btnEnsamble.type = "button";
-    btnEnsamble.className = "fj-btn";
-    btnEnsamble.textContent = "Ensamble";
-    btnEnsamble.addEventListener("click", () => this.abrirPanel("ensamble"));
-    const btnPieces = document.createElement("button");
-    btnPieces.type = "button";
-    btnPieces.className = "fj-btn";
-    btnPieces.textContent = "Piezas";
-    btnPieces.addEventListener("click", () => this.abrirPanel("piezas"));
-    // Riel en tres bloques con rótulo; las salidas menos usadas van plegadas en «Más salidas».
-    const rotuloRiel = (texto) => {
-      const rotulo = document.createElement("span");
-      rotulo.className = "fj-riel__rotulo";
-      rotulo.textContent = texto;
-      return rotulo;
-    };
-    toolbar.append(rotuloRiel("Diseño"), btnPieces, btnPanel, btnParametros, btnEnsamble,
-      rotuloRiel("Marcar"), btnNota, btnPizarra);
     const anclasOrca = construirAnclas(document, window.location.origin, ficha, (texto) => {
       const feedback = document.getElementById("fj-feedback");
       if (!feedback) return;
@@ -346,27 +346,12 @@ export class TabManager {
       feedback.classList.remove("is-error", "is-aviso");
       feedback.textContent = texto;
     }, () => viewer.selectedPiece);
-    const masSalidas = document.createElement("details");
-    masSalidas.className = "fj-riel__mas";
-    const resumenSalidas = document.createElement("summary");
-    resumenSalidas.className = "fj-btn";
-    resumenSalidas.textContent = "Más salidas";
-    masSalidas.append(resumenSalidas);
-    // anclasOrca = [Abrir en Orca, 3MF, STL, planos…]; vacío si no se pudieron construir.
-    // Realidad aumentada: bloque propio y destacado, antes de imprimir.
     const btnEspacio = document.createElement("button");
     btnEspacio.type = "button";
     btnEspacio.className = "fj-btn fj-riel__espacio";
-    const espacioTitulo = document.createElement("strong");
-    espacioTitulo.textContent = "En tu espacio";
-    const espacioDetalle = document.createElement("span");
-    espacioDetalle.textContent = "A tamaño real, con el teléfono";
-    btnEspacio.append(espacioTitulo, espacioDetalle);
+    btnEspacio.textContent = "En tu espacio";
     btnEspacio.setAttribute("aria-label", "Pruébala en tu espacio: verla a tamaño real con el teléfono");
     btnEspacio.addEventListener("click", () => abrirDialogoEspacio(document, ficha));
-    toolbar.append(rotuloRiel("Probar"), btnEspacio);
-    toolbar.append(rotuloRiel("Imprimir"), ...anclasOrca.slice(0, 2));
-    masSalidas.append(...anclasOrca.slice(2));
     const btnCupon = crearBotonCupon(document, {
       id: ficha.id,
       origin: window.location.origin,
@@ -389,7 +374,6 @@ export class TabManager {
         }
       },
     });
-    toolbar.append(btnCupon, masSalidas);
     viewer.onSeleccion = () => { anclasOrca.refrescar?.(); this.onEstadoCambio?.(); };
     contenedor.appendChild(toolbar);
     const animation = new AnimationView(contenedor, viewer, toolbar, () => {
@@ -412,58 +396,29 @@ export class TabManager {
       return true;
     }, ficha.id);
 
+    // ADR 0048: cómo se mira, arriba a la derecha (el cubo y su tira); qué se hace, en la barra de abajo.
+    const cubo = montarCubo(contenedor, viewer);
+    viewer.alPintar = () => cubo.seguir();
+    viewer.alSituar = () => situarAlLado(viewer);
     const viewControls = document.createElement("div");
     viewControls.className = "fj-view-controls";
     viewControls.setAttribute("role", "group");
     viewControls.setAttribute("aria-label", "Controles de vista 3D");
-    const viewLabel = document.createElement("span");
-    viewLabel.className = "fj-view-controls__label";
-    viewLabel.textContent = "VISTA 3D";
-    viewControls.append(viewLabel);
-    // Cada botón lleva su nombre en palabras; el glifo solo sustituye a la
-    // palabra cuando el visor es estrecho. `ayuda` es la descripción que sale
-    // al instante al pasar el cursor o al enfocar (no el `title` nativo, lento).
-    const rotular = (button, nombre, corto, ayuda, glifo = "") => {
-      const c = document.createElement("span"); c.className = "fj-view-controls__corto"; c.textContent = corto; c.setAttribute("aria-hidden", "true");
-      button.append(c);
-      if (glifo) {
-        const g = document.createElement("span"); g.className = "fj-view-controls__glifo"; g.textContent = glifo; g.setAttribute("aria-hidden", "true");
-        button.append(g); button.classList.add("fj-view-controls__con-glifo");
-      }
-      button.setAttribute("aria-label", nombre);
-      button.dataset.ayuda = ayuda;
-    };
-    const separar = () => { const s = document.createElement("span"); s.className = "fj-view-controls__sep"; s.setAttribute("aria-hidden", "true"); viewControls.append(s); };
-    for (const [label, corto, direction] of [["Isométrica", "Iso", [1, -1, .75]], ["Superior", "Sup", [0, 0, 1]], ["Frontal", "Fren", [0, -1, 0]], ["Lateral", "Lat", [1, 0, 0]]]) {
-      const button = document.createElement("button");
-      button.type = "button"; button.className = "fj-btn"; rotular(button, label, corto, `Mirar la pieza en vista ${label.toLowerCase()}`);
-      button.addEventListener("click", () => viewer.volarA(direction));
-      viewControls.append(button);
-    }
-    separar();
-    const fit = document.createElement("button");
-    fit.type = "button"; fit.className = "fj-btn"; rotular(fit, "Encuadrar", "Encuadrar", "Acercar o alejar hasta que quepa toda la pieza", "⤢");
-    fit.addEventListener("click", () => viewer.volarA(viewer.direccionHaciaCamara()));
-    viewControls.append(fit);
-    separar();
-    for (const [label, corto, glifo, ayuda, initial, action] of [
-      ["Cuadrícula", "Rejilla", "▦", "Mostrar u ocultar la cuadrícula del suelo", true, enabled => viewer.setGridVisible(enabled)],
-      ["Vista de alambre", "Alambre", "◇", "Ver solo las aristas, como una radiografía. No separa las piezas", false, enabled => viewer.setWireframe(enabled)],
+    viewControls.append(vista("Encuadrar", "expand", "Encuadrar: que quepa toda la pieza", () => viewer.volarA(viewer.direccionHaciaCamara())));
+    for (const [nombre, dibujo, ayuda, inicial, accion] of [
+      ["Cuadrícula", "grid", "Cuadrícula del suelo", true, enabled => viewer.setGridVisible(enabled)],
+      ["Vista de alambre", "wire", "Alambre: solo las aristas, como una radiografía", false, enabled => viewer.setWireframe(enabled)],
     ]) {
-      const toggle = document.createElement("button");
-      toggle.type = "button"; toggle.className = "fj-btn"; rotular(toggle, label, corto, ayuda, glifo);
-      toggle.setAttribute("aria-pressed", String(initial));
-      toggle.addEventListener("click", () => {
-        const enabled = toggle.getAttribute("aria-pressed") !== "true";
-        toggle.setAttribute("aria-pressed", String(enabled)); action(enabled);
+      const conmutador = vista(nombre, dibujo, ayuda, () => {
+        const enabled = conmutador.getAttribute("aria-pressed") !== "true";
+        conmutador.setAttribute("aria-pressed", String(enabled)); accion(enabled);
       });
-      viewControls.append(toggle);
+      conmutador.setAttribute("aria-pressed", String(inicial));
+      viewControls.append(conmutador);
     }
     // F19 (ADR-0027): vista explosionada de display. Solo STEP (piezas con nombre).
     // El deslizador (0-100 %) aparece al activar el botón. No llama a la API.
-    separar();
-    const explosion = document.createElement("button");
-    explosion.type = "button"; explosion.className = "fj-btn"; rotular(explosion, "Explosionar", "Explosionar", "Separar las piezas para ver cómo encajan. La pieza no cambia", "✸");
+    const explosion = vista("Explosionar", "split", "Separar las piezas para ver cómo encajan", () => {});
     explosion.setAttribute("aria-pressed", "false");
     explosion.hidden = ficha.formato !== "step";
     const separacion = document.createElement("input");
@@ -489,17 +444,18 @@ export class TabManager {
       porcentaje.textContent = `${separacion.value} %`;
       if (explosion.getAttribute("aria-pressed") === "true") viewer.setExplosion(Number(separacion.value) / 100, articulacionesVigentes);
     });
-    viewControls.append(explosion, separacion, porcentaje);
+    const tirador = document.createElement("div");
+    tirador.className = "fj-explosion";
+    tirador.append(explosion, separacion, porcentaje);
+    viewControls.append(tirador);
     // ADR 0044: la pieza sola, a pantalla completa, para enseñarla o grabarla.
-    if (!explosion.hidden) separar();
     const vitrina = document.createElement("button");
-    vitrina.type = "button"; vitrina.className = "fj-btn fj-btn--vitrina"; rotular(vitrina, "Vitrina", "Vitrina", "Ver la pieza sola, a pantalla completa y en movimiento", "▶");
+    vitrina.type = "button"; vitrina.className = "fj-btn fj-btn--vitrina"; vitrina.textContent = "Vitrina"; vitrina.setAttribute("aria-label", "Vitrina"); vitrina.title = "Ver la pieza sola, a pantalla completa y en movimiento";
     vitrina.addEventListener("click", () => {
       if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de abrir la Vitrina."); return; }
       this._salirComparacion(ficha.id);
       abrirVitrina(this.tabs.get(ficha.id));
     });
-    viewControls.append(vitrina);
     // ADR 0045: cómo se imprimiría lo que se ve, capa a capa.
     const impresion = document.createElement("button");
     impresion.type = "button"; impresion.className = "fj-btn fj-riel__impresion"; impresion.textContent = "Simular impresión";
@@ -518,7 +474,20 @@ export class TabManager {
       this._salirComparacion(ficha.id);
       ponerAPrueba(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto) });
     });
-    btnCupon.before(impresion, prueba);
+    // ADR 0048: recorrer las versiones guardadas sobre la propia pieza.
+    const tiempo = document.createElement("button");
+    tiempo.type = "button"; tiempo.className = "fj-btn fj-riel__tiempo"; tiempo.textContent = "Viajar en el tiempo";
+    tiempo.title = "Ver cómo era la pieza en cada versión y volver a la que quieras (tecla Y)";
+    tiempo.addEventListener("click", () => {
+      if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de viajar en el tiempo."); return; }
+      this._salirComparacion(ficha.id);
+      void viajar(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto) });
+    });
+    toolbar.append(
+      grupo("Marcar", mando(btnNota, "pin"), mando(btnPizarra, "sketch", "Dibujar")),
+      grupo("Probar", mando(btnEspacio, "phone"), mando(impresion, "layers"), mando(prueba, "force"), mando(tiempo, "history"), mando(vitrina, "eye")),
+      grupo("Sacar", ...anclasOrca.slice(0, 2).map((a, i) => mando(a, i ? "export" : "orca")), desplegable("Más", "library", [btnCupon, ...anclasOrca.slice(2)])),
+    );
     contenedor.append(viewControls);
     const selector = crearSelectorDisposicion(document, nombre => void this.elegirDisposicion(ficha.id, nombre));
     contenedor.append(selector.caja);
@@ -526,7 +495,10 @@ export class TabManager {
     help.className = "fj-view-help";
     // El cuadro de la rejilla cambia con el tamaño del modelo: se dice cuánto mide.
     const paso = viewer.taller.paso;
-    help.textContent = `Cuadro: ${paso >= 1000 ? `${paso / 1000} m` : `${paso} mm`} · Arrastrar: orbitar · Rueda: acercar · Botón derecho: desplazar`;
+    help.textContent = `Cuadro de ${paso >= 1000 ? `${paso / 1000} m` : `${paso} mm`}`;
+    const gestos = document.createElement("span");
+    gestos.textContent = "Arrastrar: girar · Rueda: acercar · Botón derecho: desplazar";
+    help.append(gestos);
     contenedor.append(help);
     const notice = document.createElement("div");
     notice.className = "fj-live-notice";
@@ -594,10 +566,12 @@ export class TabManager {
       contenedor: this.panelSeccionMedidas,
       visible: () => this.activeId === ficha.id && !this.panel.hidden && this.panelActivo === "medidas",
     });
-    const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, btnParametros,
+    const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, cubo,
       medidas, selector, disposicion: null, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
-    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba };
+    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba, tiempo };
+    // ADR 0048: con el panel Ensamble abierto, las piezas se mueven con la mano.
+    entry.mover = ensamble.mover = new Mover(entry);
     // Acciones del panel Indicaciones: mismos modos que los botones del visor.
     entry.designActions = {
       pointMode: () => { if (notas.modo !== "nota") btnNota.click(); },
@@ -656,7 +630,7 @@ export class TabManager {
       this._cargarSecundario(entry, "ramas", () => ramas.cargarInicial()),
       this._cargarSecundario(entry, "parametros", async () => {
         await parametros.cargarInicial();
-        btnParametros.hidden = !parametros.tieneParametros();
+        this._pintarLomo();
       }),
       this._cargarSecundario(entry, "ensamble", async () => {
         await ensamble.cargarInicial();
@@ -668,8 +642,6 @@ export class TabManager {
         this._aplicarMateriales(entry, respuesta.materiales);
       }),
     ]);
-    // Sin saber si hay parámetros, el botón se deja visible: el panel explica qué falló.
-    if (entry.fallos.has("parametros")) btnParametros.hidden = false;
     animation.setAssembly(ensamble.data, ensamble.revision, entry.revision);
     this.activar(ficha.id);
     viewer.ajustarVista();
@@ -679,7 +651,7 @@ export class TabManager {
   activar(docId) {
     const entrada = this.tabs.get(docId);
     if (!entrada) return;
-    if (this.activeId !== docId) this.tabs.get(this.activeId)?.animation.pause();
+    if (this.activeId !== docId) { this.tabs.get(this.activeId)?.animation.pause(); this.tabs.get(this.activeId)?.mover.soltar(); }
 
     for (const [id, t] of this.tabs) {
       const activa = id === docId;
@@ -690,6 +662,8 @@ export class TabManager {
     }
     this.activeId = docId;
     this.vacioEl.hidden = true;
+    this.onActivar?.(docId);
+    this._pintarLomo();
     // El contenedor pasa de display:none a visible: forzar reajuste y
     // renderizado inmediato (no depender solo del bucle de animación).
     entrada.viewer.resize();
@@ -718,7 +692,7 @@ export class TabManager {
       this._setRevision(entrada, malla.revision);
       entrada.notas.invalidarCaras();
       await Promise.all([entrada.notas.recargar(), entrada.historial.cargarInicial(), entrada.ramas.cargarInicial().catch(() => {}), entrada.h2.invalidar(), entrada.parametros.cargarInicial(), entrada.ensamble.cargarInicial(), this._cargarMateriales(entrada), this._recargarDisposicion(entrada)]);
-      entrada.btnParametros.hidden = !entrada.parametros.tieneParametros();
+      this._pintarLomo();
       entrada.animation.setAssembly(entrada.ensamble.data, entrada.ensamble.revision, entrada.revision);
       if (docId === this.activeId) {
         this._actualizarStatusBar(entrada.ficha);
@@ -949,7 +923,7 @@ export class TabManager {
     entry.animation.setAssembly(entry.ensamble.data, entry.ensamble.revision, entry.revision);
     if (!entry.parametros.ocupado()) await entry.parametros.cargarInicial();
     if (this.tabs.get(docId) !== entry) return;
-    entry.btnParametros.hidden = !entry.parametros.tieneParametros();
+    this._pintarLomo();
     if (this.activeId === docId) {
       this._actualizarStatusBar(entry.ficha);
       if (!this.panel.hidden && !(this.panelActivo === "parametros" && entry.parametros.ocupado())) this._renderizarPanelPestanaActiva();
@@ -1044,6 +1018,8 @@ export class TabManager {
     entrada.notas.destruir();
     entrada.parametros.destruir();
     entrada.animation.dispose();
+    entrada.cubo.dispose();
+    entrada.mover.dispose();
     entrada.viewer.dispose();
     entrada.contenedor.remove();
     entrada.boton.remove();
@@ -1061,30 +1037,33 @@ export class TabManager {
       } else {
         this.vacioEl.hidden = false;
         this.panel.hidden = true;
+        this._pintarLomo();
         this._actualizarStatusBar(null);
         if (hadFocus) document.getElementById("fj-empty-open").focus();
+        this.onVacio?.();
       }
     }
   }
 
   _actualizarStatusBar(ficha) {
     const s = this.statusEls;
-    if (!ficha) {
-      s.nombre.textContent = "—";
-      s.volumen.textContent = "—";
-      s.bbox.textContent = "—";
-      s.solidos.textContent = "—";
-      s.valido.textContent = "—";
-      s.valido.className = "fj-badge";
-      return;
-    }
-    ficha = fichaEnDisposicion(ficha, this.tabs.get(ficha.id)?.disposicion);
-    s.nombre.textContent = ficha.nombre;
+    s.barra.classList.toggle("is-vacia", !ficha);
+    if (!ficha) { s.nombre.textContent = ""; return; }
+    const entrada = this.tabs.get(ficha.id);
+    ficha = fichaEnDisposicion(ficha, entrada?.disposicion);
+    s.nombre.textContent = tituloDe(ficha.nombre);
     s.nombre.title = ficha.nombre;
-    s.volumen.textContent = formatoVolumen(ficha.volumen);
-    s.bbox.textContent = formatoBbox(ficha.bbox);
-    s.solidos.textContent = String(ficha.solidos);
-    s.valido.textContent = ficha.valido ? "válido" : "inválido";
-    s.valido.className = `fj-badge ${ficha.valido ? "fj-badge--run" : "fj-badge--err"}`;
+    s.bbox.textContent = textoMedidas(ficha.bbox);
+    const peso = textoMaterial(ficha.volumen);
+    s.volumen.textContent = peso ?? "Malla abierta: sin volumen fiable";
+    s.volumen.title = Number.isFinite(ficha.volumen) ? `${ficha.volumen.toLocaleString("es", { maximumFractionDigits: 2 })} mm³. El peso es el de la pieza maciza; con relleno pesará menos` : "";
+    s.solidos.textContent = ficha.solidos === 1 ? "1 pieza" : `${ficha.solidos} piezas`;
+    s.valido.textContent = ficha.valido ? "Geometría sana" : "Geometría con fallos";
+    s.valido.className = `fj-status__salud ${ficha.valido ? "is-sana" : "is-rota"}`;
+    const al = parecido(ficha.bbox);
+    s.comparar.replaceChildren(...[["", "Comparar tamaño"], ...[al, ...CONOCIDOS.filter((c) => c !== al)].map((c) => [c.id, `Junto a ${c.nombre}`])].map(([valor, texto]) => {
+      const o = document.createElement("option"); o.value = valor; o.textContent = texto; return o;
+    }));
+    s.comparar.value = entrada?.viewer.alLado?.userData.id ?? "";
   }
 }

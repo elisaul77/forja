@@ -2,7 +2,7 @@
 tipo: guia
 titulo: Ensambles, articulaciones, barrido y vista explosionada
 estado: vigente
-revisado: 2026-12-08
+revisado: 2026-12-30
 fuentes: app/assembly_routes.py, app/assemblies.py, app/explosion.py, app/bridges.py, mcp_server/tools.py
 ---
 # Ensambles y piezas móviles
@@ -23,6 +23,8 @@ Un documento STEP con sólidos con nombre (un script que devuelve `resultado = {
 4. Añade `captura_en_choque=True` para recibir una sola imagen de la pose del primer choque, solo el par, encuadrada en su punto de contacto; sin choque confirmado no hay imagen ([ADR 0028](../../decisions/0028-captura-enfocada.md)).
 5. Para ver piezas ocultas, usa el botón **Explosionar** del visor (deslizador de 0 a 100 %) o `captura(id, explosion=0.5)`. El `giro` se aleja de su padre perpendicular al eje, el `deslizamiento` va por el eje y el resto se aleja del centro ([ADR 0027](../../decisions/0027-vista-explosionada.md), [ADR 0030](../../decisions/0030-explosion-giro-perpendicular.md)). Es solo visualización y solo para STEP; la animación de un ensamble manda sobre la explosión mientras corre.
 6. Para enfocar un punto: `captura(id, foco=[x,y,z], radio=mm)` recorta un cuadrado de `2 × radio` centrado en él (radio entre 0,5 mm y 5 veces la diagonal). Si el punto no ve ninguna pieza, sale el encuadre general con una nota.
+
+En el visor no hace falta escribir coordenadas. Abre la ficha **Ensamble** y arrastra una pieza: se mueve por su eje y no pasa de sus límites. Para crear un movimiento, elige las dos piezas, pulsa **Tocar el eje en la pieza** y toca el borde de un agujero, una arista o una cara; **Probar** lo mueve de lado a lado. Nada se guarda hasta que aplicas ([ADR 0048](../../decisions/0048-la-forja-es-un-lugar.md)).
 
 Los puentes de solo lectura hacia servicios locales: `suspension(subida_mm, cabeceo_deg, articulacion_deg)` devuelve largos y compresiones de los amortiguadores del simulador del mostertruck, y `puentes()` dice qué puentes están encendidos y respondiendo. Solo `suspension` está activo por defecto; los de Blender y kybercore se activan con `FORJA_<SERVICIO>_ENABLED`. Ninguno escribe en el servicio: el puente solo admite rutas de cálculo puro, con URL por variable de entorno, tope de 256 KB y 8 s.
 

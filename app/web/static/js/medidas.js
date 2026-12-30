@@ -30,7 +30,8 @@ export function aceptarRespuesta({ seq, seqActual, revisionEsperada, revision })
 
 /** Líneas de cabecera: recuento, cálculo incompleto y nombres inciertos. */
 export function lineasResumen(datos) {
-  const lineas = [`${datos.solidos} sólidos · ${datos.choques} choque(s)`];
+  const n = datos.solidos;
+  const lineas = [`${n} ${n === 1 ? "pieza" : "piezas"}, ${datos.choques ? `${datos.choques} ${datos.choques === 1 ? "choque" : "choques"}` : "nada choca"}`];
   if (!datos.completo) {
     lineas.push(`Cálculo incompleto: se alcanzó el tope de ${datos.tope_calculos} comprobaciones.`);
   }
@@ -47,6 +48,7 @@ function nodo(doc, etiqueta, clase, texto) {
 
 function pintarFila(doc, par) {
   const fila = nodo(doc, "li", "fj-medidas__fila");
+  if (fila.dataset) { fila.dataset.a = par.a; fila.dataset.b = par.b; } // tabs.js enciende las dos en el visor
   fila.append(nodo(doc, "span", "fj-medidas__par", `${par.a} ↔ ${par.b}`));
   fila.append(nodo(doc, "span", `fj-medidas__estado fj-medidas__estado--${par.estado}`, etiquetaEstado(par.estado)));
   let mm = textoDistancia(par.distancia_mm);

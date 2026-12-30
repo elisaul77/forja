@@ -5,6 +5,7 @@
 // otro cambio mientras el servidor re-calcula, se envía uno solo al terminar
 // con los últimos valores.
 import { aplicarParametros, obtenerParametros, esCancelacion, pintarEstado, textoAviso, textoFallo } from "./api.js?v=20261208";
+import { nombreHumano } from "./mover-core.js?v=20261208";
 import { renderizarCotas } from "./cotas.js?v=20261208";
 
 const panelParametros = document.getElementById("fj-panel-parametros");
@@ -85,8 +86,9 @@ export class ForjaParametrosControlador {
         this._mostrarEstado(aviso, "aviso");
       } else {
         this._mostrarEstado(
-          `Servidor ${formatoMs(respuesta.ms)} · malla ${formatoMs(msMalla ?? 0)} · total ${formatoMs(total)}`
+          `Lista en ${formatoMs(total)}`
         );
+        if (this._estadoEl) this._estadoEl.title = `Servidor ${formatoMs(respuesta.ms)} · malla ${formatoMs(msMalla ?? 0)}`;
       }
     } catch (err) {
       if (esCancelacion(err)) this._mostrarEstado(err.message, "aviso");
@@ -107,9 +109,8 @@ function crearCampo(controlador, nombre, def) {
 
   const etiqueta = document.createElement("label");
   etiqueta.className = "fj-param__etiqueta";
-  etiqueta.textContent = def.unidad ? `${nombre} (${def.unidad})` : nombre;
-  if (def.desc) etiqueta.title = def.desc;
-  fila.appendChild(etiqueta);
+  etiqueta.textContent = nombreHumano(nombre);
+  etiqueta.title = nombre;
 
   const controles = document.createElement("div");
   controles.className = "fj-param__controles";
@@ -121,7 +122,15 @@ function crearCampo(controlador, nombre, def) {
   if (def.min !== undefined) numero.min = def.min;
   if (def.max !== undefined) numero.max = def.max;
   numero.value = controlador.valores[nombre] ?? def.valor;
-  numero.setAttribute("aria-label", nombre);
+  numero.id = `fj-param-${nombre}`;
+  etiqueta.htmlFor = numero.id;
+  const cifra = document.createElement("span");
+  cifra.className = "fj-param__cifra";
+  cifra.append(numero, def.unidad ?? "");
+  const cabeza = document.createElement("div");
+  cabeza.className = "fj-param__cabeza";
+  cabeza.append(etiqueta, cifra);
+  fila.appendChild(cabeza);
 
   let deslizador = null;
   if (def.min !== undefined && def.max !== undefined) {
@@ -135,9 +144,14 @@ function crearCampo(controlador, nombre, def) {
     deslizador.setAttribute("aria-label", `${nombre} (deslizador)`);
     deslizador.addEventListener("input", () => {
       numero.value = deslizador.value;
+      pintar();
       controlador.programar(nombre, Number(deslizador.value));
     });
-    controles.appendChild(deslizador);
+    const carril = document.createElement("div");
+    carril.className = "fj-param__carril";
+    carril.style.setProperty?.("--serie", `${100 * (def.valor - def.min) / (def.max - def.min || 1)}%`);
+    carril.append(deslizador);
+    controles.appendChild(carril);
   }
 
   numero.addEventListener("change", () => {
@@ -149,13 +163,32 @@ function crearCampo(controlador, nombre, def) {
       (def.max !== undefined && valor > def.max);
     numero.classList.toggle("is-error", fueraDeRango);
     if (fueraDeRango) {
-      controlador._mostrarEstado(`'${nombre}' fuera de rango [${def.min ?? "−∞"}, ${def.max ?? "∞"}]`, true);
+      controlador._mostrarEstado(`${nombreHumano(nombre)}: ${def.min === undefined ? `como mucho ${def.max}` : def.max === undefined ? `al menos ${def.min}` : `entre ${def.min} y ${def.max}`}`, true);
       return;
     }
     if (deslizador) deslizador.value = numero.value;
+    pintar();
     controlador.programar(nombre, valor);
   });
-  controles.appendChild(numero);
+  // Lo que se ha movido se nota, y siempre se puede volver a la medida con la que nació la pieza.
+  const volver = document.createElement("button");
+  volver.type = "button";
+  volver.className = "fj-param__volver";
+  volver.textContent = `Volver a ${def.valor}`;
+  volver.addEventListener("click", () => {
+    numero.value = def.valor;
+    if (deslizador) deslizador.value = def.valor;
+    numero.classList.remove("is-error");
+    pintar();
+    controlador.programar(nombre, def.valor);
+  });
+  function pintar() {
+    volver.hidden = Number(numero.value) === Number(def.valor);
+    fila.classList.toggle("is-cambiado", !volver.hidden);
+    if (deslizador) deslizador.style.setProperty?.("--hecho", `${100 * (Number(numero.value) - def.min) / (def.max - def.min || 1)}%`);
+  }
+  pintar();
+  controles.appendChild(volver);
   fila.appendChild(controles);
 
   if (def.desc) {
@@ -174,8 +207,8 @@ export function renderizarPanelParametros(controlador) {
     const vacio = document.createElement("div");
     vacio.className = "fj-panel-lateral__vacio";
     vacio.textContent =
-      "Este documento no declara PARAMETROS. Crea la pieza con un script que defina " +
-      "PARAMETROS = {...} y construir(params) para ajustarla desde aquí.";
+      "Esta pieza no trae medidas que se puedan mover. Las tienen las que nacen de un script " +
+      "con PARAMETROS = {...} y construir(params). A las demás se les cambia el tamaño tocándolas en el visor.";
     panelParametros.appendChild(vacio);
     return;
   }
@@ -187,7 +220,7 @@ export function renderizarPanelParametros(controlador) {
   estado.setAttribute("role", "status");
   panelParametros.appendChild(estado);
   controlador._estadoEl = estado;
-  controlador._mostrarEstado(controlador.estado || "Mueve un valor para recalcular la pieza.", controlador.error);
+  controlador._mostrarEstado(controlador.estado || "Mueve una medida y la pieza se vuelve a forjar.", controlador.error);
   // F23a: cotas del plano; las ligadas a un parámetro se editan aquí mismo.
   const cotasEl = document.createElement("div");
   cotasEl.className = "fj-cotas";

@@ -1,0 +1,112 @@
+/* ============================================================
+   Forja — el almacén (ADR 0048)
+   La escena 3D va detrás, en un lienzo; aquí, los huecos donde se
+   apoya cada pieza, sus placas y los mandos. Solo tokens --fj-*.
+   ============================================================ */
+
+.fj-almacen { position: fixed; inset: 0; z-index: 30; background: var(--fj-taller-borde); transition: opacity 400ms var(--fj-ease); }
+@media (min-width: 901px) {
+  .fj-app { position: relative; }
+  .fj-almacen { position: relative; inset: auto; grid-area: 2 / 1 / -1 / -1; min-height: 0; }
+}
+.fj-almacen.is-saliendo { opacity: 0; pointer-events: none; }
+.fj-almacen__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fj-almacen__rollo { position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--fj-line-strong) transparent; overscroll-behavior: contain; }
+.fj-almacen__cabeza, .fj-almacen__estado, .fj-almacen__baldas { transition: opacity 260ms var(--fj-ease); }
+.is-cogiendo .fj-almacen__cabeza, .is-cogiendo .fj-almacen__estado, .is-cogiendo .fj-almacen__baldas { opacity: 0; pointer-events: none; }
+
+/* Mientras el almacén está delante, los avisos flotan sobre él. */
+.fj-app--almacen .fj-feedback {
+  position: fixed; z-index: 40; left: 50%; bottom: var(--fj-space-5); transform: translateX(-50%);
+  max-width: min(46rem, 92vw); border: 1px solid var(--fj-vidrio-borde); border-radius: var(--fj-r-lg);
+  background: var(--fj-vidrio); -webkit-backdrop-filter: var(--fj-desenfoque); backdrop-filter: var(--fj-desenfoque); box-shadow: var(--fj-shadow-lg);
+}
+
+/* ---------------- Cabeza: buscar es lo primero ---------------- */
+.fj-almacen__cabeza {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fj-space-4) var(--fj-space-6);
+  padding: clamp(20px, 4.4vh, 48px) clamp(16px, 4vw, 72px) 0;
+}
+.fj-almacen__buscar { flex: 1 1 20rem; max-width: 44rem; }
+.fj-almacen__buscar input {
+  width: 100%; padding: 0; border: 0; background: transparent; outline: none; caret-color: var(--fj-accent);
+  color: var(--fj-ink-1); font: inherit; font-size: clamp(1.75rem, 3.4vw, 3.25rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+}
+.fj-almacen__buscar input::placeholder { color: var(--fj-ink-4); opacity: .62; }
+.fj-almacen__buscar input::-webkit-search-cancel-button { display: none; }
+.fj-almacen__mandos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fj-space-2); }
+.fj-almacen__mandos .fj-btn, .fj-almacen__mandos .fj-select { height: 34px; padding: 0 var(--fj-space-3); font-size: var(--fj-text-sm); font-weight: 500; background: var(--fj-vidrio); border: 1px solid var(--fj-vidrio-borde); border-radius: var(--fj-r-md); color: var(--fj-ink-2); }
+.fj-almacen__mandos .fj-btn:hover { background: var(--fj-surface); color: var(--fj-ink-1); }
+.fj-almacen__mandos .fj-btn[aria-pressed="true"] { background: var(--fj-accent-soft); border-color: transparent; color: var(--fj-accent); }
+.fj-almacen__secciones { display: flex; gap: 2px; padding: 2px; border-radius: var(--fj-r-lg); background: var(--fj-vidrio); border: 1px solid var(--fj-vidrio-borde); }
+.fj-almacen__secciones .fj-btn { height: 28px; background: transparent; border-color: transparent; }
+.fj-almacen__subir { display: none; }
+.fj-almacen__estado { min-height: 30px; margin: var(--fj-space-2) 0 0; padding: 0 clamp(16px, 4vw, 72px); color: var(--fj-ink-3); font-size: var(--fj-text-sm); line-height: 30px; }
+.fj-almacen__estado.is-error { color: var(--fj-err); }
+.fj-almacen__estado.is-aviso { color: var(--fj-warn); }
+.fj-almacen__estado .fj-btn { height: 26px; padding: 0 var(--fj-space-2); }
+
+/* ---------------- Huecos y placas ---------------- */
+.fj-almacen__baldas {
+  --hueco: 172px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); align-content: start;
+  margin: 0 clamp(16px, 4vw, 72px); padding-bottom: var(--fj-space-8);
+}
+.fj-almacen__baldas[hidden] { display: none; }
+.fj-celda { position: relative; display: flex; flex-direction: column; min-width: 0; padding-bottom: var(--fj-space-5); }
+.fj-celda__abrir { display: block; width: 100%; height: var(--hueco); padding: 0; border: 0; border-radius: var(--fj-r-lg); background: transparent; cursor: pointer; }
+.fj-celda__abrir:focus-visible { outline: 2px solid var(--fj-accent); outline-offset: -6px; }
+.fj-celda__placa { padding: 26px var(--fj-space-3) 0; min-height: 92px; }
+.fj-celda h3 {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  color: var(--fj-ink-1); font-size: var(--fj-text-sm); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance;
+  text-shadow: 0 1px 3px var(--fj-taller-borde);
+}
+.fj-celda__meta { margin: 3px 0 0; color: var(--fj-ink-3); font-size: var(--fj-text-xs); line-height: 1.4; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px var(--fj-taller-borde); }
+.fj-celda__acciones { position: absolute; top: var(--fj-space-3); right: var(--fj-space-2); display: flex; gap: var(--fj-space-1); opacity: 0; transition: opacity 140ms var(--fj-ease); }
+.fj-celda:hover .fj-celda__acciones, .fj-celda:focus-within .fj-celda__acciones { opacity: 1; }
+.fj-celda__acciones .fj-btn { height: 28px; padding: 0 var(--fj-space-2); font-size: var(--fj-text-xs); font-weight: 500; background: var(--fj-vidrio); border-color: var(--fj-vidrio-borde); -webkit-backdrop-filter: var(--fj-desenfoque); backdrop-filter: var(--fj-desenfoque); }
+.fj-celda__acciones .fj-btn:hover { background: var(--fj-surface); color: var(--fj-ink-1); }
+/* La última en la que se trabajó preside el almacén. */
+.fj-celda--principal { grid-column: span 2; grid-row: span 2; }
+.fj-celda--principal .fj-celda__abrir { height: calc(var(--hueco) * 2 + 92px + var(--fj-space-5)); }
+.fj-celda--principal h3 { font-size: clamp(1.25rem, 1.8vw, 1.75rem); letter-spacing: -.015em; line-height: 1.15; }
+.fj-celda--principal .fj-celda__meta { font-size: var(--fj-text-sm); }
+.fj-celda.is-sin-vista .fj-celda__abrir::after { content: ""; }
+.fj-almacen--sin-dibujo .fj-celda__abrir { height: 56px; border: 1px solid var(--fj-line); }
+
+@media (hover: none) { .fj-celda__acciones { opacity: .75; } .fj-celda__acciones .fj-btn { background: transparent; border-color: transparent; } }
+@media (max-width: 900px) {
+  .fj-almacen__subir { display: inline-flex; }
+  .fj-almacen__baldas { --hueco: 138px; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); }
+}
+
+/* ---------------- Ejemplos ---------------- */
+.fj-almacen__ejemplos { padding: var(--fj-space-5) clamp(16px, 4vw, 72px) var(--fj-space-7); }
+.fj-almacen__ejemplos[hidden] { display: none; }
+
+/* ---------------- Soltar archivos ---------------- */
+.fj-soltar { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; background: radial-gradient(ellipse at 50% 60%, color-mix(in oklab, var(--fj-accent) 34%, transparent), color-mix(in oklab, var(--fj-taller-borde) 82%, transparent) 62%); }
+.fj-soltar p { margin: 0; color: var(--fj-ink-1); font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 600; letter-spacing: -.02em; text-align: center; text-wrap: balance; }
+.fj-soltar.is-error { background: color-mix(in oklab, var(--fj-taller-borde) 84%, transparent); }
+
+.fj-btn--peligro { background: var(--fj-err); border-color: var(--fj-err); color: var(--fj-white); }
+.fj-btn--peligro:hover { background: var(--fj-err); filter: brightness(1.1); }
+.fj-dialogo--pregunta { max-width: 30rem; }
+.fj-dialogo--pregunta p { margin: 0; color: var(--fj-ink-2); font-size: var(--fj-text-sm); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fj-almacen, .fj-almacen__cabeza, .fj-almacen__estado, .fj-almacen__baldas, .fj-celda__acciones { transition: none; }
+}
+
+/* El almacén es un sitio: el botón dice si estás en él. */
+#fj-btn-almacen { height: 30px; margin-left: var(--fj-space-2); padding: 0 var(--fj-space-3); background: var(--fj-toque); border-color: transparent; color: var(--fj-ink-2); font-weight: 500; }
+#fj-btn-almacen:hover { color: var(--fj-ink-1); background: var(--fj-vidrio-borde); }
+.fj-app--almacen #fj-btn-almacen { background: var(--fj-accent-soft); color: var(--fj-accent); }
+
+/* Los ejemplos son una estantería de ideas, no nueve anuncios: el botón se enciende al pasar. */
+.fj-almacen__ejemplos .fj-ejemplo { background: var(--fj-vidrio); border-color: var(--fj-vidrio-borde); border-radius: var(--fj-r-lg); transition: background 160ms var(--fj-ease); }
+.fj-almacen__ejemplos .fj-ejemplo:hover { background: var(--fj-surface); }
+.fj-almacen__ejemplos .fj-ejemplo__tecnicas li { padding: 0; border: 0; color: var(--fj-ink-3); font-size: var(--fj-text-xs); }
+.fj-almacen__ejemplos .fj-ejemplo__tecnicas { flex-direction: column; gap: 3px; }
+.fj-almacen__ejemplos .fj-ejemplo .fj-btn--primary:not(:hover):not(:focus-visible) { background: var(--fj-toque); border-color: transparent; color: var(--fj-ink-1); }

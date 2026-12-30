@@ -63,6 +63,13 @@ export function poseDeltas(assembly, targetValues) {
   return result;
 }
 
+/** Where a joint's axis really is once its ancestors have moved: `{ origen, eje }`. */
+export function ejeEnPose(assembly, joint, values) {
+  const m = worldPose(joint.padre, new Map(assembly.articulaciones.map(j => [j.hijo, j])), values);
+  const girar = ([x, y, z], w) => [0, 1, 2].map(r => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r] * w);
+  return { origen: girar(joint.origen, 1), eje: girar(joint.eje, 0) };
+}
+
 export function validateMotionAssembly(assembly, meshNames) {
   if (!assembly?.articulaciones?.length) return "Define articulaciones en la vista CAD para animar este documento.";
   if (assembly.obsoleto) return "El ensamble está desactualizado. Revisa las articulaciones en CAD.";

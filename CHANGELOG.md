@@ -21,6 +21,10 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- La Forja es un lugar (ADR 0048). La entrada es un almacén con todas las piezas en baldas: se buscan también por sus piezas de dentro, se ven a escala real y vuelan al banco al cogerlas. El banco tiene una sola barra de acciones, un cubo de vistas y los paneles a la derecha, con miniaturas y nombres legibles.
+- Viajar en el tiempo (barra o tecla Y): recorre las versiones de la pieza, las compara con la de hoy y vuelve a la que se quiera. Sustituye en la cinta a «Repetición del diseño», que se abre desde dentro como «Vídeo con rótulos».
+- Mover las piezas de un ensamble arrastrándolas en el visor, y definir un eje tocando un agujero, una arista o una cara.
+- Comparar tamaño: una moneda, una pila, una tarjeta, una lata o un balón al lado de la pieza.
 - La cinta viva (ADR 0047): al tocar una cara, una arista o un agujero, la cinta muestra la propia pieza con cada cambio ya hecho (sacar o meter la cara, redondear, biselar, agujeros, tornillos, insertos, vaciar, espejo…). Se ve a tamaño real al pasar por encima, se arrastra para cambiar la medida, dice el máximo que cabe y se aplica con un clic. También entiende frases (tecla `/`), y lo que no sabe hacer se lo pide al agente con el sitio señalado.
 - Poner a prueba una pieza (riel, bloque Imprimir, o tecla T; ADR 0046): se agarra, se tira y se ve doblarse, calentarse donde sufre y partirse, con los kilos que aguanta según el material y la orientación de impresión. Cálculo por elementos finitos en el navegador; aproximado, trata la pieza como maciza.
 - Simular la impresión (riel, bloque Imprimir, o tecla L; ADR 0045): las piezas se apoyan en su mejor cara, se reparten en platos de 220 × 220 mm y se imprimen capa a capa con sus paredes y su relleno; al acabar, el conjunto se monta solo. Muestra tiempo y filamento aproximados, avisa de lo que no cabe, tiene modo «Capa a capa» y se puede grabar en vídeo.

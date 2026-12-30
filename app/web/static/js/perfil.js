@@ -71,22 +71,38 @@ function el(tag, attrs = {}, ...hijos) {
   return nodo;
 }
 
-function fmt(n) {
-  return Number(n).toFixed(2);
+const NS = "http://www.w3.org/2000/svg";
+const ESCALA = 7; // píxeles por milímetro del dibujo
+const EXAGERA = 12; // la desviación se dibuja agrandada: una décima no se vería
+const num = (v, d = 2) => Number(v).toLocaleString("es", { maximumFractionDigits: d });
+
+/** Lo que hay que modelar para que salga `nominal`, con el perfil activo. */
+export function aModelar(perfil, grupo, nominal) {
+  if (grupo === "ranuras") return Math.round((nominal - Number(perfil.ranura_offset ?? 0)) * 1000) / 1000;
+  const coef = { agujeros: perfil.agujero, agujeros_horizontales: perfil.agujero_horizontal ?? perfil.agujero, ejes: perfil.eje }[grupo];
+  return compensar(nominal, coef);
 }
 
-function resumen(perfil) {
-  const filas = [
-    ["Perfil", `${perfil.nombre}${perfil.semilla ? " (valores semilla, sin medir)" : ""}`],
-    ["Material · boquilla · capa", `${perfil.material ?? "—"} · ${perfil.boquilla ?? "—"} mm · ${perfil.altura_capa ?? "—"} mm`],
-    ["Agujero Ø3 / Ø5 / Ø8 → modelar", [3, 5, 8].map(d => fmt(compensar(d, perfil.agujero))).join(" / ")],
-    ["Eje Ø3 / Ø5 / Ø8 → modelar", [3, 5, 8].map(d => fmt(compensar(d, perfil.eje))).join(" / ")],
-    ["Ranura 2 / 3 / 5 → modelar", [2, 3, 5].map(w => fmt(w - Number(perfil.ranura_offset ?? 0))).join(" / ")],
-    ["Holgura deslizante · a presión", `${perfil.holgura_deslizante} · ${perfil.holgura_presion} mm`],
-  ];
-  const tabla = el("dl", { class: "fj-perfil__resumen" });
-  for (const [k, v] of filas) tabla.append(el("dt", {}, k), el("dd", {}, v));
-  return tabla;
+/** Dibujo de un elemento de la probeta: lo pedido en claro y lo medido, exagerado, en naranja. */
+function dibujo(grupo, nominal) {
+  const svg = document.createElementNS(NS, "svg");
+  const lado = 76;
+  svg.setAttribute("viewBox", `0 0 ${lado} ${lado}`);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", `fj-probeta__dibujo fj-probeta__dibujo--${grupo}`);
+  const forma = (clase) => {
+    const n = document.createElementNS(NS, grupo === "ranuras" ? "rect" : "circle");
+    n.setAttribute("class", clase);
+    svg.append(n);
+    return (mm) => {
+      const w = Math.max(2, mm * ESCALA);
+      const datos = grupo === "ranuras" ? { x: (lado - w) / 2, y: 10, width: w, height: 56, rx: 3 } : { cx: lado / 2, cy: lado / 2, r: w / 2 };
+      for (const [k, v] of Object.entries(datos)) n.setAttribute(k, String(v));
+    };
+  };
+  forma("pedida")(nominal);
+  const medida = forma("medida");
+  return { svg, medir: (mm) => { medida(nominal + (mm - nominal) * EXAGERA); svg.classList.toggle("is-medido", mm !== nominal); } };
 }
 
 /** Monta el botón y el diálogo. `abrirDocumento(id)` abre la probeta creada. */
@@ -110,11 +126,9 @@ export function iniciarPanelPerfil({ boton, dialogo, abrirDocumento }) {
       return;
     }
     const form = el("div", { class: "fj-perfil" });
-    form.append(resumen(perfil));
-    form.append(el("p", { class: "fj-dialogo__ayuda" },
-      "1) Genera la probeta e imprímela con tu material habitual. 2) Mide con el calibre cada elemento " +
-      "(fila de arriba: agujeros 3/5/8 y ranuras 2/3/5; abajo: ejes y agujeros horizontales del bloque). " +
-      "3) Escribe las medidas reales; deja en blanco lo que no midas."));
+    form.append(el("p", { class: "fj-perfil__que" }, perfil.semilla
+      ? "Valores de partida, sin medir todavía. Con una probeta impresa y un calibre, los encajes saldrán a la primera."
+      : `Calibrada con ${perfil.nombre}. Cada script nuevo ya compensa lo que tu impresora encoge o engorda.`));
 
     const datos = el("div", { class: "fj-perfil__grid" });
     const campo = (etiqueta, id, valor, tipo = "text") => {
@@ -129,31 +143,51 @@ export function iniciarPanelPerfil({ boton, dialogo, abrirDocumento }) {
     const capa = campo("Altura de capa (mm)", "fj-perfil-capa", perfil.altura_capa, "number");
     form.append(datos);
 
+    const btnProbeta = el("button", { type: "button", class: "fj-btn" }, "Generar probeta");
+    form.append(el("div", { class: "fj-perfil__guia" },
+      el("p", {}, "Imprime la probeta con tu material de siempre y mide cada hueco con el calibre. Lo que no midas, déjalo en blanco."), btnProbeta));
+
+    // La probeta, dibujada: cada medida se escribe en el hueco del que sale.
     const entradas = {};
+    const probeta = el("div", { class: "fj-probeta" });
     for (const { campo: grupo, titulo, nominales } of GRUPOS) {
-      const fila = el("fieldset", { class: "fj-perfil__grupo" }, el("legend", {}, `${titulo} — medida real (mm)`));
+      const fila = el("fieldset", { class: "fj-probeta__grupo" }, el("legend", {}, titulo));
       entradas[grupo] = {};
+      const sitio = el("div", { class: "fj-probeta__fila" });
       for (const nominal of nominales) {
-        const input = el("input", { class: "fj-input", type: "text", inputmode: "decimal", placeholder: String(nominal) });
+        const { svg, medir } = dibujo(grupo, nominal);
+        const input = el("input", { class: "fj-input", type: "text", inputmode: "decimal", placeholder: num(nominal) });
+        input.setAttribute("aria-label", `${titulo}, de ${nominal} mm: medida real`);
+        const pie = el("small", {}, `Se modela a ${num(aModelar(perfil, grupo, nominal))}`);
+        const previo = pie.textContent;
+        medir(nominal);
+        input.addEventListener("input", () => {
+          const medido = Number(input.value.trim().replace(",", "."));
+          const vale = input.value.trim() !== "" && Number.isFinite(medido) && medido > 0;
+          medir(vale ? Math.min(nominal * 1.4, Math.max(nominal * 0.6, medido)) : nominal);
+          const falta = Math.round((medido - nominal) * 1000) / 1000;
+          pie.textContent = !vale ? previo : falta === 0 ? "Clavado" : `${num(Math.abs(falta))} mm más ${falta > 0 ? "ancho" : "estrecho"}`;
+        });
         entradas[grupo][nominal] = input;
-        fila.append(el("label", { class: "fj-campo" }, `Nominal ${nominal}`, input));
+        sitio.append(el("label", { class: "fj-probeta__hueco" }, svg, input, pie));
       }
-      form.append(fila);
+      fila.append(sitio);
+      probeta.append(fila);
     }
+    form.append(probeta);
     const selectorHolgura = (etiqueta, actual) => {
       const select = el("select", { class: "fj-select" }, el("option", { value: "" }, "Sin cambio"));
       for (const h of HOLGURAS) select.append(el("option", { value: String(h) }, `${h} mm${h === actual ? " (actual)" : ""}`));
       return { select, label: el("label", { class: "fj-campo" }, etiqueta, select) };
     };
-    const deslizante = selectorHolgura("Menor holgura que entra deslizante", perfil.holgura_deslizante);
-    const presion = selectorHolgura("Menor holgura que entra a presión", perfil.holgura_presion);
+    const deslizante = selectorHolgura("El primero en el que entra solo", perfil.holgura_deslizante);
+    const presion = selectorHolgura("El primero en el que entra apretando", perfil.holgura_presion);
     form.append(el("fieldset", { class: "fj-perfil__grupo" },
-      el("legend", {}, "Encaje del pin suelto de 5 mm en los agujeros .1 … .5"), deslizante.label, presion.label));
+      el("legend", {}, "El pin suelto de 5 mm, en los agujeros marcados del .1 al .5"), deslizante.label, presion.label));
 
     const acciones = el("div", { class: "fj-dialogo__acciones" });
-    const btnProbeta = el("button", { type: "button", class: "fj-btn" }, "Generar probeta");
     const btnGuardar = el("button", { type: "button", class: "fj-btn fj-btn--primary" }, "Guardar y activar");
-    acciones.append(btnProbeta, btnGuardar);
+    acciones.append(btnGuardar);
     form.append(acciones);
     cuerpo.replaceChildren(form);
 

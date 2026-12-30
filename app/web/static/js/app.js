@@ -1,9 +1,10 @@
 // Forja — orquestación de la página: barra superior, lista de documentos
 // del servidor, subida de archivos y apertura de pestañas.
 import { recibirArchivo, lanzarSiguiente, textoImportando, textoFinalFallos, decidirOcupado, MENSAJE_OCUPADO } from "./cola-archivos.js?v=20261208";
-import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion, textoFallo, esFalloDeRed, MENSAJE_SIN_CONEXION } from "./api.js?v=20261208";
-import { createLibrary, latestStep } from "./library.js?v=20261208";
+import { obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion, esFalloDeRed, MENSAJE_SIN_CONEXION } from "./api.js?v=20261208";
+import { montarAlmacen } from "./almacen.js?v=20261208";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=20261208";
+import { montarSoltar } from "./soltar.js?v=20261208";
 import { TabManager } from "./tabs.js?v=20261208";
 import { montarBarraHerramientas } from "./toolbar-ui.js?v=20261208";
 import { montarCintaViva } from "./cinta-viva.js?v=20261208";
@@ -18,6 +19,8 @@ const tabs = new TabManager({
   mainEl: document.getElementById("fj-main"),
   vacioEl: document.getElementById("fj-main-vacio"),
   statusEls: {
+    barra: document.getElementById("fj-status"),
+    comparar: document.getElementById("fj-status-comparar"),
     nombre: document.getElementById("fj-status-nombre"),
     volumen: document.getElementById("fj-status-volumen"),
     bbox: document.getElementById("fj-status-bbox"),
@@ -116,10 +119,7 @@ function importarArchivo(archivo) {
   }, { tono: fallosCola.length ? "is-error" : null });
 }
 
-inputArchivo.addEventListener("change", () => {
-  const archivo = inputArchivo.files[0];
-  inputArchivo.value = "";
-  if (!archivo) return;
+function recibir(archivo) {
   recibirArchivo(archivo, {
     ocupado: () => busy,
     cola: colaArchivos,
@@ -131,46 +131,39 @@ inputArchivo.addEventListener("change", () => {
       feedback.textContent = texto;
     },
   });
-});
+}
 
-// ---------------- Documentos del servidor (dropdown) ----------------
-const btnDocumentos = document.getElementById("fj-btn-documentos");
-const dropdownDocumentos = document.getElementById("fj-dropdown-documentos");
-const listaDocumentos = document.getElementById("fj-lista-documentos");
-const documentSearch = document.getElementById("fj-document-search");
-let documents = [];
-const dialogoEjemplos = document.getElementById("fj-dialogo-ejemplos");
-const listaEjemplosDialogo = document.getElementById("fj-ejemplos-dialogo-lista");
-// Galería de ejemplos: crea un documento nuevo «Ejemplo — …» y lo abre.
+inputArchivo.addEventListener("change", () => {
+  const archivo = inputArchivo.files[0];
+  inputArchivo.value = "";
+  if (archivo) recibir(archivo);
+});
+montarSoltar({ alSoltar: archivos => archivos.forEach(recibir) });
+
+// ---------------- El almacén (ADR 0048) ----------------
+/** Crea un documento nuevo a partir de un ejemplo y lo abre. */
 function abrirEjemplo(ejemplo) {
-  if (!busy && dialogoEjemplos.open) dialogoEjemplos.close();
   return withLoading(`Creando «${ejemplo.titulo}»…`, async () => {
     const ficha = await pedirEjemplo(ejemplo.id);
     await abrirDocumentoPorId(ficha.id);
   });
 }
-function mostrarEjemplos() {
-  dialogoEjemplos.showModal();
-  void cargarEjemplos(listaEjemplosDialogo, abrirEjemplo);
-}
-document.getElementById("fj-ejemplos-cerrar").onclick = () => dialogoEjemplos.close();
+
 void cargarEjemplos(document.getElementById("fj-ejemplos-lista"), abrirEjemplo);
 
-const library = createLibrary({
-  openDocument: doc => withLoading(`Abriendo ${doc.nombre}…`, () => abrirDocumentoPorId(doc.id)),
-  onEjemplos: mostrarEjemplos,
-  onRestored: id => {
-    deletedDocuments.delete(id);
-    void refrescarListaDocumentos();
+const almacen = montarAlmacen({
+  app: document.querySelector(".fj-app"),
+  hayBanco: () => tabs.tabs.size > 0,
+  abrirEjemplo,
+  elegirArchivo: () => btnAbrirArchivo.click(),
+  abrirDocumento: async doc => {
+    await withLoading(`Abriendo ${doc.nombre}…`, () => abrirDocumentoPorId(doc.id));
+    return tabs.activeId === doc.id;
   },
-  onDeleted: id => {
+  alRestaurar: id => { deletedDocuments.delete(id); },
+  alPapelera: id => {
     deletedDocuments.add(id);
     tabs.cerrar(id);
-    feedback.hidden = false;
-    feedback.classList.remove('is-error', 'is-aviso');
-    feedback.textContent = 'Documento movido a la papelera. Puedes restaurarlo desde la biblioteca.';
-    documents = documents.filter(doc => doc.id !== id);
-    filterDocuments();
     const url = new URL(location.href);
     if (url.searchParams.has('abrir')) {
       const remaining = url.searchParams.get('abrir').split(',').filter(value => value.trim() !== id);
@@ -180,7 +173,13 @@ const library = createLibrary({
     }
   },
 });
-document.getElementById('fj-btn-galeria').onclick = () => library.show();
+// Cualquier pestaña que pase delante (un archivo, el agente, un clic) trae de vuelta el banco.
+tabs.onActivar = () => { if (!almacen.cogiendo) almacen.cerrar(); };
+tabs.onVacio = () => { if (!almacen.abierto) almacen.mostrar(); };
+const btnAlmacen = document.getElementById("fj-btn-almacen");
+btnAlmacen.addEventListener("click", () => { if (almacen.abierto && tabs.tabs.size) almacen.cerrar(); else almacen.mostrar(); });
+document.getElementById("fj-empty-documents").addEventListener("click", () => almacen.mostrar());
+
 iniciarPanelPerfil({
   boton: document.getElementById("fj-btn-perfil"),
   dialogo: document.getElementById("fj-dialogo-perfil"),
@@ -192,12 +191,7 @@ startLive({
   tabs,
   onSenalAgente: () => { void agente.aplicarSenal(); },
   onLibraryChanged: (name, id) => {
-    if (name === "documento_eliminado") {
-      deletedDocuments.add(id);
-      documents = documents.filter(doc => doc.id !== id);
-      filterDocuments();
-    }
-    if (!dropdownDocumentos.hidden) void refrescarListaDocumentos();
+    if (name === "documento_eliminado") deletedDocuments.add(id);
     document.dispatchEvent(new CustomEvent("forja:library-changed", { detail: { name, id } }));
   },
 });
@@ -205,106 +199,12 @@ if (new URLSearchParams(location.search).get("depurar") === "1") {
   window.__forjaDepurar = Object.freeze({ pestanas: () => tabs.depurar() });
 }
 
-function filterDocuments() {
-  const query = documentSearch.value.trim().toLocaleLowerCase("es");
-  renderDocuments(documents.filter(doc => doc.nombre.toLocaleLowerCase("es").includes(query)));
-}
-documentSearch.addEventListener("input", filterDocuments);
-document.getElementById("fj-empty-documents").addEventListener("click", (event) => {
-  event.stopPropagation();
-  library.show();
-});
-
-async function refrescarListaDocumentos() {
-  listaDocumentos.textContent = "Cargando documentos…";
-  let documentos = [];
-  try {
-    documentos = await listarDocumentos();
-  } catch (err) {
-    documents = [];
-    listaDocumentos.replaceChildren();
-    const aviso = document.createElement("div");
-    aviso.className = "fj-dropdown__empty";
-    aviso.textContent = textoFallo(`Error al listar`, err);
-    listaDocumentos.appendChild(aviso);
-    return;
-  }
-  documents = documentos.filter(doc => !deletedDocuments.has(doc.id));
-  filterDocuments();
-}
-
-function renderDocuments(documentos) {
-  listaDocumentos.replaceChildren();
-  if (documentos.length === 0) {
-    const vacio = document.createElement("div");
-    vacio.className = "fj-dropdown__empty";
-    vacio.textContent = documents.length ? "No hay documentos que coincidan con la búsqueda." : "Sin documentos en el servidor todavía.";
-    listaDocumentos.appendChild(vacio);
-    return;
-  }
-  for (const doc of documentos) {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "fj-doc-item";
-    item.innerHTML = `<span class="fj-doc-item__nombre"></span><span class="fj-doc-item__meta"></span>`;
-    item.querySelector(".fj-doc-item__nombre").textContent = doc.nombre;
-    item.querySelector(".fj-doc-item__meta").textContent =
-      `${doc.volumen.toFixed(2)} mm³ · ${doc.solidos} sólido(s)`;
-    item.addEventListener("click", async () => {
-      dropdownDocumentos.hidden = true;
-      btnDocumentos.setAttribute("aria-expanded", "false");
-      await withLoading(`Abriendo ${doc.nombre}…`, async () => {
-        await abrirDocumentoPorId(doc.id);
-      });
-    });
-    const row = document.createElement('div');
-    row.className = 'fj-library-row';
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'fj-btn';
-    remove.textContent = 'Papelera';
-    remove.setAttribute('aria-label', `Mover ${doc.nombre} a la papelera`);
-    remove.onclick = () => library.trash(doc);
-    row.append(item, remove);
-    listaDocumentos.appendChild(row);
-  }
-}
-
-btnDocumentos.addEventListener("click", async (ev) => {
-  ev.stopPropagation();
-  const abrir = dropdownDocumentos.hidden;
-  dropdownDocumentos.hidden = !abrir;
-  btnDocumentos.setAttribute("aria-expanded", String(abrir));
-  if (abrir) {
-    documentSearch.focus();
-    await refrescarListaDocumentos();
-  }
-});
-
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !dropdownDocumentos.hidden) {
-    dropdownDocumentos.hidden = true;
-    btnDocumentos.setAttribute("aria-expanded", "false");
-    btnDocumentos.focus();
-  }
-});
-
-document.addEventListener("click", (ev) => {
-  if (!dropdownDocumentos.hidden && !dropdownDocumentos.contains(ev.target) && ev.target !== btnDocumentos) {
-    dropdownDocumentos.hidden = true;
-    btnDocumentos.setAttribute("aria-expanded", "false");
-  }
-});
-
 // ---------------- Apertura vía ?abrir=id1,id2 (usada por pruebas/capturas) ----------------
 async function abrirDesdeQueryParam() {
   const params = new URLSearchParams(location.search);
   const abrir = params.get("abrir");
   if (!params.has('abrir')) {
-    await withLoading('Cargando el último STEP…', async () => {
-      const latest = latestStep(await listarDocumentos());
-      if (latest) await abrirDocumentoPorId(latest.id);
-    });
+    almacen.mostrar();
     return;
   }
   if (!abrir) return;

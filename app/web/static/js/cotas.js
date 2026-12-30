@@ -113,7 +113,11 @@ async function mensajeDeError(resp, porDefecto) {
 /** `{revision, cotas}` del documento (lectura token-free). */
 export async function obtenerCotas(id) {
   const resp = await fetch(`/documentos/${id}/cotas`);
-  if (!resp.ok) throw new Error(await mensajeDeError(resp, "no se pudieron leer las cotas"));
+  if (!resp.ok) {
+    const error = new Error(await mensajeDeError(resp, "no se pudieron leer las cotas"));
+    error.estado = resp.status;
+    throw error;
+  }
   return resp.json();
 }
 
@@ -205,6 +209,12 @@ export async function renderizarCotas(contenedor, docId, alAplicar, alListar = n
     datos = await obtenerCotas(docId);
   } catch (err) {
     if (!esGeneracionVigente(generacionPropia, generacion)) return;
+    if (err.estado === 400) {
+      // Esta pieza no da para un plano (o ya no está su archivo de origen): no es un fallo de quien mira.
+      pintarEstado(estado, "Las cotas del plano no están disponibles para esta pieza.");
+      estado.title = err.message;
+      return;
+    }
     estado.textContent = textoFallo(`No se pudieron leer las cotas`, err);
     estado.classList.add("is-error");
     return;

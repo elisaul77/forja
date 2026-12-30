@@ -217,9 +217,9 @@ test("11. el aviso de fallo de un panel solo aparece en la pestana a la que pert
   await pagina.evaluar(`document.querySelector('.fj-panel-lateral__tab[data-panel="piezas"]').click()`);
   await pagina.send("Network.setBlockedURLs", { urls: ["*/documentos/*/materiales"] });
   try {
-    await pagina.evaluar(`document.getElementById('fj-btn-documentos').click()`);
-    await pagina.esperar(`!!document.querySelector('.fj-doc-item')`, 15000, "lista de documentos");
-    await pagina.evaluar(`[...document.querySelectorAll('.fj-doc-item')].find(b => /tuerca/.test(b.textContent)).click()`);
+    await pagina.evaluar(`document.getElementById('fj-btn-almacen').click()`);
+    await pagina.esperar(`[...document.querySelectorAll('.fj-celda__abrir')].some(b => /tuerca/.test(b.getAttribute('aria-label')))`, 15000, "almacen");
+    await pagina.evaluar(`[...document.querySelectorAll('.fj-celda__abrir')].find(b => /tuerca/.test(b.getAttribute('aria-label'))).click()`);
     // B se activa al terminar de abrirse; se vuelve a A enseguida, antes o durante el reintento automatico de B (1.5 s).
     await pagina.esperar(`${IDS}.length === 2 && document.getElementById('fj-main').getAttribute('aria-busy') === 'false'`, 30000, "pestana B abierta");
     await pagina.evaluar(TAB(0));
@@ -335,6 +335,7 @@ test("17. la cinta viva: se senala una cara, propone cambios ya calculados, enti
     await new Promise((r) => setTimeout(r, 60));
     if (/^Cara plana/.test(await pagina.evaluar(`document.querySelector('.fj-mano:not([hidden])')?.textContent ?? ''`))) sitio = [x, y];
   }
+  if (!sitio && process.env.E2E_FOTO) { await raton("mouseMoved", marco[0] + marco[2] * 0.5, marco[1] + marco[3] * 0.5); writeFileSync(process.env.E2E_FOTO, Buffer.from((await pagina.send("Page.captureScreenshot", { format: "png" })).data, "base64")); }
   assert.ok(sitio, "ninguna cara plana bajo el cursor");
   await raton("mousePressed", ...sitio, 1);
   await raton("mouseReleased", ...sitio);
@@ -348,5 +349,40 @@ test("17. la cinta viva: se senala una cara, propone cambios ya calculados, enti
   await pagina.evaluar(`(document.querySelector('.fj-viva button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true)`);
   await pagina.esperar(`document.querySelector('.fj-viva').hidden && !document.querySelector('.fj-app--viva')`, 5000, "tira cerrada");
   assert.equal(await revision(), antes, "ensayar no cambia el documento");
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});
+
+test("18. el almacen: sin ?abrir es la entrada, busca, ensena la pieza y la lleva al banco", async () => {
+  const errores = pagina.excepciones.length;
+  await pagina.navegar(`${BASE}/`);
+  await pagina.esperar(`document.querySelectorAll('.fj-celda__abrir').length >= 2`, 20000, "piezas en las baldas");
+  assert.equal(await pagina.evaluar(`document.querySelectorAll('.fj-viewport').length`), 0, "no se abre nada por su cuenta");
+  await pagina.evaluar(`(() => { const i = document.querySelector('.fj-almacen__buscar input'); i.value = 'cubo'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await pagina.esperar(`(() => { const c = [...document.querySelectorAll('.fj-celda__abrir')]; return c.length > 0 && c.every(b => /cubo/i.test(b.getAttribute('aria-label'))); })()`, 5000, "solo las que encajan");
+  await pagina.evaluar(`document.querySelector('.fj-celda__abrir').click()`);
+  await pagina.esperar(`!!document.querySelector('.fj-viewport.is-active') && !document.querySelector('.fj-app--almacen')`, 20000, "pieza en el banco");
+  await pagina.evaluar(`document.getElementById('fj-btn-almacen').click()`);
+  await pagina.esperar(`!!document.querySelector('.fj-app--almacen')`, 5000, "de vuelta al almacen");
+  assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
+});
+
+test("19. el banco: cubo de vistas, lomo, comparar tamano y una sola version no viaja", async () => {
+  const errores = pagina.excepciones.length;
+  await pagina.navegar(`${BASE}/?abrir=${idStep}`);
+  await pagina.esperar(`document.getElementById('fj-main').getAttribute('aria-busy') === 'false' && !!document.querySelector('.fj-cubo__cuerpo')?.style.transform`, 30000, "banco listo");
+  const giro = `document.querySelector('.fj-cubo__cuerpo').style.transform`;
+  const antes = await pagina.evaluar(giro);
+  await pagina.evaluar(`document.querySelector('.fj-cubo__cara[aria-label="Vista superior"]').click()`);
+  await pagina.esperar(`${giro} !== ${JSON.stringify(antes)}`, 5000, "el cubo sigue a la camara");
+  const lomo = `document.querySelector('.fj-lomo [data-panel="piezas"]')`;
+  await pagina.evaluar(`${lomo}.click()`);
+  await pagina.esperar(`!document.getElementById('fj-panel-lateral').hidden && document.getElementById('fj-panel-titulo').textContent === 'Piezas' && !!document.querySelector('.fj-piece-name')`, 5000, "cuaderno abierto por Piezas");
+  await pagina.evaluar(`${lomo}.click()`);
+  assert.equal(await pagina.evaluar(`document.getElementById('fj-panel-lateral').hidden`), true, "pulsar la ficha abierta lo cierra");
+  await pagina.evaluar(`(() => { const s = document.getElementById('fj-status-comparar'); s.value = 'pila'; s.dispatchEvent(new Event('change')); return true; })()`);
+  assert.equal(await pagina.evaluar(`document.getElementById('fj-status-comparar').value`), "pila");
+  await pagina.evaluar(`document.querySelector('.fj-riel__tiempo').click()`);
+  await pagina.esperar(`/una versión/.test(document.getElementById('fj-feedback').textContent)`, 8000, "aviso de que no hay a donde viajar");
+  assert.equal(await pagina.evaluar(`!!document.querySelector('.fj-tiempo')`), false);
   assert.equal(pagina.excepciones.length, errores, JSON.stringify(pagina.excepciones.slice(errores)));
 });

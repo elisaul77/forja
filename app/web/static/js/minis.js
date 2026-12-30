@@ -45,7 +45,7 @@ export function geometriaDe({ posiciones, nuevos }, base, acento) {
   return g;
 }
 
-/** Pinta `geometria` en `lienzo` mirando en `direccion` (de la cámara a la pieza) a `centro`. */
+/** Pinta `geometria` en `lienzo` mirando a `centro` desde `direccion` (de la pieza a la cámara). */
 export function pintarMini(lienzo, geometria, { direccion, centro, radio }) {
   const t = abrir();
   if (t.ancho !== lienzo.width || t.alto !== lienzo.height) {

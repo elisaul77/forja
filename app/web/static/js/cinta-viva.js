@@ -84,7 +84,7 @@ export function montarCintaViva({ tabs, barra }) {
   const puede = () => {
     const e = entrada();
     return Boolean(e && mano && e.viewer === mano.viewer && !aplicando && !e.viewer.soloVista && e.viewer.explosion.factor === 0
-      && !e.viewer.corteActivo && !e.alSalirComparacion && e.viewer.canSelectPiece?.() !== false && !app.classList.contains("fj-app--vitrina")
+      && !e.viewer.corteActivo && !e.alSalirComparacion && !(e.mover?.alMover && !e.mover.pidiendo) && e.viewer.canSelectPiece?.() !== false && !app.classList.contains("fj-app--vitrina")
       && (tabs.panel.hidden || tabs.panelActivo !== "design"));
   };
 
@@ -466,6 +466,9 @@ export function montarCintaViva({ tabs, barra }) {
 
   /** Llega de la mano: lo señalado, `null` (fuera de la pieza) o un estado. */
   function recibir(que) {
+    // El panel Ensamble está esperando un eje: lo señalado es para él.
+    const pide = entrada()?.mover?.pidiendo;
+    if (pide && que !== "mirando") { if (que?.punto) pide(que); mano?.soltar(); return; }
     if (que === "mirando") {
       vaciar(); hecho = null; pista.replaceChildren(); avisar("Mirando la pieza…");
       if (!apartada) { abierta = true; tira.hidden = false; marcar(); }

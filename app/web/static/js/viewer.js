@@ -509,6 +509,7 @@ export class ForjaViewer {
     }
     this.taller.situar(caja);
     this.ejes.scale.setScalar(this.mesh.geometry.boundingSphere.radius * 0.35);
+    this.alSituar?.();
   }
 
   /** Como `ajustarVista`, pero la cámara viaja hasta allí en vez de saltar. */
@@ -748,6 +749,27 @@ export class ForjaViewer {
     this.render();
   }
 
+  /** Enciende un poco una pieza sin elegirla (el cursor está sobre su ficha). `null` la apaga. */
+  avivarPieza(name) {
+    const cuales = [name].flat();
+    const tono = new THREE.Color(cssVarColor("--fj-accent", "#e0813c"));
+    for (const [key, { mesh }] of this.pieces) {
+      if (key === this.selectedPiece) continue;
+      mesh.material.emissive.copy(cuales.includes(key) ? tono : new THREE.Color(0));
+      mesh.material.emissiveIntensity = cuales.includes(key) ? 0.22 : 0;
+    }
+    this.render();
+  }
+
+  /** Ese color en esa pieza, solo en pantalla: guardar o recargar pone el de verdad. */
+  probarColor(name, color) {
+    const antes = this.pieceColors;
+    this.pieceColors = { ...antes, [name]: color ?? undefined };
+    this._applyPieceColors();
+    this.pieceColors = antes;
+    this.render();
+  }
+
   /** F19: fija el factor (0 a 1) de la vista explosionada. No persiste nada. */
   setExplosion(factor, articulaciones) {
     this.explosion = { factor, articulaciones };
@@ -949,6 +971,7 @@ export class ForjaViewer {
 
   render() {
     this._situarEtiquetasCotas();
+    this.alPintar?.(); // el cubo de vistas sigue a la cámara
     const d = this._division;
     if (!d) {
       this.renderer.render(this.scene, this.camera);

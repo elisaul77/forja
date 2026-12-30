@@ -2,7 +2,7 @@
 tipo: guia
 titulo: Historial, deshacer, ramas, comparar y fusionar
 estado: vigente
-revisado: 2026-12-08
+revisado: 2026-12-30
 fuentes: app/ramas.py, app/fusion.py, app/historial_grafo.py, app/git_store.py, app/deshacer.py, app/incorporar.py, app/web/static/js/historial2.js, app/web/static/js/ramas.js
 ---
 # Historial y ramas
@@ -16,6 +16,8 @@ Volver atrás cualquier cambio aceptado, probar variantes en ramas de diseño, c
 Cada documento es un repositorio git propio ([ADR 0014](../../decisions/0014-git-como-historial.md)). `main` conserva las instantáneas «antes del cambio» de siempre (`leer_historial`, `restaurar`). Cada rama guarda en cada paso el estado completo: geometría, parámetros, notas, sólidos, materiales, ensamble y el texto del script. Las notas siguen a sus caras entre reconstrucciones.
 
 ## Pasos
+
+Para ver cómo ha cambiado una pieza, pulsa **Viajar en el tiempo** (barra de abajo o tecla Y): arrastra la línea, usa las flechas o pulsa **Reproducir**. **Comparar con hoy** enfrenta esa versión con la actual y **Volver a esta versión** la recupera como un paso nuevo, sin borrar nada. Para ramas, fusiones y detalles:
 
 1. Abre la pestaña **Historial**: un grafo con carriles de color por rama, tarjetas con miniatura, autor, fecha relativa y chips de cambio. Filtra por pieza (al seleccionarla en el visor), por autor, por rama o con **Solo hitos**.
 2. Abre un paso para ver las piezas tocadas (cada una con su botón de restaurar), los parámetros antes y después, y el visor **Antes / después** con vista dividida y deslizador, o superpuesta. Puedes comparar con el actual, restaurar todo, crear una rama o marcar un hito.

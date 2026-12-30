@@ -85,6 +85,14 @@
   --fj-mordaza:       #6f93a8;   /* Por donde está sujeta */
   --fj-laton:         #c9a24b;   /* Boquilla */
   --fj-carcasa:       #2a2728;   /* Cabezal */
+  --fj-cobre:         #b8694a;   /* Metales del almacén (ADR 0048) */
+  --fj-pavonado:      #4b535f;
+  --fj-bronce:        #94683c;
+  --fj-cardenillo:    #5f9a83;
+  --fj-plata:         #e4e2dd;
+  --fj-oxido:         #6b3a24;   /* Papelera: chatarra */
+  --fj-balda:         #4d4742;
+  --fj-pared:         #2b2827;
   --fj-vidrio:        color-mix(in oklab, var(--fj-surface) 74%, transparent);   /* Mandos sobre el visor */
   --fj-vidrio-borde:  color-mix(in oklab, var(--fj-ink-1) 9%, transparent);
   --fj-toque:         color-mix(in oklab, var(--fj-ink-1) 7%, transparent);      /* Hover */

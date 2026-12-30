@@ -1,6 +1,7 @@
 import { poseDeltas, validateMotionAssembly } from "./assembly-motion.js?v=20261208";
 import { overlapPairs, transformedBounds } from "./motion-overlaps.js?v=20261208";
 import { springForce } from "./motion-physics.js?v=20261208";
+import { nombreHumano } from "./mover-core.js?v=20261208";
 import { interpolateTracks } from "./motion-tracks.js?v=20261208";
 
 function make(tag, className, text) {
@@ -40,8 +41,7 @@ export class AnimationView {
 
     this.panel = make("section", "fj-animation");
     this.panel.setAttribute("aria-label", "Vista de animación");
-    this.panel.append(make("h3", "", "Movimiento del ensamble"));
-    this.hint = make("p", "fj-animation__hint");
+        this.hint = make("p", "fj-animation__hint");
     this.panel.append(this.hint);
     const jointLabel = make("label", "fj-animation__field", "Articulación");
     this.jointSelect = make("select", "fj-select");
@@ -98,13 +98,11 @@ export class AnimationView {
     this.checkButton.onclick = () => this.checkPosition();
     this.checkResult = make("p", "fj-animation__check");
     this.checkResult.setAttribute("role", "status");
-    this.panel.append(this.checkButton, this.checkResult);
     this.motionButton = make("button", "fj-btn", "Reproducir con contacto");
     this.motionButton.type = "button";
     this.motionButton.onclick = () => this.checkMotion();
     this.motionResult = make("p", "fj-animation__check");
     this.motionResult.setAttribute("role", "status");
-    this.panel.append(this.motionButton, this.motionResult);
     this.spring = make("details", "fj-animation__spring");
     this.spring.append(make("summary", "", "Resorte de compresión (opcional)"));
     const springFields = make("div", "fj-animation__spring-fields");
@@ -125,11 +123,17 @@ export class AnimationView {
     this.springResult = make("p", "fj-animation__check");
     this.spring.append(springFields, this.springResult);
     for (const input of [this.stiffness, this.referenceForce, this.springDirection]) input.oninput = () => this.updateSpring();
-    this.panel.append(this.spring);
     this.state = make("p", "fj-animation__state");
     this.screen = make("p", "fj-animation__screen");
-    this.panel.append(this.state, this.screen,
+    playback.append(this.state);
+    // Lo que casi nunca hace falta espera plegado: el reproductor es lo primero.
+    this.fino = make("details", "fj-animation__fino");
+    this.fino.append(make("summary", "", "Buscar choques y calcular el resorte"));
+    const botones = make("div", "fj-animation__botones");
+    botones.append(this.checkButton, this.motionButton);
+    this.fino.append(botones, this.checkResult, this.motionResult, this.screen, this.spring,
       make("p", "fj-animation__disclaimer", "Los cuerpos son rígidos. «Reproducir con contacto» examina 13 posiciones y se detiene antes del primer choque nuevo observado; puede haber choques entre muestras. No calcula fuerzas de contacto, rozamiento, flexión ni inercia."));
+    this.panel.append(this.fino);
     this.jointSelect.onchange = () => this.selectJoint();
     this.from.onchange = () => { this.pause(); this.motionLimit = 1; this.motionResult.textContent = ""; this.setFraction(0); };
     this.to.onchange = () => { this.pause(); this.motionLimit = 1; this.motionResult.textContent = ""; this.setFraction(0); };
@@ -150,7 +154,7 @@ export class AnimationView {
     this.jointSelect.replaceChildren();
     for (const joint of data?.articulaciones ?? []) {
       if (joint.tipo === "fijo") continue;
-      const option = make("option", "", `${joint.id} · ${joint.tipo === "giro" ? "giro" : "deslizamiento"}`);
+      const option = make("option", "", nombreHumano(joint.id));
       option.value = joint.id;
       this.jointSelect.append(option);
     }
@@ -161,7 +165,7 @@ export class AnimationView {
       const row = make("div", "fj-animation__multi-row");
       const label = make("label", "fj-animation__multi-name");
       const enabled = make("input", ""); enabled.type = "checkbox";
-      label.append(enabled, document.createTextNode(` ${joint.id} (${joint.tipo === "giro" ? "°" : "mm"})`));
+      label.append(enabled, document.createTextNode(` ${nombreHumano(joint.id)}, ${joint.tipo === "giro" ? "grados" : "mm"}`));
       const from = make("input", "fj-input"); from.type = "number"; from.step = "any";
       const to = make("input", "fj-input"); to.type = "number"; to.step = "any";
       for (const input of [from, to]) { input.min = String(joint.limites[0]); input.max = String(joint.limites[1]); }
@@ -443,7 +447,7 @@ export class AnimationView {
       mesh.updateMatrixWorld(true);
     }
     this.viewer.render();
-    this.state.textContent = `${Object.entries(tracks).map(([id]) => `${id}: ${targetValues[id].toFixed(2)}`).join(" · ")} · ${Math.round(this.fraction * 100)} %`;
+    this.state.textContent = Object.entries(tracks).map(([id]) => `${targetValues[id].toLocaleString("es", { maximumFractionDigits: 1 })}${this.assembly.articulaciones.find(j => j.id === id)?.tipo === "giro" ? "°" : " mm"}`).join(", ");
     this.updateSpring();
     if (analyze) {
       const overlaps = this.overlapPairs();
