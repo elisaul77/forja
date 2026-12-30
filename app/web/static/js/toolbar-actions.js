@@ -247,6 +247,8 @@ export const ACCIONES = [
   listo({ id: 'ens-reproducir', etiqueta: 'Reproducir movimiento', pestana: 'ensamble', grupo: 'Movimiento', icono: 'play',
     requiere: DOC, tooltip: 'Reproduce la animación del ensamble.',
     ejecutar: (c) => { const e = c.entrada(); if (!e) return; e.animation.play(); } }),
+  listo({ id: 'ens-vida', etiqueta: 'Dar vida', pestana: 'ensamble', grupo: 'Movimiento', icono: 'gears', atajo: 'D', requiere: DOC,
+    tooltip: 'Encuentra solo los ejes y las rótulas y mueve el conjunto por contacto: cógelo, cuélgalo o ponle un motor.', ejecutar: (c) => c.entrada()?.acciones.vida.click() }),
   listo({ id: 'ens-comprobar', etiqueta: 'Comprobar posición', pestana: 'ensamble', grupo: 'Movimiento', icono: 'check',
     tooltip: 'Abre el panel Ensamble para comprobar choques y contactos.', ejecutar: (c) => c.panel('ensamble') }),
   listo({ id: 'ens-biblioteca', etiqueta: 'Insertar pieza', pestana: 'ensamble', grupo: 'Piezas', icono: 'library',

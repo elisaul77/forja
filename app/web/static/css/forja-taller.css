@@ -158,6 +158,33 @@ body { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiase
 .fj-prueba__cuanto .fj-impresion__barra { width: clamp(120px, 18vw, 240px); }
 .fj-prueba.is-en-obra.is-quieta .fj-impresion__fila:not(:hover):not(:has(:focus-visible)) > :not(.fj-impresion__nota) { opacity: 1; }
 .fj-prueba [hidden] { display: none !important; }
+/* Dar vida (ADR 0051): la ficha de la pieza señalada y lo que Forja ha visto. */
+.fj-impresion.fj-prueba.fj-vida.is-quieta .fj-impresion__fila:not(:hover):not(:has(:focus-visible)) > :not(.fj-impresion__nota) { opacity: 1; }
+.fj-vida__cartel {
+  position: absolute; top: 0; left: 0; display: grid; gap: 2px; max-width: 280px; padding: var(--fj-space-2) var(--fj-space-3);
+  background: var(--fj-vidrio); border: 1px solid var(--fj-vidrio-borde); border-radius: var(--fj-r-md); box-shadow: var(--fj-shadow-md);
+  -webkit-backdrop-filter: var(--fj-desenfoque); backdrop-filter: var(--fj-desenfoque); font-size: var(--fj-text-sm); color: var(--fj-ink-2); pointer-events: none; will-change: transform;
+}
+.fj-vida__cartel.is-elegida { pointer-events: auto; }
+.fj-vida__cartel strong { color: var(--fj-ink-1); font-weight: 600; overflow-wrap: anywhere; }
+.fj-vida__acciones { display: flex; flex-wrap: wrap; gap: var(--fj-space-1); margin-top: var(--fj-space-1); }
+.fj-vida__acciones .fj-btn { height: 28px; padding: 0 var(--fj-space-2); background: var(--fj-toque); border-color: transparent; font-size: var(--fj-text-xs); }
+.fj-vida__lado {
+  position: absolute; top: 64px; right: var(--fj-space-4); width: min(290px, 34vw); max-height: calc(100% - 300px); overflow: auto; display: grid; gap: var(--fj-space-4); pointer-events: auto;
+  font-size: var(--fj-text-sm); color: var(--fj-ink-2);
+}
+.fj-vida__lado h3 { margin: 0 0 var(--fj-space-2); color: var(--fj-ink-1); font-size: var(--fj-text-sm); font-weight: 600; }
+.fj-vida__lado ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.fj-vida__avisos button { width: 100%; padding: var(--fj-space-2); border: 0; border-radius: var(--fj-r-sm); background: var(--fj-vidrio); color: var(--fj-ink-2); font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
+.fj-vida__avisos button:hover { background: var(--fj-surface); color: var(--fj-ink-1); }
+.fj-vida__marchas dl { display: grid; gap: var(--fj-space-1); margin: 0; }
+.fj-vida__marchas dl > div { display: flex; justify-content: space-between; gap: var(--fj-space-3); }
+.fj-vida__marchas dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fj-vida__marchas dd { margin: 0; flex: none; color: var(--fj-ink-1); font-variant-numeric: tabular-nums; }
+@container fjvp (max-width: 700px) {
+  .fj-vida__lado { left: var(--fj-space-3); right: var(--fj-space-3); width: auto; max-height: 24vh; }
+  .fj-vida__marchas { display: none; }
+}
 @keyframes fj-asomar { from { opacity: 0; transform: translateY(14px); } }
 
 @container fjvp (max-width: 700px) {

@@ -390,6 +390,7 @@ const VERBOS = [
 
 // Frases que no cambian la pieza: llevan a algo que Forja ya sabe hacer.
 const ATAJOS = [
+  ['ens-vida', /(que|como|si) (se )?(muev|gir|funcion)|\bmueve(lo|la)\b|dar(le)? vida|cobr.*vida|\bmotor\b|engran|\bcuelga|mecanism|se (traba|atasca)/],
   ['insp-aligerar', /aliger|quita(r|le)? (peso|material)|menos (peso|material|filamento)|mas liger|ahorra.*(material|filamento)|(lo que|material).*sobr/],
   ['insp-prueba', /romp|resist|aguant|fuerte|\bpeso\b.*soport|soporta/],
   ['imp-simular', /(simul|cuanto|ver).*(impr|tarda)|cuanto.*(filamento|material|gasta)|tarda|capa a capa/],
