@@ -96,6 +96,9 @@
 .fj-tiempo .fj-impresion__fila > .fj-btn--primary:not(:disabled) { background: var(--fj-accent); border-color: transparent; color: var(--fj-on-accent, #1a0f08); }
 
 .fj-tiempo .fj-impresion__fila > .fj-btn--primary:disabled { background: var(--fj-vidrio); border-color: transparent; color: var(--fj-ink-3); }
+/* El fondo de carga de las fichas taparía la pieza. */
+.fj-tiempo.is-cargando { background: none; animation: none; }
+.fj-impresion.fj-tiempo.is-cargando.is-quieta .fj-impresion__fila:not(:hover):not(:has(:focus-visible)) { opacity: 1; }
 .fj-tiempo.is-cargando .fj-tiempo__que { animation: fj-espera 900ms ease-in-out infinite alternate; }
 @keyframes fj-espera { to { opacity: .45; } }
 

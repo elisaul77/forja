@@ -28,6 +28,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
+import aparte
 import assemblies
 import design_state
 import disposiciones
@@ -226,6 +227,18 @@ def percibir_documento(
     return salida
 
 
+def _medir(doc_id: str, revision: str | None, ruta, entradas, calcular):
+    try:
+        return medidas.obtener(
+            doc_id, revision, lambda: (formas.cargar(doc_id, ruta), entradas),
+            lambda: documents._revisiones.get(doc_id), calcular,
+        )
+    except medidas.RevisionCambiada as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except medidas.SinTiempo as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 @router.get("/documentos/{doc_id}/medidas")
 def medidas_documento(
     doc_id: str,
@@ -256,7 +269,9 @@ def medidas_documento(
             detail="medidas solo esta disponible para documentos STEP/script (no malla STL)",
         )
     # Same per-document lock as parametros/notes writers: a parameter rebuild
-    # cannot interleave with this read of the same STEP and sidecar files.
+    # cannot interleave with this read of the same STEP and sidecar files. A big
+    # document is measured outside it (ADR 0049): what guards that read is the
+    # revision, compared again at the end.
     with parametros.bloqueo(doc_id):
         revision = documents._revisiones.get(doc_id)
         entradas = solids.cargar(doc_id)
@@ -265,16 +280,14 @@ def medidas_documento(
                 status_code=400,
                 detail="este documento no tiene desglose de solidos (solidos.json ausente)",
             )
-        try:
-            datos, desde_cache = medidas.obtener(
-                doc_id,
-                revision,
-                lambda: (formas.cargar(doc_id, ruta), entradas),
-                lambda: documents._revisiones.get(doc_id),
-            )
-        except medidas.RevisionCambiada as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
         valores = parametros.cargar(doc_id)["valores"]
+        grande = aparte.pesa(ruta.stat().st_size)
+        if not grande:
+            datos, desde_cache = _medir(doc_id, revision, ruta, entradas, None)
+    if grande:
+        with medidas.turno(doc_id):
+            datos, desde_cache = _medir(
+                doc_id, revision, ruta, entradas, lambda: medidas.calcular_aparte(str(ruta), entradas))
 
     response.headers["X-Forja-Revision"] = revision or ""
     response.headers["X-Forja-Cache"] = "hit" if desde_cache else "miss"

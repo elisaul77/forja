@@ -66,6 +66,8 @@ test("textos en español: estados, distancias a 3 decimales y avisos de cálculo
   const incompleto = lineasResumen({ ...DATOS, completo: false, nombres_inciertos: true });
   assert.match(incompleto[1], /tope de 500 comprobaciones/);
   assert.equal(incompleto[2], "Nombres de sólido inciertos.");
+  const grande = lineasResumen({ ...DATOS, completo: false, calculos: 120, candidatos: 310 });
+  assert.match(grande[1], /120 de 310 parejas/);
 });
 
 test("los nombres de sólido se pintan como texto, nunca como HTML", () => {

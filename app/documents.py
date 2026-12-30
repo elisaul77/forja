@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+import aparte
 import assemblies
 import avisos
 import auth
@@ -1531,11 +1532,16 @@ def _listar_cotas_de_fuente(
 
 
 @router.get("/documentos/{doc_id}/cotas")
-def obtener_cotas(doc_id: str) -> dict[str, Any]:
+def obtener_cotas(doc_id: str, ligera: bool = Query(default=False)) -> dict[str, Any]:
     """Cotas vivas (F23a, ADR-0023): the plan's drawn dimensions, each with
     `operacion: "parametro"` (editable: `POST .../cotas/aplicar` or the MCP
     `parametros` tool with `cotas`) or `solo_lectura: true` and `razon`.
-    `revision` is the revision the listing belongs to; token-free read."""
+    `revision` is the revision the listing belongs to; token-free read.
+    `ligera` (the viewer, ADR 0049): a big document answers `pesada: true` at once,
+    without drawing the sheet."""
+    ruta = _files.get(doc_id)
+    if ligera and ruta is not None and ruta.exists() and aparte.pesa(ruta.stat().st_size):
+        return {"revision": _revisiones.get(doc_id), "cotas": [], "pesada": True}
     fuente, piezas, parametros_plano, revision, nombre = _cargar_fuente_plano(doc_id)
     return _listar_cotas_de_fuente(doc_id, fuente, piezas, parametros_plano, revision, nombre)
 

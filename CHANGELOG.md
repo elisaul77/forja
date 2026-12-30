@@ -9,6 +9,9 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Fixed
 
+- Abrir una pieza grande ya no deja a Forja sin contestar: medir las piezas de un conjunto y reconstruir una versión antigua se calculan en un proceso aparte, con tiempo límite. Lo que no da tiempo a medir se dice (ADR 0049).
+- Viajar en el tiempo se abre al momento también en piezas grandes: solo trae la versión que se pide y las ya vistas quedan guardadas.
+- En piezas grandes, las cotas del plano se leen al pulsar un botón y no solas.
 - La herramienta `parametros` espera a los scripts lentos (hasta 180 s) en vez de responder con un error a los 40 s cuando el cambio sí se aplicaba.
 - El plazo de un script en el sandbox cuenta desde que empieza a correr y no desde que llega: la espera del turno ya no se descuenta, y si el sandbox sigue ocupado tras esa espera se responde «sandbox ocupado» sin ejecutar nada (ADR 0034).
 - Cancelar el diálogo de la clave ya no envía la petición; los paneles lo muestran como un aviso neutro y no como error.

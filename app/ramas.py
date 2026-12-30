@@ -24,6 +24,7 @@ count and (only for the pieces that pass those) same face count ⇒ equal.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -40,6 +41,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+import aparte
 import assemblies
 import auth
 import avisos as _avisos
@@ -51,7 +53,7 @@ import mallas
 import materiales
 import notes
 import parametros
-import piece_mesh
+import ramas_malla
 import revision as revision_mod
 import solids
 import versioning
@@ -593,12 +595,17 @@ def comparar(doc_id: str, a: str, b: str) -> dict[str, Any]:
 # ------------------------------------------------------------ malla de un paso
 
 _CACHE_COMPARAR = documents.DOCUMENTOS_DIR / ".cache" / "comparar"
-_MAX_CACHE_POR_DOC = 8
+# Viajar en el tiempo (ADR 0048) recorre hasta 60 versiones: con menos sitio, cada viaje
+# las reconstruía. El tope que manda con piezas grandes es el de bytes.
+_MAX_CACHE_POR_DOC = 60
+_MAX_BYTES_POR_DOC = 400 * 2**20
+_LIMITE_VERSION_S = 180
 
 
 def malla_de_paso(doc_id: str, referencia: str) -> tuple[bytes, str]:
     """FJP1 piece bundle of the geometry stored in a step (for the overlay
-    view), cached on disk by revision. Lock-free."""
+    view), cached on disk by revision. Lock-free. A big one is built in
+    another process, so that nobody waits for it but who asked (ADR 0049)."""
     sha = git_store.resolver(doc_id, referencia)
     archivos = git_store.leer(doc_id, sha)
     geo = next((n for n in archivos if n.lower().endswith((".step", ".stp", ".stl"))), None)
@@ -608,32 +615,73 @@ def malla_de_paso(doc_id: str, referencia: str) -> tuple[bytes, str]:
                                 [("solidos.json", archivos.get("solidos.json"))])
     destino = _CACHE_COMPARAR / f"{doc_id}.{rev}.v{documents._VERSION_MALLA}.piezas"
     if destino.is_file():
-        return destino.read_bytes(), rev
-    from kernel import b123d_kernel, mesh
+        return _usar(destino), rev
+    entradas = _json(archivos, "solidos.json")
     with tempfile.TemporaryDirectory() as tmp:
         camino = Path(tmp) / geo
         camino.write_bytes(archivos[geo])
-        if geo.lower().endswith(".stl"):
-            tri = mesh.load_stl(camino)
-            info = mesh.analyze_stl_path(camino)
-            contenido = piece_mesh.from_stl(tri, bbox=list(info.bbox), volume=info.volumen)
+        if aparte.pesa(len(archivos[geo])):
+            with _una_vez(destino.name):
+                if destino.is_file():  # otra petición igual acaba de hacerla
+                    return _usar(destino), rev
+                hecha = Path(tmp) / "version.piezas"
+                encargo = {"ruta": str(camino), "entradas": entradas, "destino": str(hecha)}
+                try:
+                    for _ in aparte.correr("version", encargo, _LIMITE_VERSION_S):
+                        pass
+                except aparte.Agotado as exc:
+                    raise ValueError("Esta versión es demasiado grande para reconstruirla") from exc
+                except RuntimeError as exc:
+                    raise ValueError("No se pudo reconstruir esta versión") from exc
+                contenido = hecha.read_bytes()
+                _guardar_paso(doc_id, destino, contenido)
         else:
-            forma = b123d_kernel.import_from_step(camino)
-            info = b123d_kernel.analyze(forma)
-            entradas = _json(archivos, "solidos.json")
-            contenido = piece_mesh.from_step(forma, entradas, metadata_available=entradas is not None,
-                                             bbox=list(info.bbox), volume=info.volumen)
+            contenido = ramas_malla.construir(camino, entradas)
+            _guardar_paso(doc_id, destino, contenido)
+    return contenido, rev
+
+
+_en_curso: dict[str, tuple[threading.Lock, int]] = {}
+_en_curso_lock = threading.Lock()
+
+
+@contextlib.contextmanager
+def _una_vez(clave: str):
+    """Two requests for the same version build it once: the second one waits for the first."""
+    with _en_curso_lock:
+        candado, esperan = _en_curso.get(clave, (threading.Lock(), 0))
+        _en_curso[clave] = (candado, esperan + 1)
+    try:
+        with candado:
+            yield
+    finally:
+        with _en_curso_lock:
+            candado, esperan = _en_curso.pop(clave)
+            if esperan > 1:
+                _en_curso[clave] = (candado, esperan - 1)
+
+
+def _usar(guardada: Path) -> bytes:
+    contenido = guardada.read_bytes()
+    with contextlib.suppress(OSError):
+        os.utime(guardada)  # la que se mira es la última que se borra
+    return contenido
+
+
+def _guardar_paso(doc_id: str, destino: Path, contenido: bytes) -> None:
     try:
         _CACHE_COMPARAR.mkdir(parents=True, exist_ok=True)
         tmp_dest = destino.with_name(destino.name + f".tmp{os.getpid()}")
         tmp_dest.write_bytes(contenido)
         os.replace(tmp_dest, destino)
-        viejos = sorted(_CACHE_COMPARAR.glob(f"{doc_id}.*.piezas"), key=lambda p: p.stat().st_mtime)
-        for viejo in viejos[:-_MAX_CACHE_POR_DOC]:
-            viejo.unlink(missing_ok=True)
+        recientes = sorted(_CACHE_COMPARAR.glob(f"{doc_id}.*.piezas"), key=lambda p: p.stat().st_mtime, reverse=True)
+        bytes_ = 0
+        for i, guardada in enumerate(recientes):
+            bytes_ += guardada.stat().st_size
+            if i and (i >= _MAX_CACHE_POR_DOC or bytes_ > _MAX_BYTES_POR_DOC):
+                guardada.unlink(missing_ok=True)
     except OSError:
         logger.warning("no se pudo guardar la malla de comparar de %s", doc_id)
-    return contenido, rev
 
 
 def borrar_cache(doc_id: str) -> None:

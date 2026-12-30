@@ -111,8 +111,8 @@ async function mensajeDeError(resp, porDefecto) {
 }
 
 /** `{revision, cotas}` del documento (lectura token-free). */
-export async function obtenerCotas(id) {
-  const resp = await fetch(`/documentos/${id}/cotas`);
+export async function obtenerCotas(id, { ligera = false } = {}) {
+  const resp = await fetch(`/documentos/${id}/cotas${ligera ? "?ligera=true" : ""}`);
   if (!resp.ok) {
     const error = new Error(await mensajeDeError(resp, "no se pudieron leer las cotas"));
     error.estado = resp.status;
@@ -191,7 +191,7 @@ function crearFila(cota, alAplicar) {
  * `alListar(etiquetas)` (opcional, F23b) recibe las etiquetas del visor de la lectura vigente.
  * Un 409 vuelve a leer el listado; una respuesta de una lectura ya superada se descarta.
  */
-export async function renderizarCotas(contenedor, docId, alAplicar, alListar = null) {
+export async function renderizarCotas(contenedor, docId, alAplicar, alListar = null, { ligera = true } = {}) {
   generacion += 1;
   const generacionPropia = generacion;
   contenedor.textContent = "";
@@ -206,7 +206,7 @@ export async function renderizarCotas(contenedor, docId, alAplicar, alListar = n
 
   let datos;
   try {
-    datos = await obtenerCotas(docId);
+    datos = await obtenerCotas(docId, { ligera });
   } catch (err) {
     if (!esGeneracionVigente(generacionPropia, generacion)) return;
     if (err.estado === 400) {
@@ -220,6 +220,17 @@ export async function renderizarCotas(contenedor, docId, alAplicar, alListar = n
     return;
   }
   if (!esGeneracionVigente(generacionPropia, generacion)) return;
+  if (datos.pesada) {
+    // Dibujar el plano de una pieza grande ocupa a Forja un rato: que lo decida quien mira.
+    estado.textContent = "En una pieza tan grande, leer las cotas del plano tarda.";
+    const leer = document.createElement("button");
+    leer.type = "button";
+    leer.className = "fj-btn";
+    leer.textContent = "Leer las cotas";
+    leer.addEventListener("click", () => { leer.disabled = true; void renderizarCotas(contenedor, docId, alAplicar, alListar, { ligera: false }); });
+    contenedor.appendChild(leer);
+    return;
+  }
   alListar?.(etiquetasFlotantes(datos.cotas));
   if (datos.cotas.length === 0) {
     estado.textContent = "Este documento no tiene cotas que dibujar.";

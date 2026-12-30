@@ -33,7 +33,9 @@ export function lineasResumen(datos) {
   const n = datos.solidos;
   const lineas = [`${n} ${n === 1 ? "pieza" : "piezas"}, ${datos.choques ? `${datos.choques} ${datos.choques === 1 ? "choque" : "choques"}` : "nada choca"}`];
   if (!datos.completo) {
-    lineas.push(`Cálculo incompleto: se alcanzó el tope de ${datos.tope_calculos} comprobaciones.`);
+    lineas.push(datos.candidatos > datos.calculos
+      ? `Medidas ${datos.calculos} de ${datos.candidatos} parejas cercanas. Las demás son demasiado complejas para medirlas aquí.`
+      : `Cálculo incompleto: se alcanzó el tope de ${datos.tope_calculos} comprobaciones.`);
   }
   if (datos.nombres_inciertos) lineas.push("Nombres de sólido inciertos.");
   return lineas;
@@ -68,7 +70,7 @@ export function renderizarMedidas(contenedor, estado, doc = globalThis.document)
   contenedor.classList.toggle("is-obsoleto", estado.tipo === "listo" && estado.obsoleto);
 
   if (estado.tipo === "cargando") {
-    hijos.push(nodo(doc, "p", "fj-medidas__aviso", "Calculando medidas…"));
+    hijos.push(nodo(doc, "p", "fj-medidas__aviso", "Calculando medidas… En un conjunto grande tarda menos de un minuto, y puedes seguir trabajando."));
   } else if (estado.tipo === "error") {
     hijos.push(nodo(doc, "p", "fj-medidas__aviso fj-medidas__aviso--error", estado.mensaje));
   } else {

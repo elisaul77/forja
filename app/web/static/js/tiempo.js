@@ -15,6 +15,7 @@ import { MAX_VERSIONES, conMiniatura, motivo, paso, puntoEn, tramo } from "./tie
 const MAX_MEMORIA = 400e6; // bytes de mallas guardadas; al pasarse se sueltan las más lejanas
 const FORJA = 1.6;
 const PAUSA = 1.1;
+const LENTA_MS = 1500; // a partir de aquí no se piden versiones que nadie ha pedido ver
 const RUIDO = `
   uniform float uK, uLado, uBase, uAltura; varying vec3 vMundoT;
   float azar(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -70,7 +71,10 @@ export async function viajar(entrada, { avisar } = {}) {
   if (!escenario) return;
   const { taller, scene } = viewer;
   const total = versiones.length;
-  const url = (sha) => `/documentos/${encodeURIComponent(ficha.id)}/comparar/malla?ref=${encodeURIComponent(sha)}`;
+  const ruta = `/documentos/${encodeURIComponent(ficha.id)}`;
+  // La de hoy es la que ya se estaba viendo: no hay que reconstruirla.
+  const url = (i) => (i === total - 1 ? `${ruta}/malla?componentes=true` : `${ruta}/comparar/malla?ref=${encodeURIComponent(versiones[i].sha)}`);
+  let lenta = false; // la última versión tardó: las demás, solo cuando se vaya a ellas
   let vivo = true;
 
   // ---------------- Mallas ----------------
@@ -78,9 +82,13 @@ export async function viajar(entrada, { avisar } = {}) {
   const colorDe = (nombre) => { const c = viewer.pieces.get(nombre)?.mesh.material.color; return c ? c : acero; };
   const guardadas = new Map(); // índice → Promise<{ posiciones, colores, caja, piezas }>
   const listas = new Map();
+  const esperas = new Map(); // índice → cuándo se pidió
   const cargar = (i) => {
     if (!guardadas.has(i)) {
-      const p = cargarPaquete(url(versiones[i].sha)).then(({ piezas }) => {
+      const empezo = performance.now();
+      esperas.set(i, empezo);
+      const p = cargarPaquete(url(i)).then(({ piezas }) => {
+        if (i !== total - 1) lenta = performance.now() - empezo > LENTA_MS;
         const n = piezas.reduce((s, x) => s + x.triangulos, 0);
         const posiciones = new Float32Array(n * 9);
         const colores = new Float32Array(n * 3); // uno por triángulo
@@ -94,9 +102,10 @@ export async function viajar(entrada, { avisar } = {}) {
         const lista = { posiciones, colores, caja: cajaDe(piezas), piezas: piezas.map((x) => ({ nombre: x.nombre, volumen: x.volumen, min: x.caja.min.toArray(), max: x.caja.max.toArray() })) };
         listas.set(i, lista);
         aligerarMemoria(i);
+        if (vivo) { retratar(i, lista); if (Math.abs(i - punto) <= 1) pintar(); }
         return lista;
       });
-      p.catch(() => guardadas.delete(i));
+      p.catch(() => guardadas.delete(i)).finally(() => esperas.delete(i));
       guardadas.set(i, p);
     }
     return guardadas.get(i);
@@ -130,6 +139,7 @@ export async function viajar(entrada, { avisar } = {}) {
     grupo.add(m);
     return m;
   });
+  grupo.visible = false;
   scene.add(grupo);
 
   const normales = (g) => { g.computeVertexNormals(); return g; };
@@ -144,6 +154,26 @@ export async function viajar(entrada, { avisar } = {}) {
     malla.visible = de.length > 0;
   }
 
+  /** Una versión sola, sin esperar a la de al lado. */
+  async function ponerSola(i) {
+    const clave = `=${i}`;
+    pedido = clave;
+    if (clave === puesto) return true;
+    const lista = listas.get(i) ?? await esperando(cargar(i), clave);
+    if (!vivo || pedido !== clave) return false;
+    const n = lista.posiciones.length / 9;
+    vestir(mallas[0], { posiciones: lista.posiciones, de: Uint32Array.from({ length: n }, (_, t) => t) }, lista.colores);
+    mallas[1].visible = mallas[2].visible = false;
+    puesto = clave;
+    return true;
+  }
+
+  async function esperando(promesa, clave) {
+    escenario.capa.classList.add("is-cargando");
+    try { return await promesa; }
+    finally { if (pedido === clave) escenario.capa.classList.remove("is-cargando"); }
+  }
+
   /** Deja puesto el tramo entre dos versiones. Devuelve false si se pidió otro mientras tanto. */
   let puesto = "";
   let pedido = "";
@@ -151,10 +181,8 @@ export async function viajar(entrada, { avisar } = {}) {
     const clave = `${desde}>${hasta}`;
     pedido = clave;
     if (clave === puesto) return true;
-    if (!listas.has(desde) || !listas.has(hasta)) escenario.capa.classList.add("is-cargando");
-    let a; let b;
-    try { [a, b] = await Promise.all([cargar(desde), cargar(hasta)]); }
-    finally { if (pedido === clave) escenario.capa.classList.remove("is-cargando"); }
+    const dos = Promise.all([cargar(desde), cargar(hasta)]);
+    const [a, b] = listas.has(desde) && listas.has(hasta) ? await dos : await esperando(dos, clave);
     if (!vivo || pedido !== clave) return false;
     const cambio = paso(a.posiciones, b.posiciones);
     vestir(mallas[0], cambio.quedan, b.colores);
@@ -175,17 +203,21 @@ export async function viajar(entrada, { avisar } = {}) {
   let marcha = false;
   let reloj = 0;
   let meta = null;
+  let salto = null; // de una versión a otra cualquiera, sin pasar por las de en medio: { de, a, k, listo }
+  let enPie = total - 1; // la última que se ha visto entera
   const cerca = () => (hoy ? hoy.desde : Math.round(punto));
 
   async function situar(p) {
     punto = Math.min(total - 1, Math.max(0, p));
     pintar();
     const { desde, hasta, k } = tramo(punto, total);
-    try { if (!await poner(desde, hasta)) return; }
-    catch (err) { nota.classList.add("is-aviso"); nota.textContent = `No se pudo traer esa versión: ${mensajeFallo(err)}`; parar(); return; }
-    if (hoy) return;
+    const sola = k > 1 - 1e-6 && !listas.has(desde) ? hasta : k < 1e-6 && !listas.has(hasta) ? desde : null;
+    try { if (!await (sola === null ? poner(desde, hasta) : ponerSola(sola))) return; }
+    catch (err) { noLlego(err); parar(); return; }
+    if (hoy || salto) return;
     const ahora = tramo(punto, total); // pudo moverse mientras llegaba
     comun.uK.value = ahora.desde === desde && ahora.hasta === hasta ? ahora.k : k;
+    if (Math.abs(punto - Math.round(punto)) < 1e-6) enPie = Math.round(punto);
     encajar(comun.uK.value < 0.5 ? desde : hasta);
     taller.sombraSucia();
     if (!animando()) taller.pintar();
@@ -213,7 +245,7 @@ export async function viajar(entrada, { avisar } = {}) {
     mira.radio += (quiere.radio - mira.radio) * k;
     if (!seca) theta += dt * 0.16;
     const { clientWidth: w, clientHeight: h } = contenedor;
-    const { distancia } = calcularEncuadre({ fov: viewer.camera.fov, aspecto: w / h, radio: mira.radio * (w < h ? 0.86 : 0.9) });
+    const { distancia } = calcularEncuadre({ fov: viewer.camera.fov, aspecto: w / h, radio: mira.radio * (w < h ? 0.86 : 1) });
     const phi = 1.12;
     viewer.controls.target.copy(mira.centro);
     viewer.camera.position.set(Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), Math.cos(phi)).multiplyScalar(distancia).add(mira.centro);
@@ -261,7 +293,7 @@ export async function viajar(entrada, { avisar } = {}) {
         lienzo.setAttribute("aria-hidden", "true");
         b.append(lienzo);
       }
-      b.addEventListener("click", () => ir(i));
+      b.addEventListener("click", () => void ir(i));
       return b;
     }));
   }
@@ -279,6 +311,16 @@ export async function viajar(entrada, { avisar } = {}) {
     g.dispose();
   }
 
+  // Mientras se reconstruye la que se ha pedido, se dice cuánto lleva: medio minuto en silencio parece un fallo.
+  const avisoEspera = setInterval(() => {
+    const desde = esperas.get(cerca());
+    const s = desde === undefined ? 0 : Math.round((performance.now() - desde) / 1000);
+    if (s < 1 || !escenario.capa.classList.contains("is-cargando")) return;
+    pintada = null;
+    nota.classList.remove("is-aviso");
+    nota.textContent = `Reconstruyendo la versión ${cerca() + 1}, ${s} s. Solo tarda la primera vez: después queda guardada`;
+  }, 1000);
+
   let pintada = -1;
   function pintar() {
     const i = cerca();
@@ -292,9 +334,11 @@ export async function viajar(entrada, { avisar } = {}) {
     barra.setAttribute("aria-valuetext", `Versión ${i + 1} de ${total}, ${fechaRelativa(v.fecha)}`);
     [...paradas.children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
     if (esta && (antes || i === 0)) titular.textContent = describirCambio(i === 0 ? null : antes.piezas, esta.piezas).texto.replace(/\.$/, "");
-    else titular.textContent = `Versión ${i + 1}`;
-    const razon = motivo(v.mensaje);
-    cuando.textContent = [razon, `${autor(v.autor).texto}, ${fechaRelativa(v.fecha) || "sin fecha"}`].filter(Boolean).join(". ");
+    const razon = motivo(v.mensaje).replace(/\.+$/, "");
+    const sinComparar = !(esta && (antes || i === 0));
+    // Sin la anterior delante no se sabe qué cambió: habla lo que se escribió al guardarla.
+    if (sinComparar) titular.textContent = razon || `Versión ${i + 1}`;
+    cuando.textContent = [sinComparar ? "" : razon, `${autor(v.autor).texto}, ${fechaRelativa(v.fecha) || "sin fecha"}`].filter(Boolean).join(". ");
     cuando.title = fechaAbsoluta(v.fecha);
     const ultima = i === total - 1;
     bVolver.disabled = bHoy.disabled = ultima;
@@ -312,9 +356,19 @@ export async function viajar(entrada, { avisar } = {}) {
       hoy.k = Math.min(1, Math.max(0, hoy.k + Math.sign(hoy.hacia - 0.5) * dt / FORJA));
       if (puesto === `${hoy.desde}>${total - 1}`) { comun.uK.value = hoy.k; taller.sombraSucia(); }
       if (hoy.k === 0 && hoy.hacia === 0) { hoy = null; void situar(punto); }
+    } else if (salto) {
+      if (salto.listo) {
+        salto.k = Math.min(1, salto.k + dt / FORJA);
+        comun.uK.value = salto.a > salto.de ? salto.k : 1 - salto.k;
+        taller.sombraSucia();
+        if (salto.k === 1) { const { a } = salto; salto = null; void situar(a); }
+      }
     } else if (marcha) {
       const { desde, hasta } = tramo(puntoEn(reloj + dt, total, FORJA, PAUSA), total);
-      if (listas.has(desde) && listas.has(hasta)) reloj += dt; // si la siguiente no ha llegado, espera
+      if (listas.has(desde) && listas.has(hasta)) { // si la siguiente no ha llegado, espera
+        reloj += dt;
+        if (hasta + 1 < total) void cargar(hasta + 1).catch(() => {});
+      }
       else { void cargar(desde).catch(() => {}); void cargar(hasta).catch(() => {}); }
       const p = puntoEn(reloj, total, FORJA, PAUSA);
       if (p !== punto) void situar(p);
@@ -329,19 +383,30 @@ export async function viajar(entrada, { avisar } = {}) {
     return true;
   }
 
-  function ir(i) {
+  /** De la que se ve a la `i`: solo hace falta traer esa. Hacia atrás, el frente se recoge. */
+  async function ir(i) {
     parar();
+    const de = hoy && hoy.k > 0.5 ? total - 1 : enPie;
     dejarHoy();
+    meta = null;
     if (movimientoReducido()) { void situar(i); return; }
-    // De lejos no se recorren todas: se llega desde la de al lado.
-    if (Math.abs(i - punto) > 2) punto = i - Math.sign(i - punto) * 1.0;
-    meta = i;
+    if (de === i) { salto = null; void situar(i); return; }
+    const este = salto = { de, a: i, k: 0, listo: false };
+    punto = i;
+    pintar();
+    try { if (!await poner(Math.min(de, i), Math.max(de, i)) || salto !== este) return; }
+    catch (err) { if (salto === este) { salto = null; punto = de; pintar(); noLlego(err); } return; }
+    comun.uK.value = i > de ? 0 : 1;
+    encajar(i);
+    este.listo = true;
+    if (listas.has(i)) pintar();
   }
+  function noLlego(err) { nota.classList.add("is-aviso"); nota.textContent = `No se pudo traer esa versión: ${mensajeFallo(err)}`; }
   function dejarHoy() { hoy = null; bHoy.setAttribute("aria-pressed", "false"); bHoy.textContent = "Comparar con hoy"; }
   function parar() { marcha = false; bMarcha.textContent = "Reproducir"; }
   function reproducir() {
     dejarHoy();
-    meta = null;
+    meta = salto = null;
     if (punto >= total - 1.01) { punto = 0; reloj = 0; void situar(0); }
     else { reloj = Math.round(punto) * (FORJA + PAUSA); void situar(Math.round(punto)); }
     marcha = true;
@@ -358,7 +423,7 @@ export async function viajar(entrada, { avisar } = {}) {
       return;
     }
     if (i === total - 1) return;
-    parar(); meta = null; punto = i;
+    parar(); meta = salto = null; punto = i;
     hoy = { desde: i, k: 0, hacia: 1 };
     bHoy.setAttribute("aria-pressed", "true");
     bHoy.textContent = `Ver la versión ${i + 1}`;
@@ -385,29 +450,34 @@ export async function viajar(entrada, { avisar } = {}) {
     const enControl = ev.target?.closest?.("button");
     if (ev.key === " " && !enControl) { if (marcha) parar(); else reproducir(); return true; }
     if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
-      const de = meta ?? cerca();
-      ir(Math.min(total - 1, Math.max(0, de + (ev.key === "ArrowRight" ? 1 : -1))));
+      const de = meta ?? salto?.a ?? cerca();
+      void ir(Math.min(total - 1, Math.max(0, de + (ev.key === "ArrowRight" ? 1 : -1))));
       return true;
     }
-    if (ev.key === "Home" || ev.key === "End") { ir(ev.key === "Home" ? 0 : total - 1); return true; }
+    if (ev.key === "Home" || ev.key === "End") { void ir(ev.key === "Home" ? 0 : total - 1); return true; }
     return false;
   }
 
-  barra.addEventListener("input", () => { parar(); dejarHoy(); meta = null; void situar(Number(barra.value)); });
+  barra.addEventListener("input", () => {
+    parar(); dejarHoy(); meta = salto = null;
+    const p = Number(barra.value);
+    const { desde, hasta } = tramo(p, total);
+    if (lenta && !(listas.has(desde) && listas.has(hasta))) { punto = p; pintar(); } // se trae al soltar
+    else void situar(p);
+  });
   // Al soltar, la pieza termina de forjarse en la versión más cercana.
-  barra.addEventListener("change", () => { const i = Math.round(Number(barra.value)); if (movimientoReducido()) void situar(i); else meta = i; });
+  barra.addEventListener("change", () => { const i = Math.round(Number(barra.value)); if (movimientoReducido()) void situar(i); else if (listas.has(i)) { salto = null; meta = i; } else void ir(i); });
 
   // ---------------- Entrada y salida ----------------
   const eraOrtogonal = viewer.ortogonal;
   if (eraOrtogonal) viewer.setOrtogonal(false);
-  viewer.mesh.visible = false;
-  for (const { mesh } of viewer.pieces.values()) mesh.visible = false;
   taller.asentar();
   viewer.alRecargar = () => escenario.cerrar();
 
   function soltar() {
     vivo = false;
     viewer.alRecargar = null;
+    clearInterval(avisoEspera);
     taller.parar("tiempo");
     viewer.controls.removeEventListener("start", alSujetar);
     scene.remove(grupo);
@@ -430,9 +500,15 @@ export async function viajar(entrada, { avisar } = {}) {
   camara(0, true);
   await situar(total - 1);
   if (!vivo) return;
+  // La pieza del banco se queda a la vista hasta que hay otra igual en su sitio.
+  viewer.mesh.visible = false;
+  for (const { mesh } of viewer.pieces.values()) mesh.visible = false;
+  grupo.visible = true;
+  taller.sombraSucia(); taller.pintar();
   if (!movimientoReducido()) taller.animar("tiempo", cuadro);
-  // Las demás versiones llegan de una en una, de la más nueva a la más vieja.
-  for (let i = total - 1; i >= 0 && vivo; i--) {
+  // Las demás van llegando, de la más nueva a la más vieja, mientras no cueste. En una pieza grande
+  // cada versión tarda medio minuto: ahí solo se trae la que se quiera ver.
+  for (let i = total - 1; i >= 0 && vivo && !lenta; i--) {
     try { const l = await cargar(i); if (!vivo) return; retratar(i, l); if (vivo && total <= 24) { vista.union(l.caja); encajar(i); } } catch { /* se avisa si se va a ella */ }
     if (!vivo) return;
     pintar();
