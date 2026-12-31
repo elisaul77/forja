@@ -79,7 +79,7 @@ def _superficie(P: np.ndarray):
     return Face(BRepBuilderAPI_MakeFace(Geom_BSplineSurface(polos, uk, vk, um, vm, 3, 3, True, False), 1e-6).Face())
 
 
-def _envolver(zs, radios, cy, cima, aire, abajo, filas: int = 24):
+def _envolver(zs, radios, cy, cima, aire, abajo, filas: int = 24, minimo: float = 20):
     """B-spline cuyos puntos de control son los contornos: sin interpolar, nunca se desboca."""
     from build123d import Face, GeomType, Shell, Solid, Wire
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeSolid, BRepBuilderAPI_Sewing
@@ -89,7 +89,7 @@ def _envolver(zs, radios, cy, cima, aire, abajo, filas: int = 24):
     n = radios.shape[1]
     ang = np.arange(n) * 2 * np.pi / n
     techo = cima + aire
-    if techo - abajo < 20:
+    if techo - abajo < minimo:
         raise ValueError(f"el borde ({abajo:.0f}) queda por encima de la cabeza (acaba en {techo:.0f})")
     zz = np.linspace(min(abajo, zs[0]), cima, 220)
     perfil = np.array([np.interp(zz, np.append(zs, cima), np.append(radios[:, k], 0)) for k in range(n)])

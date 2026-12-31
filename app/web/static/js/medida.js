@@ -2,8 +2,7 @@
 // que Forja diseña para ella. El teléfono la mide y es el espejo; aquí se ajusta y se forja.
 import * as THREE from "three";
 import { crearDesdeScript, esCancelacion, subirDocumento } from "./api.js?v=20261208";
-import { cargarLibreria, dibujarQr, hostGuardado, recordarHost } from "./ar-qr.js?v=20261208";
-import { esHostLocal, normalizarHost, PUERTO_HTTPS } from "./ar-core.js?v=20261208";
+import { qrTelefono } from "./qr-telefono.js?v=20261208";
 import { leerModelo, persona, vertices } from "./cabeza-core.js?v=20261208";
 import { entenderCabeza, olvidar, recordada, recordar, resumir } from "./cabeza-guardada.js?v=20261208";
 import { crearEnlace, escucharEnlace } from "./enlace.js?v=20261208";
@@ -197,22 +196,7 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
     const arriba = mesa.scrollTop; mesa.replaceChildren(...(vista === "elegir" ? mesaElegir() : mesaDisenar())); mesa.scrollTop = arriba;
     raiz.classList.toggle("es-disenar", vista === "disenar");
   }
-  function qr() {
-    const caja = el("div", "fj-medida__qr"); const marco = el("div", "fj-medida__marco"); const campo = el("label", "fj-campo", "Dirección de este PC en la red");
-    const entrada = el("input", "fj-input", null, { type: "text", inputmode: "url", autocomplete: "off", spellcheck: "false", placeholder: "192.168.1.…" }); campo.append(entrada);
-    const nota = el("p", "fj-medida__nota");
-    const propio = location.hostname; campo.hidden = !esHostLocal(propio); entrada.value = hostGuardado() || "";
-    const pintar = async () => {
-      const host = campo.hidden ? propio : normalizarHost(entrada.value);
-      if (!sala) { nota.textContent = sala === null ? "Preparando el enlace…" : "No hay enlace con el teléfono."; return; }
-      if (!host) { marco.replaceChildren(); nota.textContent = "Escribe la IP de este PC en tu WiFi: el teléfono no llega a «localhost»."; return; }
-      try { marco.replaceChildren(dibujarQr(document, await cargarLibreria(), `https://${host}:${PUERTO_HTTPS}/static/cara.html?e=${sala}`, "Código QR para medir tu cabeza con el teléfono")); nota.textContent = "Con el teléfono en tu WiFi. La primera vez avisará del certificado: es el de tu propio Forja."; }
-      catch (error) { nota.textContent = `No pude dibujar el código: ${error.message}`; }
-    };
-    entrada.addEventListener("input", () => { const h = normalizarHost(entrada.value); if (h) recordarHost(h); void pintar(); });
-    caja.append(marco, campo, nota); void pintar(); caja.pintar = pintar;
-    return caja;
-  }
+  const qr = () => qrTelefono({ ruta: () => (sala ? `/static/cara.html?e=${sala}` : ""), etiqueta: "Código QR para medir tu cabeza con el teléfono", espera: () => (sala === null ? "Preparando el enlace…" : "No hay enlace con el teléfono.") });
   function mesaElegir() {
     const l = [el("h2", "", "A tu medida"), el("p", "fj-medida__entrada", doc ? `Pruébate «${nombre ?? "esta pieza"}» sobre tu propia cabeza, a tamaño real.` : "Forja mide tu cabeza con la cámara del teléfono y diseña sobre ella. Te pruebas cada pieza en el espejo antes de imprimirla.")];
     l.push(qr());

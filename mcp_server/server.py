@@ -55,7 +55,8 @@ def crear_servidor() -> MCPServer:
             "referencia_id y mide con comparar_con_referencia hasta que coincida. "
             "Cascos, gafas, mascaras: `cabeza` da la cabeza medida de la persona (en el script, "
             "`cabeza()`), y probar_en_cabeza se la pone, en vivo en la camara de su telefono, y comprueba "
-            "que entre y deje ver. "
+            "que entre y deje ver. Para algo de verdad que la persona escaneo (un soporte, un accesorio): "
+            "ejecutar_script con `referencia_id` y `objeto()`, y probar_con_objeto, que comprueba si encaja. "
             "Antes de editar, consulta capacidades_diseno y contexto_diseno para "
             "respetar intencion, roles y requisitos. Indicaciones del usuario: "
             "contexto_diseno -> responder_indicacion (interpretacion o pregunta) -> "
@@ -130,7 +131,7 @@ def crear_servidor() -> MCPServer:
     for name in ("ponerse_al_dia", "vista_usuario", "mostrar_al_usuario", "esperar_indicacion",
                  "resistencia", "montaje", "ejemplo", "taller", "verificar_requisitos",
                  "revisar_impresion", "variantes", "rasgos_malla", "comparar_con_referencia",
-                 "cabeza", "probar_en_cabeza", "responder_encargo"):
+                 "cabeza", "probar_en_cabeza", "probar_con_objeto", "responder_encargo"):
         servidor.tool(name=name)(getattr(tools, name))
     return servidor
 

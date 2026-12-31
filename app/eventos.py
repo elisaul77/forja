@@ -38,6 +38,7 @@ TIPOS = frozenset({
     "anotaciones_actualizadas",
     "ensamble_actualizado",
     "senal_agente",
+    "objeto_escaneado",
     "resincronizar",
 })
 

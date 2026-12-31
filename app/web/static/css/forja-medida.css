@@ -48,3 +48,18 @@
 
 @media (max-width: 860px) { .fj-medida { grid-template-columns: none; grid-template-rows: minmax(0, 1fr) minmax(0, 52vh); } .fj-medida__mesa { border-left: 0; border-top: 1px solid var(--fj-line); } .fj-medida__aviso { bottom: calc(52vh + var(--fj-space-4)); } }
 @media (prefers-reduced-motion: reduce) { .fj-medida { animation: none; } }
+
+/* «Pedir un diseño» (ADR 0054) y el objeto escaneado junto a lo que se le hace. */
+.fj-pedir { width: min(720px, calc(100vw - var(--fj-space-6))); }
+.fj-pedir[open] { padding: var(--fj-space-6); }
+.fj-pedir__cuerpo { display: grid; gap: var(--fj-space-5); }
+.fj-pedir h2 { margin: 0; font-size: 1.75rem; font-weight: 620; letter-spacing: -.03em; line-height: 1.05; }
+.fj-pedir__entrada { margin: 0; color: var(--fj-ink-3); text-wrap: pretty; }
+.fj-pedir__form { display: grid; gap: var(--fj-space-4); }
+.fj-pedir__form textarea { width: 100%; resize: vertical; font-size: var(--fj-text-lg, 1.05rem); line-height: 1.45; }
+.fj-pedir__ideas { display: flex; flex-wrap: wrap; gap: var(--fj-space-2); }
+.fj-pedir__traer { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--fj-space-6); align-items: start; }
+.fj-pedir__traer li .fj-btn { justify-self: start; align-self: flex-start; margin-top: var(--fj-space-2); }
+.fj-pedir__traer .fj-espacio__guia > .fj-btn { align-self: flex-start; }
+.fj-viewport .fj-objeto-visto, .fj-objeto-visto { position: absolute; left: 50%; top: var(--fj-space-4); transform: translateX(-50%); z-index: 3; }
+@media (max-width: 640px) { .fj-pedir__traer { grid-template-columns: 1fr; } }

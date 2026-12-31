@@ -39,6 +39,11 @@ export async function fetchAccessState() {
   return resp.json();
 }
 
+/** Whether this browser already has a session, without ever asking for the key. */
+export async function tieneSesion() {
+  return hasSession || (await fetchAccessState().catch(() => null))?.sesion === true;
+}
+
 /** Exchange the key for the cookie session. Returns "" on success or the error text to show. */
 export async function openSession(clave) {
   let resp;

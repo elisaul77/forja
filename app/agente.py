@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 import assemblies
 import auth
 import cabeza_viva
+import objeto_real
 import origen
 import design_geometry as geo
 import documents
@@ -144,7 +145,10 @@ class _SenalBody(BaseModel):
     vista: Literal["isometrica", "frontal", "posterior", "derecha", "izquierda", "superior", "inferior"] | None = None
     mensaje: str | None = Field(default=None, max_length=300)
     # ADR 0054: en vez de abrirla en el banco, se la pone a la cabeza que hay delante.
-    probar: Literal["puesto", "encima", "frente", "ojos", "nariz", "orejas"] | None = None
+    probar: Literal["puesto", "encima", "frente", "ojos", "nariz", "orejas", "objeto"] | None = None
+    # Con ``probar: "objeto"``: el documento de lo escaneado, y para qué es la pieza.
+    objeto_id: str | None = Field(default=None, max_length=128)
+    uso: Literal["mesa", "pared", "puesto"] = "mesa"
 
 
 @router.post("/agente/senal", dependencies=[Depends(auth.requiere_token)])
@@ -164,6 +168,7 @@ def enviar_senal(body: _SenalBody) -> dict[str, Any]:
             "vista": list(VISTAS[body.vista]) if body.vista else None,
             "mensaje": (body.mensaje or "").strip() or None,
             "probar": body.probar,
+            "objeto_id": body.objeto_id if body.probar == "objeto" else None,
             "nombre": documents._registry[body.documento_id]["nombre"],
             "t": time.monotonic(),
         }
@@ -178,6 +183,13 @@ def probar_en_cabeza(body: _SenalBody) -> dict[str, Any]:
     """Enseña la pieza puesta y dice cómo queda. La comprobación es para lo modelado en su sitio
     (``probar: "puesto"``); en los demás sitios la coloca el visor y solo se enseña."""
     sitio = body.probar or "puesto"
+    if sitio == "objeto":
+        objeto = body.objeto_id or objeto_real.ultimo()
+        if objeto is None or objeto == body.documento_id:
+            raise HTTPException(422, "di en `objeto_id` el documento de lo escaneado")
+        malla = documents.malla_de_documento(objeto)
+        enviada = enviar_senal(body.model_copy(update={"probar": sitio, "objeto_id": objeto}))
+        return {**enviada, **objeto_real.comprobar(documents.malla_de_documento(body.documento_id), malla, uso=body.uso)}
     enviada = enviar_senal(body.model_copy(update={"probar": sitio}))
     if sitio != "puesto":
         return enviada

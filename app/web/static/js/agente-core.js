@@ -40,6 +40,7 @@ export function planDeSenal(senal, ultimaAplicada, abiertos) {
     pieza: typeof senal.pieza === "string" ? senal.pieza : null,
     vista,
     probar: typeof senal.probar === "string" ? senal.probar : null,
+    objeto: typeof senal.objeto_id === "string" ? senal.objeto_id : null,
     nombre: typeof senal.nombre === "string" ? senal.nombre.slice(0, 120) : null,
     mensaje: typeof senal.mensaje === "string" && senal.mensaje.trim() ? `Claude: ${senal.mensaje.trim().slice(0, 300)}` : null,
   };

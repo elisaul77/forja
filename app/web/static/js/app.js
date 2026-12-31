@@ -179,7 +179,27 @@ async function aMedida(doc = null, { nombre = null, sitio = null } = {}) {
   return medida.abrirMedida({ app: document.querySelector(".fj-app"), doc, nombre: nombre ?? (doc ? tabs.tabs.get(doc)?.ficha?.nombre : null), sitio, alCrear: (id) => abrirDocumentoPorId(id) });
 }
 /** El agente enseña una pieza puesta (ADR 0054): se abre el probador o cambia lo que ya se lleva. */
-async function probar(p) { (medida?.medidaAbierta() ?? await aMedida(p.doc, p)).probar(p); }
+async function probar(p) {
+  if (p.objeto) { await junto(p); return; }
+  (medida?.medidaAbierta() ?? await aMedida(p.doc, p)).probar(p);
+}
+const decir = (texto) => { feedback.hidden = false; feedback.classList.remove("is-error", "is-aviso"); feedback.textContent = texto; };
+/** Lo diseñado para algo escaneado: se abre en el banco, con el objeto al lado. */
+async function junto({ doc, objeto, mensaje }) {
+  if (tabs.tabs.has(doc)) tabs.activar(doc); else await abrirDocumentoPorId(doc);
+  const entrada = tabs.tabs.get(doc); if (!entrada) return;
+  const { ensenarObjeto } = await import("./objeto-visto.js?v=20261208"); await ensenarObjeto(entrada, objeto);
+  if (mensaje) decir(mensaje);
+}
+/** Pídeselo a tu agente: una pieza suelta, algo para tu cabeza o para algo de verdad. */
+let pedir = null;
+async function pedirDiseno(opciones = {}) { pedir ??= await import("./pedir.js?v=20261208"); return pedir.pedirDiseno({ decir, aMedida: () => void aMedida(), abrirDocumento: (id) => abrirDocumentoPorId(id), ...opciones }); }
+/** El teléfono acaba de traer un objeto: aparece en el banco y se pregunta qué hacerle. */
+async function objetoTraido(id) {
+  await withLoading("Trayendo el objeto…", () => abrirDocumentoPorId(id)); const nombre = tabs.tabs.get(id)?.ficha?.nombre; if (!nombre) return;
+  const abierto = pedir?.pidiendo(); if (abierto?.esperaObjeto()) abierto.conObjeto({ id, nombre });
+}
+tabs.pedirDiseno = pedirDiseno;
 tabs.aMedida = aMedida;
 document.getElementById("fj-btn-nueva").addEventListener("click", piezaNueva);
 
@@ -192,6 +212,7 @@ const almacen = montarAlmacen({
   elegirArchivo: () => btnAbrirArchivo.click(),
   piezaNueva,
   aMedida: () => void aMedida(),
+  pedirDiseno: () => void pedirDiseno(),
   abrirDocumento: async doc => {
     await withLoading(`Abriendo ${doc.nombre}…`, () => abrirDocumentoPorId(doc.id));
     return tabs.activeId === doc.id;
@@ -226,6 +247,7 @@ const agente = iniciarAgente({ tabs, abrirDocumento: (id) => abrirDocumentoPorId
 startLive({
   tabs,
   onDocumentoCambiado: (id, revision) => medida?.medidaAbierta()?.cambiado(id, revision),
+  onObjeto: (id) => void objetoTraido(id),
   onSenalAgente: () => { void agente.aplicarSenal(); },
   onLibraryChanged: (name, id) => {
     if (name === "documento_eliminado") deletedDocuments.add(id);

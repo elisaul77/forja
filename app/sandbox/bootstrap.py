@@ -339,6 +339,23 @@ def _inyectar_cabeza(namespace: dict) -> None:
     namespace.setdefault("cabeza", cabeza)
 
 
+def _inyectar_objeto(namespace: dict) -> None:
+    """ADR 0054: `objeto()` da lo que se escaneó con el teléfono (variable ``OBJETO``)."""
+    datos = namespace.get("OBJETO")
+    cache: dict = {}
+
+    def objeto():
+        if not isinstance(datos, dict):
+            raise ValueError("no hay ningún objeto escaneado: pasa `referencia_id` con su documento")
+        if "o" not in cache:
+            import objeto_script
+
+            cache["o"] = objeto_script.Objeto(datos)
+        return cache["o"]
+
+    namespace.setdefault("objeto", objeto)
+
+
 def _es_malla(resultado) -> bool:
     return type(resultado).__module__.split(".")[0] == "trimesh"
 
@@ -356,6 +373,7 @@ def ejecutar(trabajo: Path) -> int:
     _inyectar_perfil(namespace)
     _inyectar_malla(namespace, trabajo)
     _inyectar_cabeza(namespace)
+    _inyectar_objeto(namespace)
     try:
         exec(compile(codigo, NOMBRE_SCRIPT, "exec"), namespace)
     except Exception as exc:  # noqa: BLE001 - reported compactly to the server

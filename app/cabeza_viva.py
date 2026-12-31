@@ -337,8 +337,10 @@ _encargos: dict[str, dict[str, Any]] = {}
 
 class _EncargoBody(BaseModel):
     texto: str = Field(min_length=1, max_length=600)
-    sobre: Literal["cabeza", "objeto"] = "cabeza"
+    sobre: Literal["cabeza", "objeto", "libre"] = "cabeza"
     documento_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    # Lo que ya se diseñó para él, si se pide un cambio.
+    pieza_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9_-]{1,128}$")
 
 
 @router.post("/agente/encargo", dependencies=[Depends(origen.solo_desde_forja)])
@@ -354,6 +356,7 @@ def dejar_encargo(body: _EncargoBody) -> dict[str, str]:
             del _encargos[next(iter(_encargos))]
         clave = uuid.uuid4().hex[:12]
         _encargos[clave] = {"id": clave, "texto": texto, "sobre": body.sobre, "documento_id": body.documento_id,
+                            "pieza_id": body.pieza_id,
                             "estado": "pendiente", "mensaje": None, "t": ahora}
     return {"id": clave}
 
@@ -374,7 +377,7 @@ def recoger_encargos() -> list[dict[str, Any]]:
         nuevos = [e for e in _encargos.values() if e["estado"] == "pendiente"]
         for e in nuevos:
             e["estado"] = "en_ello"
-        return [{k: e[k] for k in ("id", "texto", "sobre", "documento_id")} for e in nuevos]
+        return [{k: e[k] for k in ("id", "texto", "sobre", "documento_id", "pieza_id") if k != "pieza_id" or e[k]} for e in nuevos]
 
 
 class _RespuestaBody(BaseModel):

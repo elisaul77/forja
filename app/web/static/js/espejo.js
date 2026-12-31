@@ -4,10 +4,11 @@ import * as THREE from "three";
 import { vertices } from "./cabeza-core.js?v=20261208";
 
 /** Un cuarto con ventanas para que el metal tenga algo que reflejar. */
-export function reflejos(renderer) {
+export function reflejos(renderer, zArriba = false) {
   const s = new THREE.Scene(); s.background = new THREE.Color(0x6a6a6e);
   const luz = (x, y, z, w, h, v) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   luz(0, 9, 3, 9, 5, 9); luz(-9, 3, 5, 4, 7, 5); luz(9, 2, 4, 3, 6, 3); luz(0, 1, 11, 7, 5, 2.2); luz(0, -9, 0, 14, 14, 0.25);
+  if (zArriba) s.rotation.x = Math.PI / 2;
   const p = new THREE.PMREMGenerator(renderer); const t = p.fromScene(s, 0.03).texture; p.dispose();
   return t;
 }

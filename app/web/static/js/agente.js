@@ -42,7 +42,7 @@ export function iniciarAgente({ tabs, abrirDocumento, probar = null }) {
     const plan = planDeSenal(senal, ultimaSenal, [...tabs.tabs.keys()]);
     if (!plan) return;
     ultimaSenal = senal.n;
-    if (plan.probar && probar) { await probar({ doc: plan.documento, nombre: plan.nombre, sitio: plan.probar, mensaje: plan.mensaje }); return; }
+    if (plan.probar && probar) { await probar({ objeto: plan.objeto, doc: plan.documento, nombre: plan.nombre, sitio: plan.probar, mensaje: plan.mensaje }); return; }
     try {
       if (plan.abrir) await abrirDocumento(plan.documento);
       else if (tabs.activeId !== plan.documento) tabs.activar(plan.documento);

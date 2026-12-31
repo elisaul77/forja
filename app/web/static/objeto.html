@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14110f">
+<meta name="robots" content="noindex">
+<!-- Lo que ve la cámara no puede salir de aquí: esta página solo sabe hablar con tu Forja. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval' 'sha256-JGmfLJikGadX+CinRFq2zpEompv1H9ab08IfiDMIEQ4='; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; form-action 'none'">
+<title>Forja · Traer algo real</title>
+<link rel="stylesheet" href="/static/css/cara.css?v=20261208">
+<link rel="stylesheet" href="/static/css/objeto.css?v=20261208">
+<script type="importmap">{"imports":{"three":"/static/vendor/three/build/three.module.js","three/addons/":"/static/vendor/three/examples/jsm/"}}</script>
+</head>
+<body data-paso="inicio">
+<video id="video" playsinline muted hidden></video>
+<div id="visor">
+  <canvas id="camara"></canvas>
+  <canvas id="escena"></canvas>
+</div>
+
+<header id="cabeza">
+  <strong>Traer algo real</strong>
+  <div id="modos" role="tablist" aria-label="Dónde se ve" hidden>
+    <button type="button" role="tab" data-modo="vuelta" aria-selected="true">Réplica</button>
+    <button type="button" role="tab" data-modo="mesa" aria-selected="false">En la mesa</button>
+  </div>
+  <span id="enlace" role="status"></span>
+</header>
+
+<section id="inicio">
+  <h1>Trae a Forja algo de verdad</h1>
+  <p>Un juguete, una taza, un mando. Forja copia su forma a tamaño real y tu agente le diseña lo que quieras.</p>
+  <ol>
+    <li><b>Imprime la hoja de medir</b><span>En A4 y al 100 %. Las marcas le dicen a Forja dónde está la cámara y cuánto mide todo.</span><button id="hoja" type="button">Abrir la hoja</button></li>
+    <li><b>Pon el objeto en el círculo</b><span>De pie, como lo usas. Cabe si apoya dentro y no pasa de unos 20 cm de alto.</span></li>
+    <li><b>Rodéalo con la cámara</b><span>O deja el teléfono quieto y ve girando la hoja con el objeto encima.</span></li>
+  </ol>
+  <button id="empezar" class="principal" type="button">Usar la cámara</button>
+  <button id="elegir" type="button">Elegir un vídeo o fotos</button>
+  <button id="seguir" type="button" hidden>Seguir con el último</button>
+  <input id="ficheros" type="file" accept="video/*,image/*" multiple hidden>
+  <p class="nota" id="nota">El vídeo se queda en este aparato. A Forja solo viaja la forma.</p>
+</section>
+
+<p id="guia" role="status" aria-live="polite"></p>
+<div id="mirando" hidden>
+  <button id="dejarlo" type="button">Dejarlo</button>
+  <button id="basta" type="button" class="principal" hidden>Con esto vale</button>
+</div>
+
+<section id="resultado" hidden>
+  <p id="mide"></p>
+  <div id="fila-mesa" hidden>
+    <span></span>
+    <button id="foto" type="button" aria-label="Hacer una foto"><i></i></button>
+    <span id="toma" role="radiogroup" aria-label="Foto o vídeo">
+      <button type="button" role="radio" data-toma="foto" aria-checked="true">Foto</button>
+      <button type="button" role="radio" data-toma="video" aria-checked="false">Vídeo</button>
+    </span>
+  </div>
+  <form id="encargo">
+    <label for="encargo-texto">¿Qué le hacemos?</label>
+    <div id="ideas"></div>
+    <textarea id="encargo-texto" rows="2" maxlength="600" placeholder="Un soporte para que mire hacia arriba"></textarea>
+    <p id="encargo-dice" role="status"></p>
+    <div class="botones"><button id="otra" type="button">Otro objeto</button><button type="submit" class="principal">Pedírselo a mi agente</button></div>
+  </form>
+</section>
+<script type="module" src="/static/js/objeto.js?v=20261208"></script>
+</body>
+</html>

@@ -197,6 +197,8 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     },
     piezaNueva: () => tabs.piezaNueva(),
     aMedida: () => tabs.aMedida(),
+    pedirDiseno: (o) => tabs.pedirDiseno(o),
+    paraEsta: () => { const e = requerirEntrada(); return tabs.pedirDiseno({ para: "objeto", objeto: { id: tabs.activeId, nombre: e.ficha.nombre } }); },
     probarmela: () => { requerirEntrada(); return tabs.aMedida(tabs.activeId); },
     alternarAdivino() {
       const activo = costumbres.alternar();

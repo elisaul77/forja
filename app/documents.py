@@ -45,6 +45,7 @@ import export as export_solidos
 import git_store
 import naming
 import notes
+import objeto_real
 import papelera
 import pistas
 import parametros
@@ -1085,6 +1086,7 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
         variables_pedidas = {**(body.variables or {}), REFERENCIA_VAR: body.referencia_id}
     # ADR 0054: quien usa `cabeza()` recibe la de quien va a llevar la pieza, y se guarda con el script.
     variables_pedidas = cabeza_viva.con_cabeza(codigo, variables_pedidas)
+    variables_pedidas = objeto_real.con_objeto(codigo, variables_pedidas, malla_de_documento)
     variables = parametros.variables_efectivas(variables_pedidas, valores)
     # fdm-D: a top-level MATERIALES literal, validated before running.
     try:

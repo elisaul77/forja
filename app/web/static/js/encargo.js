@@ -4,8 +4,8 @@ export const ESPERA_DEL_AGENTE = "Esperando a tu agente. Si no está a la escuch
 const pausa = (ms) => new Promise((si) => setTimeout(si, ms));
 
 /** Deja el encargo y va contando: `alCambiar({ dice, hecho, documento })`. Devuelve cómo dejar de mirar. */
-export async function pedirAlAgente({ texto, sobre, documento = null }, alCambiar) {
-  const r = await fetch("/agente/encargo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto, sobre, documento_id: documento }) });
+export async function pedirAlAgente({ texto, sobre, documento = null, pieza = null }, alCambiar) {
+  const r = await fetch("/agente/encargo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto, sobre, documento_id: documento, pieza_id: pieza }) });
   if (!r.ok) throw new Error(`el servidor respondió ${r.status}`);
   const { id } = await r.json(); let sigue = true;
   void (async () => {

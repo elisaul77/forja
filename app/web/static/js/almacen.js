@@ -1,5 +1,6 @@
 // Forja — el almacén (ADR 0048): la entrada de la Forja. Cada documento es su pieza, de pie en una
 // balda; se busca escribiendo, se abre cogiéndola. Sustituye a la lista y a la galería.
+import { tieneSesion } from "./auth.js?v=20261208";
 import {
   conservarDocumento, describirFallo, enviarDocumentoAPapelera, listarDocumentos, listarPapelera,
   pintarEstado, purgarDePapelera, restaurarDePapelera, textoAviso, textoFallo,
@@ -32,7 +33,7 @@ function boton(texto, clase, alPulsar, etiqueta = null) {
  * `abrirDocumento(doc)` abre la pestaña y se resuelve al terminar (o al fallar);
  * `hayBanco()` dice si queda algún documento abierto al que volver.
  */
-export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo, piezaNueva, aMedida, hayBanco, alPapelera, alRestaurar }) {
+export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo, piezaNueva, aMedida, pedirDiseno, hayBanco, alPapelera, alRestaurar }) {
   const raiz = el("section", "fj-almacen", null, { "aria-label": "Almacén de piezas" });
   raiz.hidden = true;
   const lienzo = el("canvas", "fj-almacen__lienzo", null, { "aria-hidden": "true" });
@@ -64,7 +65,9 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
   nueva.title = "Traza su contorno a mano y Forja la levanta";
   const medida = boton("A tu medida", "fj-btn fj-almacen__medida", () => aMedida());
   medida.title = "Diseña sobre tu propia cabeza";
-  mandos.append(secciones, orden, escala, medida, nueva, subir, volver);
+  const pedir = boton("Pedir un diseño", "fj-btn fj-almacen__pedir", () => pedirDiseno());
+  pedir.title = "Di qué quieres, o enséñale algo de verdad con el teléfono, y lo diseña tu agente";
+  mandos.append(secciones, orden, escala, medida, pedir, nueva, subir, volver);
   cabeza.append(campo, mandos);
   const estado = el("p", "fj-almacen__estado", null, { role: "status" });
   const baldas = el("div", "fj-almacen__baldas");
@@ -403,7 +406,7 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
       if (esta !== vuelta) return;
       documentos = lista.map((d) => ({ ...d, papelera: seccion === "papelera" ? d.papelera ?? "sin fecha" : undefined }));
       pintar();
-      if (seccion === "piezas" && obrero) {
+      if (seccion === "piezas" && obrero && await tieneSesion()) {
         const tiradas = await listarPapelera().catch(() => null);
         if (tiradas) obrero.postMessage({ conservar: [...lista, ...tiradas].map((d) => d.id) });
       }

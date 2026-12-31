@@ -1,0 +1,43 @@
+/* Forja — «Traer algo real» en el teléfono (ADR 0054). Parte de cara.css. */
+#visor { position: fixed; inset: 0; transition: filter .6s, opacity .6s; }
+#visor canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#escena { touch-action: none; }
+[data-paso="inicio"] #visor { opacity: 0; }
+[data-paso="esculpir"] #camara, [data-paso="resultado"][data-modo="vuelta"] #camara { opacity: 0; }
+#camara { transition: opacity .7s; }
+[data-paso="esculpir"] #visor, [data-paso="resultado"][data-modo="vuelta"] #visor { background: radial-gradient(120% 80% at 50% 38%, #3b332c, var(--fondo) 72%); }
+
+#inicio ol { margin: 4px 0 6px; padding: 0; list-style: none; counter-reset: paso; }
+#inicio ol li { display: grid; grid-template-columns: 30px 1fr; padding: 13px 0; border-top: 1px solid var(--borde); counter-increment: paso; }
+#inicio ol li::before { content: counter(paso); grid-row: 1 / span 3; color: var(--brasa); font-weight: 700; font-size: 18px; }
+#inicio ol b { font-weight: 620; color: var(--tinta); }
+#inicio ol span { font-size: 15px; text-wrap: pretty; }
+#inicio ol button { justify-self: start; min-height: 42px; margin-top: 10px; padding: 8px 16px; }
+
+[data-paso="mirar"] #guia { bottom: calc(env(safe-area-inset-bottom) + 104px); }
+#mirando { position: fixed; left: 20px; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 20px); display: flex; justify-content: space-between; gap: 10px; }
+
+#resultado { position: fixed; left: 0; right: 0; bottom: 0; display: grid; gap: 14px; padding: 40px 20px calc(env(safe-area-inset-bottom) + 18px); background: linear-gradient(transparent, rgba(20, 17, 15, .9) 22%); pointer-events: none; }
+#resultado > * { pointer-events: auto; }
+#mide { margin: 0; text-align: center; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 14px rgba(0, 0, 0, .7); }
+#resultado #encargo { position: static; padding: 0; border: 0; border-radius: 0; background: none; }
+#ideas { display: flex; gap: 8px; margin: 0 -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+#ideas button { flex: none; min-height: 40px; padding: 7px 15px; font-weight: 550; }
+#encargo-dice:empty { display: none; }
+#fila-mesa { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+#fila-mesa #toma { justify-content: flex-end; margin: 0; }
+#fila-mesa #toma button { padding: 4px 8px; }
+.es-grabando #encargo, .es-grabando #mide { display: none; }
+.es-escribiendo #mide, .es-escribiendo #fila-mesa { display: none; }
+@media (min-width: 760px) {
+  #inicio { left: 50%; right: auto; width: min(560px, 100vw); transform: translateX(-50%); justify-content: center; }
+  #resultado { left: 50%; right: auto; width: min(620px, 100vw); transform: translateX(-50%); }
+}
+@media (orientation: landscape) and (max-height: 520px) { #resultado { left: auto; right: 0; width: min(420px, 50vw); transform: none; } }
+#nota.es-aviso { color: var(--tinta); font-size: 15px; }
+
+/* Sobre la hoja blanca, la guía necesita su propio fondo. */
+[data-paso="mirar"] #mirando::before, [data-paso="resultado"][data-modo="mesa"] #resultado::before { content: ""; position: fixed; inset: auto 0 0; height: 260px; z-index: -1; pointer-events: none; background: linear-gradient(transparent, rgba(20, 17, 15, .82) 55%); }
+/* En la mesa manda lo que se ve: el encargo se queda en una línea. */
+[data-paso="resultado"][data-modo="mesa"] :is(#mide, #ideas, #resultado h2) { display: none; }
+[data-paso="resultado"][data-modo="mesa"] #encargo-texto { height: 50px; min-height: 50px; }
