@@ -7,7 +7,7 @@ modelo GNM y su escala, ADR 0053: ninguna foto) y aquí, solo en memoria, se rec
 - decirle al agente medidas y puntos (``GET /agente/cabeza``);
 - comprobar una pieza puesta (``POST /agente/probar``): si atraviesa la piel, si entra al ponérsela,
   cuánto deja ver y cuánto pesa, y enseñarla en el visor y en el espejo del teléfono;
-- recoger lo que la persona le pide desde el probador (``/agente/encargo``).
+- lo que la persona pide y lo que el agente contesta va en `charla.py`.
 
 Ejes de Forja: X hacia la izquierda de la persona, -Y hacia donde mira, Z arriba; milímetros.
 """
@@ -144,6 +144,22 @@ def datos_para_script() -> dict[str, Any]:
     c, viva = _actual()
     return {**c["perfil"], "medidas": c["medidas"], "de_muestra": viva["de_muestra"],
             "puntos": {k: [round(float(x), 1) for x in p] for k, p in c["puntos"].items()}}
+
+
+def usada(codigo: str | None, variables: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Sobre qué cabeza está hecho un documento, o ``None`` si no se modeló sobre ninguna."""
+    if not codigo or not _USA_CABEZA.search(codigo):
+        return None
+    c = (variables or {}).get(VARIABLE)
+    c = c if isinstance(c, dict) else {}
+    return {"de_muestra": bool(c.get("de_muestra", True)), "medidas": c.get("medidas")}
+
+
+def rehacer_con_la_viva(codigo: str, variables: dict[str, Any] | None) -> dict[str, Any]:
+    """Las mismas variables con la cabeza que hay delante ahora: el guion la rehace a su medida."""
+    if not _USA_CABEZA.search(codigo):
+        raise HTTPException(422, "esta pieza no se modeló sobre una cabeza")
+    return {**(variables or {}), VARIABLE: datos_para_script()}
 
 
 def con_cabeza(codigo: str, variables: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -328,70 +344,3 @@ def leer_cabeza() -> dict[str, Any]:
     datos = datos_para_script()
     return {"de_muestra": datos["de_muestra"], "medidas": datos["medidas"], "puntos": datos["puntos"],
             "ejes": "X hacia su izquierda, -Y hacia donde mira, Z arriba; mm"}
-
-
-# ------------------------------------------------------------ rutas: lo que se le pide al agente
-ENCARGO_CADUCA_S = 3600.0
-_encargos: dict[str, dict[str, Any]] = {}
-
-
-class _EncargoBody(BaseModel):
-    texto: str = Field(min_length=1, max_length=600)
-    sobre: Literal["cabeza", "objeto", "libre"] = "cabeza"
-    documento_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9_-]{1,128}$")
-    # Lo que ya se diseñó para él, si se pide un cambio.
-    pieza_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9_-]{1,128}$")
-
-
-@router.post("/agente/encargo", dependencies=[Depends(origen.solo_desde_forja)])
-def dejar_encargo(body: _EncargoBody) -> dict[str, str]:
-    texto = " ".join(body.texto.split())
-    if not texto:
-        raise HTTPException(422, "escribe qué quieres")
-    ahora = time.monotonic()
-    with _lock:
-        for k in [k for k, e in _encargos.items() if ahora - e["t"] > ENCARGO_CADUCA_S]:
-            del _encargos[k]
-        while len(_encargos) >= 20:
-            del _encargos[next(iter(_encargos))]
-        clave = uuid.uuid4().hex[:12]
-        _encargos[clave] = {"id": clave, "texto": texto, "sobre": body.sobre, "documento_id": body.documento_id,
-                            "pieza_id": body.pieza_id,
-                            "estado": "pendiente", "mensaje": None, "t": ahora}
-    return {"id": clave}
-
-
-@router.get("/agente/encargo/{clave}")
-def ver_encargo(clave: str) -> dict[str, Any]:
-    with _lock:
-        e = _encargos.get(clave)
-        if e is None:
-            raise HTTPException(404, "ese encargo ya no existe")
-        return {"estado": e["estado"], "mensaje": e["mensaje"], "documento_id": e["documento_id"]}
-
-
-@router.post("/agente/encargos/recoger", dependencies=[Depends(auth.requiere_token)])
-def recoger_encargos() -> list[dict[str, Any]]:
-    """Los que nadie ha recogido todavía. Leerlos los da por recogidos."""
-    with _lock:
-        nuevos = [e for e in _encargos.values() if e["estado"] == "pendiente"]
-        for e in nuevos:
-            e["estado"] = "en_ello"
-        return [{k: e[k] for k in ("id", "texto", "sobre", "documento_id", "pieza_id") if k != "pieza_id" or e[k]} for e in nuevos]
-
-
-class _RespuestaBody(BaseModel):
-    mensaje: str = Field(min_length=1, max_length=300)
-    documento_id: str | None = Field(default=None, max_length=128)
-    hecho: bool = True
-
-
-@router.post("/agente/encargo/{clave}/respuesta", dependencies=[Depends(auth.requiere_token)])
-def responder_encargo(clave: str, body: _RespuestaBody) -> dict[str, bool]:
-    with _lock:
-        e = _encargos.get(clave)
-        if e is None:
-            raise HTTPException(404, "ese encargo ya no existe")
-        e |= {"estado": "hecho" if body.hecho else "en_ello", "mensaje": body.mensaje.strip(),
-              "documento_id": body.documento_id or e["documento_id"]}
-    return {"ok": True}

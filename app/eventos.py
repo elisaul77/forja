@@ -38,11 +38,14 @@ TIPOS = frozenset({
     "anotaciones_actualizadas",
     "ensamble_actualizado",
     "senal_agente",
+    "charla",
     "objeto_escaneado",
     "resincronizar",
 })
 
-LATIDO_S = 15.0
+# Un evento con nombre, no un comentario: la página lo ve y sabe que la conexión sigue viva (ADR 0055).
+LATIDO = "event: latido\ndata: {}\n\n"
+LATIDO_S = 10.0
 COLA_MAXIMA = 64
 SUSCRIPTORES_MAXIMOS = 32
 # Milliseconds the browser waits before reconnecting (SSE `retry:` field).
@@ -119,7 +122,7 @@ class Hub:
                 try:
                     evento = await asyncio.wait_for(sub.cola.get(), timeout=espera)
                 except asyncio.TimeoutError:
-                    yield ": latido\n\n"
+                    yield LATIDO
                     continue
                 datos = json.dumps({k: v for k, v in evento.items() if k != "tipo"})
                 yield f"event: {evento['tipo']}\ndata: {datos}\n\n"

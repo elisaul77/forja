@@ -57,6 +57,11 @@ PRESENCIA_CADUCA_S = 120.0
 _presencia: dict[str, Any] | None = None
 _senal: dict[str, Any] | None = None
 _lock = threading.Lock()
+# ADR 0055: «enviada» no es «vista». Se espera un momento a que la página la recoja y se dice la verdad.
+VISTA_ESPERA_S = 2.5
+SENAL_CADUCA_S = 60.0
+SENAL_SIN_VER_S = 1800.0
+_vista = threading.Condition(_lock)
 
 
 class _Camara(BaseModel):
@@ -93,7 +98,7 @@ def _vista_con_nombre(posicion: Vec3, objetivo: Vec3) -> str:
 
 
 @router.post("/agente/presencia", dependencies=[Depends(origen.solo_desde_forja)])
-def publicar_presencia(body: _PresenciaBody) -> dict[str, bool]:
+def publicar_presencia(body: _PresenciaBody) -> dict[str, Any]:
     global _presencia
     if body.documento_id is not None and not _ID_DOC.match(body.documento_id):
         raise HTTPException(422, "documento_id inválido")
@@ -101,7 +106,9 @@ def publicar_presencia(body: _PresenciaBody) -> dict[str, bool]:
         raise HTTPException(422, "cámara inválida")
     with _lock:
         _presencia = {**body.model_dump(), "t": time.monotonic()}
-    return {"ok": True}
+        pendiente = _senal["n"] if _senal and not _senal["recogida"] and time.monotonic() - _senal["t"] <= SENAL_SIN_VER_S else None
+    # Segundo camino por si el aviso en vivo se perdió: la página ve aquí que hay algo que enseñar.
+    return {"ok": True, **({"senal": pendiente} if pendiente else {})}
 
 
 @router.get("/agente/presencia")
@@ -171,11 +178,21 @@ def enviar_senal(body: _SenalBody) -> dict[str, Any]:
             "objeto_id": body.objeto_id if body.probar == "objeto" else None,
             "nombre": documents._registry[body.documento_id]["nombre"],
             "t": time.monotonic(),
+            "recogida": False,
         }
+        n = _senal["n"]
         visor = _presencia is not None and time.monotonic() - _presencia["t"] <= PRESENCIA_CADUCA_S
     eventos.publicar("senal_agente", body.documento_id)
-    return {"enviada": True, "visor_abierto": visor,
-            **({} if visor else {"aviso": "ningún visor ha informado hace poco: puede que nadie la vea"})}
+    if not visor:
+        return {"enviada": True, "visor_abierto": False, "vista": False,
+                "aviso": "no hay ninguna página de Forja abierta: lo verá cuando la abra. Díselo por responder_encargo"}
+    with _vista:
+        vista = _vista.wait_for(lambda: _senal is None or _senal["n"] != n or _senal["recogida"], VISTA_ESPERA_S)
+    if vista:
+        return {"enviada": True, "visor_abierto": True, "vista": True}
+    return {"enviada": True, "visor_abierto": True, "vista": False,
+            "aviso": "la página está abierta pero aún no lo ha recogido (puede estar en segundo plano): "
+                     "saldrá en cuanto vuelva. No digas que ya lo está viendo"}
 
 
 @router.post("/agente/probar", dependencies=[Depends(auth.requiere_token)])
@@ -198,11 +215,13 @@ def probar_en_cabeza(body: _SenalBody) -> dict[str, Any]:
 
 @router.get("/agente/senal")
 def leer_senal() -> dict[str, Any]:
-    with _lock:
-        senal = dict(_senal) if _senal else None
-    if senal is None or time.monotonic() - senal["t"] > 60:
-        return {"n": None}
-    senal.pop("t")
+    """La última señal. Quien la pide es la página: queda vista. Lo que nadie ha visto espera media hora."""
+    with _vista:
+        if _senal is None or time.monotonic() - _senal["t"] > (SENAL_CADUCA_S if _senal["recogida"] else SENAL_SIN_VER_S):
+            return {"n": None}
+        senal = {k: v for k, v in _senal.items() if k != "t"}
+        _senal["recogida"] = True
+        _vista.notify_all()
     return senal
 
 

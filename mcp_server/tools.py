@@ -1002,7 +1002,14 @@ def esperar_indicacion(id: str | None = None, espera_s: float = 45.0) -> dict[st
     ordenes de sistema. Cabeza: cabeza() -> ejecutar_script ->
     probar_en_cabeza. Objeto: ejecutar_script con `referencia_id` y
     `objeto()` -> probar_con_objeto.
-    Contesta siempre con responder_encargo."""
+    Contesta siempre con responder_encargo: es una conversacion. La persona
+    ve en directo cada herramienta que usas, y si te escribe mientras
+    trabajas te llega en `mensajes_de_la_persona` del siguiente resultado:
+    son encargos nuevos, ya recogidos; contesta a cada uno.
+
+    Para esperar en segundo plano sin gastar turnos, en una terminal del
+    mismo equipo: `curl -s localhost:8710/agente/escucha` vuelve en cuanto hay
+    algo (`{pendientes}`) o a los 50 s; entonces llama a esperar_indicacion."""
     return client.esperar_indicacion(id, espera_s)
 
 
@@ -1016,7 +1023,7 @@ def cabeza() -> dict[str, Any]:
     media.
 
     En ejecutar_script, `cabeza()` (sin importar nada) da esa misma cabeza:
-    - `c.medidas`, `c.puntos["nariz"]`, `c.cima`, `c.eje`, `c.radio(angulo, z)`
+    - `c.medidas`, `c.puntos["nariz"]`, `c.cima` (altura, un numero), `c.eje` (x, y), `c.radio(angulo, z)`
     - `c.solido(aire, hasta=z, entra=False)`: solido liso que la envuelve, para restarselo
       a lo que modeles
     - `c.cascara(aire=6, grosor=3, desde=z)`: casco cerrado y abierto por
@@ -1039,7 +1046,11 @@ def probar_en_cabeza(id: str, sitio: Literal["puesto", "encima", "frente", "ojos
     esta modelada en los ejes de cabeza(); los demas sitios colocan una pieza
     cualquiera y no se comprueban. Una vez puesta, cada ejecutar_script con
     ese `documento_id` se ve cambiar en su cara: no hace falta repetirla mas
-    que para volver a comprobar. Requiere token."""
+    que para volver a comprobar. `vista` dice si la pagina la ha recogido de
+    verdad; con `vista: false` no digas que ya la esta viendo. Con
+    `cabeza: "de muestra"` el diseno sirve igual: cuando la persona se mida,
+    un boton lo rehace a su medida, porque el guion usa cabeza(). Requiere
+    token."""
     return client.probar_en_cabeza(id, sitio, mensaje)
 
 
@@ -1075,9 +1086,12 @@ def probar_con_objeto(id: str, objeto_id: str | None = None, uso: Literal["mesa"
 
 
 def responder_encargo(encargo: str, mensaje: str, id: str | None = None, hecho: bool = True) -> dict[str, Any]:
-    """Contesta a un encargo de esperar_indicacion: `mensaje` (maximo 300
-    caracteres) le sale a la persona donde lo pidio. `id`, el documento que
-    has hecho. `hecho=false` para una pregunta o para contar como vas."""
+    """Tu turno en la conversacion de Forja: `mensaje` (maximo 1500
+    caracteres, corto y sin tecnicismos) contesta a un encargo de
+    esperar_indicacion. `id`, el documento que has hecho: sale como una
+    tarjeta con su dibujo, para abrirlo o ponerselo. `hecho=false` para una
+    pregunta o para decir que vas a hacer, nada mas empezar; `hecho=true`
+    cuando este acabado."""
     return client.responder_encargo(encargo, mensaje, id, hecho)
 
 

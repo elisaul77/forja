@@ -1310,6 +1310,9 @@ def obtener_parametros(doc_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="documento no encontrado")
     datos = parametros.cargar(doc_id)
     respuesta: dict[str, Any] = {"esquema": datos["parametros"], "valores": datos["valores"]}
+    cabeza = cabeza_viva.usada((datos["script"] or {}).get("codigo"), datos["variables"])
+    if cabeza is not None:
+        respuesta["cabeza"] = cabeza
     avisos = [a for a in (aviso_script_divergente(doc_id, datos["script"]),
                           aviso_geometria_editada(doc_id)) if a]
     if avisos:
@@ -1359,6 +1362,8 @@ class _ParametrosBody(BaseModel):
     valores: dict[str, Any]
     confirmar_script: bool = False
     motivo: str | None = Field(default=None, max_length=200)
+    # ADR 0055: rehacerla sobre la cabeza que hay delante, no sobre la que se usó al crearla.
+    a_mi_cabeza: bool = False
 
 
 @router.post("/documentos/{doc_id}/parametros", dependencies=[Depends(auth.requiere_token)])
@@ -1378,13 +1383,13 @@ def aplicar_parametros(doc_id: str, body: _ParametrosBody) -> dict[str, Any]:
     # or restore can't hand us a stale script/values pair.
     with parametros.bloqueo(doc_id):
         return _aplicar_parametros_bloqueado(doc_id, body.valores, body.confirmar_script,
-                                             motivo=_motivo_limpio(body.motivo))
+                                             motivo=_motivo_limpio(body.motivo), a_mi_cabeza=body.a_mi_cabeza)
 
 
 def _aplicar_parametros_bloqueado(
     doc_id: str, nuevos: dict[str, Any], confirmar_script: bool,
     verificar: Callable[[dict[str, Any], Any, list[str]], None] | None = None,
-    motivo: str | None = None,
+    motivo: str | None = None, a_mi_cabeza: bool = False,
 ) -> dict[str, Any]:
     """Body of `aplicar_parametros` (F23a). The caller holds `parametros.bloqueo(doc_id)`;
     the cotas route holds it across its revision check, its listing and this write.
@@ -1426,20 +1431,21 @@ def _aplicar_parametros_bloqueado(
 
     revision_antes = _revisiones.get(doc_id)
     valores_antes = dict(datos["valores"] or {})
+    variables = cabeza_viva.rehacer_con_la_viva(codigo, datos["variables"]) if a_mi_cabeza else datos["variables"]
     inicio = time.perf_counter()
     with _construyendo(doc_id):
         registro = _actualizar_documento_desde_script(
             doc_id,
             codigo,
             datos["timeout"] or scripts_runner.DEFAULT_TIMEOUT,
-            parametros.variables_efectivas(datos["variables"], valores),
+            parametros.variables_efectivas(variables, valores),
             mensaje_snapshot=(f"{motivo} · {parametros.resumen_valores(valores)}"[:240] if motivo
                               else parametros.resumen_valores(valores)),
             verificar=verificar_staged if verificar is not None else None,
             exigir_origen=True,
         )
         ms = round((time.perf_counter() - inicio) * 1000)
-        parametros.guardar_valores(doc_id, esquema, valores)
+        parametros.guardar_valores(doc_id, esquema, valores, variables if a_mi_cabeza else None)
         materiales.aplicar_declaracion(doc_id, declarados, _nombres_piezas(doc_id))
         if "ruta" in script:  # confirmed (or matching) file: mark resolved
             git_store.fijar_script_divergente(doc_id, None, None)

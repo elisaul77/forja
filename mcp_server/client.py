@@ -1102,6 +1102,17 @@ def _indicaciones_pendientes(contexto: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def anotar_paso(cuerpo: dict[str, Any]) -> dict[str, Any]:
+    """Cuenta un paso en la conversacion. Si no se puede, no pasa nada: devuelve ``{}``."""
+    try:
+        with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=3.0) as c:
+            r = c.post("/agente/paso", json={k: v for k, v in cuerpo.items() if v is not None}, headers=_headers_con_token())
+        d = r.json() if r.status_code == 200 else {}
+    except Exception:  # noqa: BLE001
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
 def vista_usuario() -> dict[str, Any]:
     return _pedir("GET", "/agente/presencia")
 

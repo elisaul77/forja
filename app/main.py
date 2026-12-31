@@ -22,6 +22,7 @@ import agente
 import assembly_routes
 import bridges
 import cabeza_viva
+import charla
 import clave
 import cupon
 import documents
@@ -103,6 +104,7 @@ app.include_router(papelera_routes.router)
 app.include_router(galeria_ejemplos.router)
 app.include_router(agente.router)
 app.include_router(cabeza_viva.router)
+app.include_router(charla.router)
 app.include_router(objeto_real.router)
 app.include_router(errores_cliente.router)
 app.include_router(enlace.router)

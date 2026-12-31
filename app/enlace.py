@@ -24,6 +24,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+import eventos
 import origen
 
 router = APIRouter()
@@ -146,7 +147,7 @@ async def _flujo(e: _Enlace, lado: str) -> AsyncIterator[str]:
             try:
                 await asyncio.wait_for(oyente.aviso.wait(), timeout=LATIDO_S)
             except asyncio.TimeoutError:
-                yield ": latido\n\n"
+                yield eventos.LATIDO
     finally:
         e.oyentes[lado].discard(oyente)
         e.visto = time.monotonic()

@@ -22,10 +22,12 @@ expose assemblies and the read-only local-service bridges.
 from __future__ import annotations
 
 import sys
+from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
 from mcp_server import tools
+from mcp_server.pasos import contada
 
 
 def crear_servidor() -> MCPServer:
@@ -44,7 +46,10 @@ def crear_servidor() -> MCPServer:
             "usuario lee en el historial. Prueba ideas con ejecutar_script(ensayo=true) "
             "antes de aplicarlas. vista_usuario dice que tiene delante y seleccionado; "
             "mostrar_al_usuario le ensena una pieza o una vista en su visor; "
-            "esperar_indicacion te deja a la escucha de lo que marque. Antes de exportar: "
+            "esperar_indicacion te deja a la escucha de lo que marque en la pieza y de lo que "
+            "escriba en la conversacion de Forja. Alli ve cada herramienta que usas; contestale con "
+            "responder_encargo, y si un resultado trae `mensajes_de_la_persona`, es ella hablandote ahora: "
+            "tenlo en cuenta antes de seguir. Antes de exportar: "
             "verificar_requisitos y revisar_impresion; `resistencia` estima si aguanta una "
             "carga; `taller` guarda y lee lo aprendido al imprimir (holguras reales, "
             "medidas con calibre); `variantes` explora opciones en ramas; `ejemplo` da "
@@ -98,41 +103,45 @@ def crear_servidor() -> MCPServer:
         ),
     )
 
-    servidor.tool(name="estado")(tools.estado)
-    servidor.tool(name="listar_documentos")(tools.listar_documentos)
-    servidor.tool(name="abrir_archivo")(tools.abrir_archivo)
-    servidor.tool(name="resumen_documento")(tools.resumen_documento)
-    servidor.tool(name="ejecutar_script")(tools.ejecutar_script)
-    servidor.tool(name="exportar")(tools.exportar)
+    def herramienta(name: str, **opciones: Any) -> Any:
+        """Registra una herramienta contando sus pasos en la conversacion de Forja (ADR 0055)."""
+        return lambda f: servidor.tool(name=name, **opciones)(contada(name, f))
+
+    herramienta(name="estado")(tools.estado)
+    herramienta(name="listar_documentos")(tools.listar_documentos)
+    herramienta(name="abrir_archivo")(tools.abrir_archivo)
+    herramienta(name="resumen_documento")(tools.resumen_documento)
+    herramienta(name="ejecutar_script")(tools.ejecutar_script)
+    herramienta(name="exportar")(tools.exportar)
     # Image wrappers are MCP content, not JSON structured output.
-    servidor.tool(name="captura", structured_output=False)(tools.captura)
-    servidor.tool(name="check_colisiones")(tools.check_colisiones)
-    servidor.tool(name="percibir")(tools.percibir)
-    servidor.tool(name="cupon")(tools.cupon)
-    servidor.tool(name="parametros")(tools.parametros)
-    servidor.tool(name="check_fdm")(tools.check_fdm)
-    servidor.tool(name="leer_notas")(tools.leer_notas)
-    servidor.tool(name="crear_nota")(tools.crear_nota)
-    servidor.tool(name="borrar_nota")(tools.borrar_nota)
-    servidor.tool(name="leer_historial")(tools.leer_historial)
-    servidor.tool(name="restaurar")(tools.restaurar)
-    servidor.tool(name="rama")(tools.rama)
-    servidor.tool(name="ensamble")(tools.ensamble)
-    servidor.tool(name="suspension")(tools.suspension)
-    servidor.tool(name="puentes")(tools.puentes)
+    herramienta(name="captura", structured_output=False)(tools.captura)
+    herramienta(name="check_colisiones")(tools.check_colisiones)
+    herramienta(name="percibir")(tools.percibir)
+    herramienta(name="cupon")(tools.cupon)
+    herramienta(name="parametros")(tools.parametros)
+    herramienta(name="check_fdm")(tools.check_fdm)
+    herramienta(name="leer_notas")(tools.leer_notas)
+    herramienta(name="crear_nota")(tools.crear_nota)
+    herramienta(name="borrar_nota")(tools.borrar_nota)
+    herramienta(name="leer_historial")(tools.leer_historial)
+    herramienta(name="restaurar")(tools.restaurar)
+    herramienta(name="rama")(tools.rama)
+    herramienta(name="ensamble")(tools.ensamble)
+    herramienta(name="suspension")(tools.suspension)
+    herramienta(name="puentes")(tools.puentes)
     for name in ("capacidades_diseno", "contexto_diseno", "guardar_diseno", "consultar_diseno",
                  "responder_indicacion", "preparar_candidato", "candidato_diseno", "trabajo_diseno",
                  "exportar_diseno"):
-        servidor.tool(name=name)(getattr(tools, name))
-    servidor.tool(name="referencia_visual", structured_output=False)(tools.referencia_visual)
-    servidor.tool(name="borrar_documento")(tools.borrar_documento)
-    servidor.tool(name="papelera")(tools.papelera)
-    servidor.tool(name="conservar_documento")(tools.conservar_documento)
+        herramienta(name=name)(getattr(tools, name))
+    herramienta(name="referencia_visual", structured_output=False)(tools.referencia_visual)
+    herramienta(name="borrar_documento")(tools.borrar_documento)
+    herramienta(name="papelera")(tools.papelera)
+    herramienta(name="conservar_documento")(tools.conservar_documento)
     for name in ("ponerse_al_dia", "vista_usuario", "mostrar_al_usuario", "esperar_indicacion",
                  "resistencia", "montaje", "ejemplo", "taller", "verificar_requisitos",
                  "revisar_impresion", "variantes", "rasgos_malla", "comparar_con_referencia",
                  "cabeza", "probar_en_cabeza", "probar_con_objeto", "responder_encargo"):
-        servidor.tool(name=name)(getattr(tools, name))
+        herramienta(name=name)(getattr(tools, name))
     return servidor
 
 

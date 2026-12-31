@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 import auth
 import cabeza_script
 import cabeza_viva
+import charla
 from kernel import mesh
 from main import app
 from mcp_server import client as mcp_client
@@ -26,10 +27,10 @@ def _cab() -> dict[str, str]:
 @pytest.fixture(autouse=True)
 def _limpio():
     cabeza_viva._viva = None
-    cabeza_viva._encargos.clear()
+    charla.olvidar_todo()
     yield
     cabeza_viva._viva = None
-    cabeza_viva._encargos.clear()
+    charla.olvidar_todo()
 
 
 @pytest.fixture
@@ -109,7 +110,7 @@ def test_del_encargo_a_la_pieza_puesta_por_mcp(mcp):
     clave = client.post("/agente/encargo", json={"texto": "  un casco\n liso "}).json()["id"]
     assert client.get(f"/agente/encargo/{clave}").json()["estado"] == "pendiente"
     llega = mcp_client.esperar_indicacion(None, 0)
-    assert [(e["id"], e["texto"], e["sobre"]) for e in llega["encargos"]] == [(clave, "un casco liso", "cabeza")]
+    assert [(e["id"], e["texto"], e["sobre"]) for e in llega["encargos"]] == [(clave, "un casco\nliso", "cabeza")]
     assert client.get(f"/agente/encargo/{clave}").json()["estado"] == "en_ello"
     assert mcp_client.cabeza()["de_muestra"] is False
     r = mcp_client.ejecutar_script("from build123d import *\nc = cabeza()\nresultado = {'casco': c.cascara(8, 3, desde=c.puntos['frente'][2] - 10)}\n")
@@ -119,7 +120,7 @@ def test_del_encargo_a_la_pieza_puesta_por_mcp(mcp):
     senal = client.get("/agente/senal").json()
     assert (senal["probar"], senal["documento_id"], senal["mensaje"]) == ("puesto", r["id"], "ahí va")
     assert mcp_client.responder_encargo(clave, "Listo", r["id"], True) == {"ok": True}
-    assert client.get(f"/agente/encargo/{clave}").json() == {"estado": "hecho", "mensaje": "Listo", "documento_id": r["id"]}
+    assert client.get(f"/agente/encargo/{clave}").json() == {"estado": "hecho", "mensaje": "Listo", "documento_id": r["id"], "paso": None}
     assert "encargos" not in mcp_client.esperar_indicacion(None, 0)
     assert mcp_client.responder_encargo("../../x", "a", None, True)["error"] is True
 

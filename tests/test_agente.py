@@ -121,9 +121,12 @@ def test_presencia_y_senal():
     assert client.post("/agente/senal", headers=_cab(), json={"documento_id": doc["id"], "pieza": "nada"}).status_code == 422
     r = client.post("/agente/senal", headers=_cab(),
                     json={"documento_id": doc["id"], "pieza": "bloque", "vista": "superior", "mensaje": " mira aquí "})
-    assert r.json() == {"enviada": True, "visor_abierto": True}
+    # Nadie la ha recogido todavía, y se dice (ADR 0055); la página se entera también al publicar su presencia.
+    assert {"enviada": True, "visor_abierto": True, "vista": False}.items() <= r.json().items()
+    assert client.post("/agente/presencia", json={"documento_id": doc["id"]}).json()["senal"]
     s = client.get("/agente/senal").json()
-    assert s["pieza"] == "bloque" and s["vista"] == [0.0, 0.0, 1.0] and s["mensaje"] == "mira aquí" and s["n"]
+    assert s["pieza"] == "bloque" and s["vista"] == [0.0, 0.0, 1.0] and s["mensaje"] == "mira aquí" and s["n"] and s["recogida"] is False
+    assert "senal" not in client.post("/agente/presencia", json={"documento_id": doc["id"]}).json()
 
 
 # ---------------------------------------------------------------- taller

@@ -226,8 +226,11 @@ def guardar(
     _ruta_meta(doc_id).write_text(json.dumps(meta))
 
 
-def guardar_valores(doc_id: str, esquema: dict[str, dict[str, Any]], valores: dict[str, float]) -> None:
+def guardar_valores(doc_id: str, esquema: dict[str, dict[str, Any]], valores: dict[str, float],
+                    variables: dict[str, Any] | None = None) -> None:
     meta = _leer_meta(doc_id)
+    if variables is not None:
+        meta["variables"] = variables
     meta["parametros"] = esquema
     meta["valores"] = valores
     _ruta_meta(doc_id).write_text(json.dumps(meta))
