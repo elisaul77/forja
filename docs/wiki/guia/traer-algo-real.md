@@ -13,7 +13,7 @@ Copiar la forma de un juguete, una taza o un mando con la cámara del teléfono,
 
 ## Antes de empezar
 
-- Un agente conectado por MCP ([cómo](conectar-agente.md)). Dile: **«quédate a la escucha en Forja»**.
+- Un agente conectado por MCP ([cómo](conectar-agente.md)). Con `sh scripts/agente.sh` atiende solo.
 - La hoja de medir, impresa en A4 y **al 100 %**. La raya de la hoja tiene que medir 100 mm.
 - El teléfono y el ordenador en la misma red. La primera vez el teléfono avisa del certificado y lo aceptas a mano.
 - Un objeto que apoye dentro del círculo (12 cm) y no pase de unos 20 cm de alto.

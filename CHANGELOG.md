@@ -9,6 +9,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Fixed
 
+- Lo que el agente enseña aparece siempre: la conexión en vivo se rehace sola cuando la red cambia (en Linux, basta con que Docker arranque algo) y el agente sabe si de verdad se ha visto (ADR 0055).
+- Medir choques en piezas muy trabajadas ya no deja a Forja sin contestar.
 - «A mano» ya no borra el trazo anterior: los trazos se suman, se pueden quitar y deshacer.
 - El Almacén ya no pide la clave al abrirse en un navegador sin sesión.
 - Abrir una pieza grande ya no deja a Forja sin contestar: medir las piezas de un conjunto y reconstruir una versión antigua se calculan en un proceso aparte, con tiempo límite. Lo que no da tiempo a medir se dice (ADR 0049).
@@ -26,6 +28,9 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- **Tu agente** (botón de arriba): una conversación al lado de todo. Se ve cada paso mientras lo da, la pieza dibujada según cambia, y se le puede escribir a mitad de trabajo (ADR 0055).
+- **Ponérmela**: cualquier pieza se ve en la cabeza con un clic, desde el almacén, el banco, la conversación o «Tus piezas». Si se hizo para otra cabeza, Forja la rehace con la tuya.
+- `scripts/agente.sh`: despierta a Claude con cada mensaje, para no tener que dejarlo a la escucha.
 - **Pedir un diseño** (botón del Almacén y cinta Croquis): di qué quieres y lo hace tu agente por MCP. Sirve para una pieza suelta, para tu cabeza o para un objeto de verdad (ADR 0054).
 - **Traer algo real**: el teléfono rodea un juguete o una taza sobre una hoja impresa y Forja copia su forma a tamaño real. El agente le diseña el accesorio, comprueba que encaja, que se puede quitar y que no vuelca, y se ve puesto sobre el objeto con la cámara.
 - **Tu agente diseña sobre tu cabeza**: `cabeza()` y `objeto()` en los scripts, y las herramientas `cabeza`, `probar_en_cabeza`, `probar_con_objeto` y `responder_encargo`. Cada cambio se ve al momento en la cara, por la cámara del teléfono.

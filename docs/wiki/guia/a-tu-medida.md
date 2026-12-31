@@ -29,11 +29,11 @@ En **A mano** cada trazo se suma a los anteriores. Con la **goma** se borra lo q
 
 Sin teléfono: **Usar una foto** (de frente; el perfil es aproximado) o **Cabeza de muestra**.
 
-Para probarte una pieza que ya tienes, ábrela y escribe «probarme» en el renglón de la cinta.
+Para probarte una pieza que ya tienes, pulsa **Ponérmela** en el almacén o en la cinta Vista, o elígela en **Tus piezas**. Va a su sitio sola; con **A mi tamaño**, el casco de una figura se ajusta a tu cabeza. Si se hizo para otra cabeza, sale **Rehacerla a mi medida**.
 
 ## Pedir tu propio diseño
 
-En **Pídeselo a tu agente**, escribe lo que quieras: «un casco de astronauta con visera». Lo hace tu Claude, conectado [por MCP](conectar-agente.md) y a la escucha: dile «quédate a la escucha en Forja». Comprueba que te entra y que te deja ver, y te lo pone en el busto y en la cara, en vivo por la cámara. Pide los cambios igual.
+En **Pídeselo a tu agente**, escribe lo que quieras: «un casco de astronauta con visera». Lo hace tu Claude ([cómo conectarlo y que atienda solo](conectar-agente.md#hablar-con-tu-agente)). Se abre la conversación y ves cada paso que da. Comprueba que te entra y que te deja ver, y te lo pone en el busto y en la cara, en vivo por la cámara. Pide los cambios igual.
 
 ## Avatar y vídeo
 

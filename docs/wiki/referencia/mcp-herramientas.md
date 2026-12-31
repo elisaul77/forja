@@ -73,6 +73,7 @@ La primera columna son los nombres exactos. Los parámetros llevan su valor por 
 
 - Todas las unidades son milímetros.
 - En `ejecutar_script`, `cabeza()` y `objeto()` dan la cabeza medida y el objeto escaneado sin importar nada ([ADR 0054](../../decisions/0054-tu-agente-y-el-mundo-real.md)).
+- Cada herramienta que se usa aparece como un paso en la conversación de Forja. Si la persona escribe mientras tanto, el resultado trae `mensajes_de_la_persona` ([ADR 0055](../../decisions/0055-hablar-con-tu-agente.md)).
 - Las respuestas son compactas (ids, números y mensajes cortos); `captura` y `referencia_visual` devuelven imagen y las demás, JSON.
 - Esta página no se ha reverificado herramienta a herramienta por ejecución: describe lo que dicen las firmas y los docstrings.
 

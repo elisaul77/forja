@@ -60,6 +60,15 @@ sequenceDiagram
     O->>F: descarga el 3MF (solo esa pieza)
 ```
 
+## Hablar con tu agente
+
+El botón **Tu agente**, arriba, abre la conversación. Pide una pieza o un cambio y verás cada paso mientras lo da, y la pieza dibujada según cambia. Puedes escribirle a mitad de trabajo. Para que haya alguien al otro lado, elige una:
+
+- **Que atienda solo.** En una terminal, dentro de la carpeta de Forja: `sh scripts/agente.sh`. Espera sin gastar nada y despierta a Claude con cada mensaje, que sí cuenta en tu cuenta de Claude. Solo puede usar las herramientas de Forja, no tu consola ni tus archivos. Ctrl+C lo para.
+- **Desde un Claude abierto.** Dile «quédate a la escucha en Forja».
+
+Si nadie escucha, la conversación lo dice y guarda tu mensaje hasta que alguien lo recoja ([ADR 0055](../../decisions/0055-hablar-con-tu-agente.md)).
+
 ## Qué puede salir mal
 
 - El MCP deja de responder tras reiniciar el contenedor: el HTTP no guarda sesión, así que una llamada durante el reinicio falla una vez (conexión rechazada o 502) y la siguiente funciona sin reconectar. Comprueba `GET /salud`, espera al arranque y reintenta; el agente nunca te pide la clave. Si sigue caído, vuelve a registrarlo tú.
