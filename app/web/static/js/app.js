@@ -170,6 +170,14 @@ function piezaNueva() {
   });
 }
 tabs.piezaNueva = piezaNueva;
+
+// ---------------- A tu medida (ADR 0053) ----------------
+/** Diseña sobre una cabeza de verdad. Con `doc`, para probarse una pieza que ya existe. */
+async function aMedida(doc = null) {
+  const { abrirMedida } = await import("./medida.js?v=20261208");
+  abrirMedida({ app: document.querySelector(".fj-app"), doc, nombre: doc ? tabs.tabs.get(doc)?.ficha?.nombre : null, alCrear: (id) => abrirDocumentoPorId(id) });
+}
+tabs.aMedida = aMedida;
 document.getElementById("fj-btn-nueva").addEventListener("click", piezaNueva);
 
 void cargarEjemplos(document.getElementById("fj-ejemplos-lista"), abrirEjemplo);
@@ -180,6 +188,7 @@ const almacen = montarAlmacen({
   abrirEjemplo,
   elegirArchivo: () => btnAbrirArchivo.click(),
   piezaNueva,
+  aMedida: () => void aMedida(),
   abrirDocumento: async doc => {
     await withLoading(`Abriendo ${doc.nombre}…`, () => abrirDocumentoPorId(doc.id));
     return tabs.activeId === doc.id;

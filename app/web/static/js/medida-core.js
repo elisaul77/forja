@@ -74,9 +74,18 @@ export function relieve(cabeza, paso = 3, zona = null) {
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) h[j * nx + i] = Math.max(h[j * nx + i], mirar(i - 1, j) - caida, mirar(i, j - 1) - caida);
     for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) h[j * nx + i] = Math.max(h[j * nx + i], mirar(i + 1, j) - caida, mirar(i, j + 1) - caida);
   }
-  const r = { h, nx, nz, x0, z0, paso };
+  const r = { h: zona ? h : alisar(h, nx, nz), nx, nz, x0, z0, paso };
   cabeza._rejillas.set(paso, r);
   return r;
+}
+
+/** Quita el grano que solo cuesta triángulos (décimas de mm), cediendo hacia fuera: lo que sobresale, la nariz, no se recorta. */
+function alisar(h, nx, nz) {
+  const peso = [-2, -1, 0, 1, 2].map((k) => Math.exp(-k * k / (2 * 0.7 ** 2))); const total = peso.reduce((a, b) => a + b);
+  const pasar = (de, dx, dz) => de.map((_, n) => { const i = n % nx; const j = (n - i) / nx; let t = 0; for (let k = -2; k <= 2; k++) t += peso[k + 2] * de[acotar(j + k * dz, 0, nz - 1) * nx + acotar(i + k * dx, 0, nx - 1)]; return t / total; });
+  const borrar = (de) => pasar(pasar(de, 1, 0), 0, 1);
+  const uno = borrar(h);
+  return borrar(h.map((y, n) => Math.max(y, uno[n]) + 0.6 * Math.max(0, y - uno[n])));
 }
 
 /** El mismo relieve, separado `d` mm en perpendicular a la piel. */
@@ -242,6 +251,11 @@ from OCP.GeomAPI import GeomAPI_PointsToBSplineSurface
 from OCP.gp import gp_Pnt2d
 from OCP.TopoDS import TopoDS
 `;
+// Un sólido roto no se guarda: mallarlo podría dejar a Forja ocupado sin fin.
+const COMPROBAR = `if not resultado.is_valid or resultado.volume <= 0:
+    raise ValueError("Con estas medidas la pieza no cierra bien: mueve un poco algún mando.")
+`;
+
 const CASCARA = `
 
 def recortar(superficie, medida, lazos):
@@ -250,6 +264,8 @@ def recortar(superficie, medida, lazos):
     for lazo in lazos:
         # La curva avanza por milímetros de verdad: así no se deforma aunque la superficie mida distinto a lo alto.
         q = np.array(lazo)
+        if np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) < 0:
+            q, lazo = q[::-1], lazo[::-1]  # todos en el mismo sentido: los huecos se dan la vuelta al ponerlos
         tramos = np.hypot(*(np.roll(q, -1, 0) - q).T)
         puntos, avance = HArray1_gp_Pnt2d(1, len(lazo)), HArray1_double(1, len(lazo) + 1)
         for k, t in enumerate(np.concatenate([[0], np.cumsum(tramos)])):
@@ -350,7 +366,7 @@ ${huecos.length ? 'lazos += [estirar(hueco, p["huecos"] / 100) for hueco in HUEC
         lazos.append([(x + 1.7 * np.cos(t), z + p["correa"] / 2 * np.sin(t)) for t in np.arange(12) * np.pi / 6])
 ` : ''}tumbada = cascara(lisa(alejar(CARA, p["holgura"])), lisa(alejar(CARA, p["holgura"] + p["grosor"])), lazos)
 resultado = Rot(90, 0, 0) * tumbada
-`;
+${COMPROBAR}`;
 }
 
 // ------------------------------------------------------------------ anillo de la cabeza
@@ -399,12 +415,12 @@ export function corona(cabeza, { puntas = 9, alto = 42, banda = 11, pelo = 3, gr
     if (pico) d = unir(6, d, Math.max((Math.abs(u - medio) - pico * 0.55 * acotar(1 + (h - 1) / pico, 0, 1) - 1) * 0.8, h - banda * 0.6, -pico - h));
     return Math.max(d, fuera - 0.5);
   };
-  for (let k = 0; k < puntas; k++) { const c = hueco * (k + 0.5); const y = banda * 0.5 + 1.5; const R = Math.min(3.4, hueco * 0.16); adornos.push([[c, y - R * 1.35], [c + R * 0.55, y - R * 0.6], [c + R, y], [c + R * 0.55, y + R * 0.6], [c, y + R * 1.35], [c - R * 0.55, y + R * 0.6], [c - R, y], [c - R * 0.55, y - R * 0.6]]); }
-  for (const u of [7.5, L - 7.5]) adornos.push(Array.from({ length: 10 }, (_, k) => [u + 1.6 * Math.cos(k * Math.PI / 5), banda / 2 + 3 * Math.sin(k * Math.PI / 5)]));
+  for (let k = 0; k < puntas; k++) { const c = hueco * (k + 0.5); const y = banda * 0.5 + 1.5; const R = Math.min(3.4, hueco * 0.16, (banda * 0.5 - 0.2) / 1.35); adornos.push([[c, y - R * 1.35], [c + R * 0.55, y - R * 0.6], [c + R, y], [c + R * 0.55, y + R * 0.6], [c, y + R * 1.35], [c - R * 0.55, y + R * 0.6], [c - R, y], [c - R * 0.55, y - R * 0.6]]); }
+  for (const u of [7.5, L - 7.5]) adornos.push(Array.from({ length: 10 }, (_, k) => [u + 1.6 * Math.cos(k * Math.PI / 5), banda / 2 + Math.min(3, banda / 2 - 1.5) * Math.sin(k * Math.PI / 5)]));
   const lazos = [marchar(dibujo, [-6, L + 6, -pico - 6, alto + 8], 1, 2.6)[0], ...adornos];
   const d = { pts, s, L, lazos, grosor, vuelo, alto };
   const base = cabeza.s.frente[2] + 8;
-  const poner = ([x, y, z]) => { const Y = y + cy; return [x, Y - z * -CAIDA * 0, base - (Y - cabeza.s.frente[1]) * CAIDA + z]; };
+  const poner = ([x, y, z]) => { const Y = y + cy; return [x, Y, base - (Y - cabeza.s.frente[1]) * CAIDA + z]; };
   return { nombre: 'Corona a tu medida', tipo: 'corona', centro: [0, Math.round(cy), Math.round(base)], datos: d, malla: () => mallaCorona(d, poner), codigo: () => scriptCorona(d) };
 }
 
@@ -459,14 +475,14 @@ def curva(sale, z):
 
 def pared(sale):
     abre = p["vuelo"] / ALTO
-    superficie = GeomFill.Surface_s(curva(sale + abre * BAJO, BAJO), curva(sale + abre * CIMA, CIMA))
+    superficie = GeomFill.Surface_s(curva(sale + abre * CIMA, CIMA), curva(sale + abre * BAJO, BAJO))
     superficie.ExchangeUV()  # primero la altura: así el volumen se mide sin error
     u0, u1, v0, v1 = superficie.Bounds()
     return superficie, lambda x, z: (u1 - (z - BAJO) / (CIMA - BAJO) * (u1 - u0), v0 + x / RECORRIDO[-1] * (v1 - v0))
 
 
 resultado = cascara(pared(p["holgura"]), pared(p["holgura"] + p["grosor"]), DIBUJO)
-`;
+${COMPROBAR}`;
 }
 
 // ------------------------------------------------------------------ busto
@@ -543,10 +559,14 @@ export function aMano(cabeza, trazo, { simetrica = true, ojosLibres = true, ...r
   const l = remuestrear(trazo, 3); if (trazo.length < 6 || Math.abs(area(l)) < 80) return null;
   const d = aPoligono(l); const abrir = ojosLibres ? ojos(cabeza).map(aPoligono) : [];
   const r = relieve(cabeza); const fondo = -cabeza.s.oreja[1] + 22;
+  const trazado = (p) => (simetrica ? unir(3, d(p), d([-p[0], p[1]])) : d(p));
+  // Un ojo que cae dentro lleva su marco de 4 mm, para que el hueco no roce el borde; si cae fuera, solo muerde.
+  const marcos = ojosLibres ? ojos(cabeza).flatMap((o, i) => (trazado(o.reduce(([x, z], q) => [x + q[0] / o.length, z + q[1] / o.length], [0, 0])) < 0 ? [abrir[i]] : [])) : [];
   const f = (p) => {
-    let k = simetrica ? unir(3, d(p), d([-p[0], p[1]])) : d(p);
+    let k = trazado(p);
     // Por detrás de las sienes la cara vista de frente ya no se ve: hasta ahí llega la pieza.
     k = Math.max(k, (fondo - alturaEn(r, ...p)) * 0.5);
+    for (const o of marcos) k = Math.min(k, o(p) - 4);
     for (const o of abrir) k = -unir(2, -k, o(p));
     return k;
   };
@@ -772,16 +792,42 @@ piezas = {"Frente": puestas * frente, "Patilla izquierda": puestas * patilla, "P
 for nombre, solido in piezas.items():
     solido.label = nombre
 resultado = Compound(label="Gafas", children=list(piezas.values()))
-`;
+${COMPROBAR}`;
 }
 
 // ------------------------------------------------------------------ probarse cualquier otra pieza
 export const SITIOS = [['encima', 'Encima'], ['frente', 'Frente'], ['ojos', 'Ojos'], ['nariz', 'Nariz'], ['orejas', 'Orejas']];
+/** A qué altura queda la base de una pieza que se deja caer sobre la cabeza. Nunca más abajo de la frente. */
+function apoyar(cabeza, malla, [dx, dy, dz]) {
+  const { m, v, s } = cabeza; const P = 2.5; const N = 100; const cy = (s.frente[1] + s.nuca[1]) / 2;
+  const techo = new Float32Array(N * N).fill(-Infinity); const suelo = new Float32Array(N * N).fill(Infinity);
+  const pintar = (h, mejor, punto, cuantos) => {
+    for (let t = 0; t < cuantos; t++) {
+      const [a, b, c] = [punto(t, 0), punto(t, 1), punto(t, 2)];
+      // Las esquinas cuentan siempre; el interior, si el triángulo cruza algún centro de casilla.
+      for (const p of [a, b, c]) { const i = Math.round(p[0]); const j = Math.round(p[1]); if (i >= 0 && j >= 0 && i < N && j < N) h[j * N + i] = mejor(h[j * N + i], p[2]); }
+      const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(d) < 1e-9) continue;
+      const lim = (e) => [Math.max(0, Math.ceil(Math.min(a[e], b[e], c[e]))), Math.min(N - 1, Math.floor(Math.max(a[e], b[e], c[e])))]; const [i0, i1] = lim(0); const [j0, j1] = lim(1);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const w1 = ((i - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (j - a[1])) / d; const w2 = ((b[0] - a[0]) * (j - a[1]) - (i - a[0]) * (b[1] - a[1])) / d;
+        if (w1 >= 0 && w2 >= 0 && w1 + w2 <= 1) h[j * N + i] = mejor(h[j * N + i], a[2] + w1 * (b[2] - a[2]) + w2 * (c[2] - a[2]));
+      }
+    }
+  };
+  const casilla = (x, y, z) => [x / P + N / 2, (y - cy) / P + N / 2, z];
+  const F = m.caras; pintar(techo, Math.max, (t, k) => { const q = F[t * 3 + k] * 3; return casilla(v[q], v[q + 1], v[q + 2]); }, F.length / 3);
+  pintar(suelo, Math.min, (t, k) => { const q = t * 9 + k * 3; return casilla(malla[q] + dx, malla[q + 1] + dy, malla[q + 2] + dz); }, malla.length / 9);
+  let base = s.frente[2] + 6;
+  for (let i = 0; i < techo.length; i++) if (techo[i] > s.frente[2] - 10 && suelo[i] < Infinity) base = Math.max(base, techo[i] - suelo[i]);
+  return base;
+}
+
 /**
  * Dónde va una pieza cualquiera, por su caja [x0, x1, y0, y1, z0, z1], en cada sitio de la cabeza.
  * Devuelve una o dos matrices 4×4 (por filas). Si está tumbada, se pone de pie mirando al frente.
+ * Con `malla` (9 números por triángulo), lo que va encima cae hasta apoyarse: un sombrero encaja, no flota.
  */
-export function colocar(cabeza, caja, sitio) {
+export function colocar(cabeza, caja, sitio, malla = null) {
   const { s, v } = cabeza; const [x0, x1, y0, y1, z0, z1] = caja; const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; const t = [x1 - x0, y1 - y0, z1 - z0];
   const tumbada = sitio !== 'encima' && t[2] < Math.min(t[0], t[1]);
   // De pie: su Z pasa a mirar al frente (-Y) y su Y, hacia arriba.
@@ -790,8 +836,9 @@ export function colocar(cabeza, caja, sitio) {
     ? [1, 0, 0, x - c[0], 0, 0, -1, y + c[2], 0, 1, 0, z - c[1], 0, 0, 0, 1]
     : [1, 0, 0, x - c[0], 0, 1, 0, y - c[1], 0, 0, 1, z - c[2], 0, 0, 0, 1]);
   if (sitio === 'encima') {
-    let [cima, y] = [-Infinity, 0]; for (let i = 0; i < v.length; i += 3) if (v[i + 2] > cima) { cima = v[i + 2]; y = v[i + 1]; }
-    return [poner(0, y, cima - 6 + alto / 2)];
+    let cima = -Infinity; for (let i = 2; i < v.length; i += 3) cima = Math.max(cima, v[i]);
+    const y = (s.frente[1] + s.nuca[1]) / 2; const base = malla ? apoyar(cabeza, malla, [-c[0], y - c[1], -z0]) : cima - 6;
+    return [poner(0, y, base + alto / 2)];
   }
   if (sitio === 'orejas') {
     // El lóbulo: lo más bajo de la oreja que queda hacia delante.

@@ -153,7 +153,7 @@ async function ponerse() {
     }
     if (estado.diseno !== d) return;
     const g = cargadas.get(d.doc); g.computeBoundingBox(); const { min, max } = g.boundingBox;
-    espejo.poner(colocar(estado.cabeza, [min.x, max.x, min.y, max.y, min.z, max.z], d.sitio).map((m) => g.clone().applyMatrix4(new THREE.Matrix4().set(...m))), acabado);
+    espejo.poner(colocar(estado.cabeza, [min.x, max.x, min.y, max.y, min.z, max.z], d.sitio, g.getAttribute("position").array).map((m) => g.clone().applyMatrix4(new THREE.Matrix4().set(...m))), acabado);
   } catch (e) { decir("No pude traer esa pieza", e.message); }
 }
 function boton(texto, marca, al) { const b = document.createElement("button"); b.type = "button"; b.textContent = texto; for (const [q, v] of Object.entries(marca)) b.setAttribute(q, v); b.addEventListener("click", al); return b; }

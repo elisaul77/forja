@@ -13,7 +13,7 @@ const CLAVE_HOST = "forja.ar.host";
 const SVG = "http://www.w3.org/2000/svg";
 let cargaQr = null;
 
-function cargarLibreria(doc) {
+export function cargarLibreria(doc = document) {
   if (globalThis.qrcode) return Promise.resolve(globalThis.qrcode);
   cargaQr ??= new Promise((resolver, rechazar) => {
     const s = doc.createElement("script");
@@ -25,7 +25,7 @@ function cargarLibreria(doc) {
   return cargaQr;
 }
 
-function dibujarQr(doc, qrcode, texto) {
+export function dibujarQr(doc, qrcode, texto, etiqueta = "Código QR para abrir la pieza en el teléfono") {
   const qr = qrcode(0, "M");
   qr.addData(texto);
   qr.make();
@@ -34,7 +34,7 @@ function dibujarQr(doc, qrcode, texto) {
   const svg = doc.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", `0 0 ${n + margen * 2} ${n + margen * 2}`);
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Código QR para abrir la pieza en el teléfono");
+  svg.setAttribute("aria-label", etiqueta);
   svg.setAttribute("shape-rendering", "crispEdges");
   const fondo = doc.createElementNS(SVG, "rect");
   fondo.setAttribute("width", "100%");
@@ -60,9 +60,11 @@ function el(doc, etiqueta, attrs = {}, ...hijos) {
   return nodo;
 }
 
-function hostGuardado() {
+export function hostGuardado() {
   try { return normalizarHost(localStorage.getItem(CLAVE_HOST)); } catch { return null; }
 }
+
+export function recordarHost(host) { try { localStorage.setItem(CLAVE_HOST, host); } catch { /* sin almacenamiento */ } }
 
 /** Abre (creándolo la primera vez) el diálogo con el QR de la pieza `ficha`. */
 export function abrirDialogoEspacio(doc, ficha, hostnameVisor = globalThis.location?.hostname) {
@@ -129,7 +131,7 @@ export function abrirDialogoEspacio(doc, ficha, hostnameVisor = globalThis.locat
 
   entrada.addEventListener("input", () => {
     const host = normalizarHost(entrada.value);
-    if (host) { try { localStorage.setItem(CLAVE_HOST, host); } catch { /* sin almacenamiento */ } }
+    if (host) recordarHost(host);
     pintar();
   });
   copiar.addEventListener("click", async () => {

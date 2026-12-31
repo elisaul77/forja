@@ -32,7 +32,7 @@ function boton(texto, clase, alPulsar, etiqueta = null) {
  * `abrirDocumento(doc)` abre la pestaña y se resuelve al terminar (o al fallar);
  * `hayBanco()` dice si queda algún documento abierto al que volver.
  */
-export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo, piezaNueva, hayBanco, alPapelera, alRestaurar }) {
+export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo, piezaNueva, aMedida, hayBanco, alPapelera, alRestaurar }) {
   const raiz = el("section", "fj-almacen", null, { "aria-label": "Almacén de piezas" });
   raiz.hidden = true;
   const lienzo = el("canvas", "fj-almacen__lienzo", null, { "aria-hidden": "true" });
@@ -62,7 +62,9 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
   const subir = boton("Abrir archivo", "fj-btn fj-almacen__subir", elegirArchivo);
   const nueva = boton("Dibujar una pieza", "fj-btn fj-btn--primary fj-almacen__nueva", () => piezaNueva());
   nueva.title = "Traza su contorno a mano y Forja la levanta (tecla E)";
-  mandos.append(secciones, orden, escala, nueva, subir, volver);
+  const medida = boton("A tu medida", "fj-btn fj-almacen__medida", () => aMedida());
+  medida.title = "Diseña sobre tu propia cabeza (tecla R)";
+  mandos.append(secciones, orden, escala, medida, nueva, subir, volver);
   cabeza.append(campo, mandos);
   const estado = el("p", "fj-almacen__estado", null, { role: "status" });
   const baldas = el("div", "fj-almacen__baldas");

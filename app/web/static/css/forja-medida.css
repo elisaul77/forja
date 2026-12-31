@@ -1,0 +1,45 @@
+/* Forja — «A tu medida» (ADR 0053): tu cabeza en el taller y la mesa donde se diseña encima. */
+.fj-medida { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); background: var(--fj-sunk); animation: fj-renglon 260ms var(--fj-ease); }
+.fj-medida__visor { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.fj-medida__visor canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.fj-medida__aviso { position: absolute; left: var(--fj-space-5); bottom: var(--fj-space-5); max-width: min(46ch, 50vw); margin: 0; color: var(--fj-ink-2); text-shadow: 0 1px 10px var(--fj-sunk); pointer-events: none; }
+.fj-medida .fj-medida__cerrar { position: absolute; top: var(--fj-space-4); left: var(--fj-space-4); }
+
+.fj-medida__mesa { display: flex; flex-direction: column; gap: var(--fj-space-5); padding: var(--fj-space-5); overflow-y: auto; background: var(--fj-bg); border-left: 1px solid var(--fj-line); }
+.fj-medida__mesa > * { flex: none; }
+.fj-medida__mesa h2 { margin: 0; font-size: 2.5rem; font-weight: 620; letter-spacing: -.035em; line-height: 1; }
+.fj-medida__entrada { margin: 0; color: var(--fj-ink-3); text-wrap: pretty; }
+.fj-medida__nota { margin: 0; color: var(--fj-ink-4); font-size: var(--fj-text-sm); text-wrap: pretty; }
+
+.fj-medida__qr { display: grid; gap: var(--fj-space-3); }
+.fj-medida__marco { width: min(100%, 264px); aspect-ratio: 1; border-radius: var(--fj-r-lg); overflow: hidden; background: var(--fj-surface); }
+.fj-medida__marco:empty { display: none; }
+.fj-medida__marco svg { display: block; width: 100%; height: 100%; }
+.fj-medida__otras, .fj-medida__estilos, .fj-medida__pie { display: flex; flex-wrap: wrap; gap: var(--fj-space-2); }
+
+.fj-medida__que { display: flex; flex-wrap: wrap; gap: 0 var(--fj-space-4); border-bottom: 1px solid var(--fj-line); }
+.fj-medida__que button { padding: var(--fj-space-2) 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--fj-ink-3); font: inherit; font-weight: 550; cursor: pointer; }
+.fj-medida__que button:hover { color: var(--fj-ink-1); }
+.fj-medida__que button[aria-selected="true"] { color: var(--fj-ink-1); border-color: var(--fj-accent); }
+.fj-medida .fj-btn[aria-pressed="true"] { background: var(--fj-ink-1); color: var(--fj-bg); border-color: transparent; }
+
+.fj-medida__mandos { display: grid; gap: var(--fj-space-3); }
+.fj-medida__mandos label { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--fj-space-3); font-size: var(--fj-text-sm); }
+.fj-medida__mandos input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--fj-accent); }
+.fj-medida__mandos output { color: var(--fj-ink-3); font-variant-numeric: tabular-nums; }
+
+.fj-medida__colores { display: flex; flex-wrap: wrap; gap: var(--fj-space-3); }
+.fj-medida__colores button { width: 30px; height: 30px; padding: 0; border: 1px solid var(--fj-line-strong); border-radius: 50%; background: var(--c); cursor: pointer; }
+.fj-medida__colores button[aria-checked="true"] { outline: 2px solid var(--fj-ink-1); outline-offset: 2px; }
+.fj-medida__que button:focus-visible, .fj-medida__colores button:focus-visible { outline: 2px solid var(--fj-accent); outline-offset: 3px; }
+.fj-medida .fj-medida__forjar { justify-content: center; min-height: 46px; font-size: var(--fj-text-base); }
+
+.fj-medida__cabeza { display: grid; gap: var(--fj-space-3); padding-top: var(--fj-space-5); border-top: 1px solid var(--fj-line); }
+.fj-medida__cabeza h3 { margin: 0; font-size: var(--fj-text-base); }
+.fj-medida__cabeza dl { display: grid; grid-template-columns: 1fr auto; gap: var(--fj-space-2); margin: 0; font-size: var(--fj-text-sm); }
+.fj-medida__cabeza dt { color: var(--fj-ink-3); } .fj-medida__cabeza dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fj-medida__dp { display: grid; grid-template-columns: 1fr 5.5rem; align-items: center; gap: var(--fj-space-2); color: var(--fj-ink-3); font-size: var(--fj-text-sm); }
+.fj-medida__dp input { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 860px) { .fj-medida { grid-template-columns: none; grid-template-rows: minmax(0, 1fr) minmax(0, 52vh); } .fj-medida__mesa { border-left: 0; border-top: 1px solid var(--fj-line); } .fj-medida__aviso { bottom: calc(52vh + var(--fj-space-4)); } }
+@media (prefers-reduced-motion: reduce) { .fj-medida { animation: none; } }
