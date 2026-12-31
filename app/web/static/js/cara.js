@@ -1,21 +1,24 @@
 // Forja — «A tu medida» en el teléfono (ADR 0053): mira una cara desde varios lados, saca su cabeza
 // en milímetros y se vuelve un espejo donde uno se prueba lo que Forja diseña. La imagen no sale de aquí.
-import * as THREE from "three";
-import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { Avatar, FONDOS, PERSONAJES } from "./avatar.js?v=20261208";
+import { recorte } from "./avatar-core.js?v=20261208";
 import { angulos, escalaTarjeta, leerModelo, persona, posar, suavizarPostura, vertices } from "./cabeza-core.js?v=20261208";
 import { entenderCabeza, recordada, recordar, resumir } from "./cabeza-guardada.js?v=20261208";
 import { abrirLector, abrirMedidor, luzDe } from "./cara-lector.js?v=20261208";
+import { ESPERA_DEL_AGENTE, pedirAlAgente } from "./encargo.js?v=20261208";
 import { escucharEnlace } from "./enlace.js?v=20261208";
 import { Espejo, geometria } from "./espejo.js?v=20261208";
+import { entregar, grabar, sabeGrabar } from "./grabar.js?v=20261208";
 import { COLORES, colorDe, DISENOS, entenderDiseno, hacer } from "./medida-catalogo.js?v=20261208";
-import { colocar, preparar, SITIOS } from "./medida-core.js?v=20261208";
+import { preparar, SITIOS } from "./medida-core.js?v=20261208";
+import { vestir } from "./pieza-puesta.js?v=20261208";
 
 const $ = (id) => document.getElementById(id);
 const paso = (p) => { document.body.dataset.paso = p; };
 const decir = (texto, detalle = "") => { const g = $("guia"); if (g.dataset.t === texto + detalle) return; g.dataset.t = texto + detalle; g.replaceChildren(texto); if (detalle) { const s = document.createElement("small"); s.textContent = detalle; g.append(s); } };
 const video = $("video"); const k = $("camara").getContext("2d"); const muestra = Object.assign(document.createElement("canvas"), { width: 16, height: 16 }).getContext("2d", { willReadFrequently: true });
-const estado = { modelo: null, media: null, quien: null, cabeza: null, medida: null, f: 0, pose: null, luz: [0.6, 0.6, 0.6], diseno: null, doc: null };
-let lector = null; let medidor = null; let espejo = null; let enlace = null;
+const estado = { modelo: null, media: null, quien: null, cabeza: null, medida: null, f: 0, pose: null, luz: [0.6, 0.6, 0.6], diseno: null, doc: null, modo: "espejo", personaje: "robot", fondo: FONDOS[0], gestos: null, centro: null };
+let lector = null; let medidor = null; let espejo = null; let avatar = null; let enlace = null;
 
 // ------------------------------------------------------------------ enlace con el ordenador
 const sala = new URLSearchParams(location.search).get("e");
@@ -65,11 +68,25 @@ function cuadro() {
   const en = document.body.dataset.paso;
   if (en === "mirar") mirar(puntos, w, h);
   if (en === "espejo" || en === "tarjeta") {
-    luzDe(k.canvas, muestra).forEach((x, i) => { estado.luz[i] += (x - estado.luz[i]) * 0.12; });
-    espejo.pintar(estado.pose, estado.f, w, h, estado.luz);
-    if (en === "espejo") decir(puntos ? "" : "Ponte delante de la cámara");
+    if (estado.modo === "avatar" && en === "espejo") pintarAvatar(puntos, t);
+    else { luzDe(k.canvas, muestra).forEach((x, i) => { estado.luz[i] += (x - estado.luz[i]) * 0.12; }); espejo.pintar(estado.pose, estado.f, w, h, estado.luz); }
+    toma.pintar?.();
+    if (en === "espejo") { if (!puntos) decir("Ponte delante de la cámara"); else if (encargo.dicho) decir("", encargo.dicho); else decir(""); }
     if (enlace && estado.pose && t - (cuadro.dicho ?? 0) > 70) { cuadro.dicho = t; const a = angulos(estado.pose.R); enlace.decir({ tipo: "pose", a: [a.lado, a.arriba, a.ladeo].map((x) => Math.round(x * 10) / 10), g: estado.pose.gesto.map((x) => Math.round(x * 100) / 100) }); }
   }
+}
+
+/** El avatar hace lo mismo que quien se mira. El centro se ajusta despacio: sentarse de lado no lo saca de cuadro. */
+function pintarAvatar(puntos, t) {
+  const p = estado.pose; const dt = Math.min(0.1, (t - (pintarAvatar.t ?? t)) / 1000); pintarAvatar.t = t; let postura = {};
+  if (p) {
+    estado.centro ??= [...p.t]; estado.centro = estado.centro.map((x, i) => x + (p.t[i] - x) * dt * 0.25); const d = p.t.map((x, i) => Math.max(-170, Math.min(170, x - estado.centro[i]))); const a = angulos(p.R);
+    postura = { R: p.R, giro: [a.lado, a.arriba, a.ladeo], sitio: [d[0] * 0.8, -d[2] * 0.6, d[1] * 0.7], gestos: puntos?.gestos, gesto: p.gesto };
+  }
+  // Si el teléfono no llega a los 20 por segundo, se pinta más pequeño; nunca a mitad de una toma.
+  const lento = pintarAvatar.lento = (pintarAvatar.lento ?? 0.033) * 0.97 + (performance.now() - t) / 1000 * 0.03; if (lento > 0.05 && !toma.grabadora) pintarAvatar.chico = true;
+  const [a, b] = pintarAvatar.chico ? [720, 1280] : [1080, 1920]; const [w, h] = innerHeight >= innerWidth ? [a, b] : [b, a];
+  avatar.pintar({ gestos: estado.gestos, ...postura }, w, h, dt); if (puntos?.gestos) estado.gestos = puntos.gestos;
 }
 
 // ------------------------------------------------------------------ medir: de frente y alrededor
@@ -127,11 +144,11 @@ function estrenar() {
   const { forma, escala } = estado.medida;
   estado.quien = persona(estado.modelo, forma); estado.pose = null;
   estado.cabeza = preparar(estado.modelo, vertices(estado.modelo, forma, [], escala));
-  espejo.ponerCabeza(estado.quien, escala);
+  espejo.ponerCabeza(estado.quien, escala); avatar.ponerCabeza(estado.cabeza, estado.quien, escala, estado.medida.color ?? null);
   if (estado.diseno) ponerse();
 }
 function alEspejo() {
-  paso("espejo"); decir(""); $("mandos").hidden = false; $("inicio").hidden = true;
+  paso("espejo"); decir(""); $("mandos").hidden = $("modos").hidden = false; $("inicio").hidden = true; $("toma").hidden = !sabeGrabar();
   if (!estado.diseno) elegir(entenderDiseno({ que: "gafas" }), true);
 }
 /** Cambia lo que se lleva puesto. `propio`: lo eligió aquí, así que se cuenta al ordenador. */
@@ -141,42 +158,83 @@ function elegir(d, propio) {
   if (estado.cabeza) ponerse();
   pintarMandos();
 }
-const cargadas = new Map();
 async function ponerse() {
-  const d = estado.diseno; const acabado = colorDe(d.color);
-  if (!d.doc) { const p = hacer(estado.cabeza, d); espejo.poner(p ? [geometria(p.malla())] : [], acabado); return; }
-  try {
-    if (!cargadas.has(d.doc)) {
-      const r = await fetch(`/documentos/${encodeURIComponent(d.doc)}/malla`);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const g = new STLLoader().parse(await r.arrayBuffer()); cargadas.set(d.doc, geometria(new Float32Array(g.getAttribute("position").array)));
-    }
+  const d = estado.diseno; let partes = [];
+  if (d.doc) {
+    try { partes = await vestir(estado.cabeza, d); } catch (e) { decir("No pude traer esa pieza", e.message); return; }
     if (estado.diseno !== d) return;
-    const g = cargadas.get(d.doc); g.computeBoundingBox(); const { min, max } = g.boundingBox;
-    espejo.poner(colocar(estado.cabeza, [min.x, max.x, min.y, max.y, min.z, max.z], d.sitio, g.getAttribute("position").array).map((m) => g.clone().applyMatrix4(new THREE.Matrix4().set(...m))), acabado);
-  } catch (e) { decir("No pude traer esa pieza", e.message); }
+  } else if (d.que) { const p = hacer(estado.cabeza, d); if (p) partes = [{ geometria: geometria(p.malla()), acabado: colorDe(d.color) }]; }
+  espejo.poner(partes); avatar.poner(partes.map(({ geometria: g, acabado }) => ({ geometria: g.clone(), acabado })));
 }
 function boton(texto, marca, al) { const b = document.createElement("button"); b.type = "button"; b.textContent = texto; for (const [q, v] of Object.entries(marca)) b.setAttribute(q, v); b.addEventListener("click", al); return b; }
 const mismoEstilo = (d, p) => Object.entries({ ...DISENOS[d.que].base, ...p }).every(([q, v]) => d.p[q] === v);
 function pintarMandos() {
-  const d = estado.diseno;
-  if (d.doc) estado.doc = d.doc;
+  const d = estado.diseno; const deAvatar = estado.modo === "avatar";
+  if (d.doc) { estado.doc = d.doc; estado.rev = d.rev; }
   const fichas = Object.entries(DISENOS).filter(([q]) => q !== "mano" || d.que === "mano").map(([q, x]) => boton(x.nombre, { role: "tab", "aria-selected": String(d.que === q) }, () => { if (estado.diseno.que !== q) elegir(entenderDiseno({ que: q }), true); }));
-  if (estado.doc) fichas.push(boton("Mi pieza", { role: "tab", "aria-selected": String(Boolean(d.doc)) }, () => elegir({ doc: estado.doc, sitio: d.sitio ?? "encima", color: d.color }, true)));
+  if (deAvatar) fichas.unshift(boton("Nada", { role: "tab", "aria-selected": String(!d.que && !d.doc) }, () => elegir({ color: d.color }, false)));
+  if (estado.doc) fichas.push(boton("Mi pieza", { role: "tab", "aria-selected": String(Boolean(d.doc)) }, () => elegir({ doc: estado.doc, rev: estado.rev, sitio: d.sitio ?? estado.sitio ?? "encima", color: d.color }, true)));
   $("disenos").replaceChildren(...fichas);
-  $("estilos").replaceChildren(...(d.doc
+  if (d.sitio) estado.sitio = d.sitio;
+  if (deAvatar) {
+    $("estilos").replaceChildren(...PERSONAJES.map(([q, n]) => boton(n, { "aria-pressed": String(estado.personaje === q) }, () => { estado.personaje = q; avatar.elegir(q); pintarMandos(); })));
+    $("colores").replaceChildren(...FONDOS.map((f) => { const b = boton("", { role: "radio", "aria-checked": String(estado.fondo === f), "aria-label": `Fondo: ${f.nombre}` }, () => { estado.fondo = f; avatar.fondo(f); pintarMandos(); }); b.style.setProperty("--c", f.color); return b; }));
+    return;
+  }
+  $("estilos").replaceChildren(...(!d.que && !d.doc ? [] : d.doc
     ? SITIOS.map(([s, n]) => boton(n, { "aria-pressed": String(d.sitio === s) }, () => elegir({ ...estado.diseno, sitio: s }, true)))
     : DISENOS[d.que].estilos.map(([n, p]) => boton(n, { "aria-pressed": String(mismoEstilo(d, p)) }, () => elegir({ ...estado.diseno, p: { ...DISENOS[d.que].base, ...p } }, true)))));
   $("colores").replaceChildren(...COLORES.map((c) => { const b = boton("", { role: "radio", "aria-checked": String(d.color === c.id), "aria-label": c.nombre }, () => elegir({ ...estado.diseno, color: c.id }, true)); b.style.setProperty("--c", c.color); return b; }));
 }
 
-$("foto").addEventListener("click", async () => {
-  const [a, b] = [$("camara"), $("escena")]; const c = document.createElement("canvas"); c.width = a.width; c.height = a.height;
-  const x = c.getContext("2d"); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(a, 0, 0); x.drawImage(b, 0, 0, c.width, c.height);
-  const luz = document.createElement("div"); luz.className = "destello"; document.body.append(luz); setTimeout(() => luz.remove(), 500);
-  const blob = await new Promise((s) => c.toBlob(s, "image/jpeg", 0.92)); const foto = new File([blob], "a-tu-medida.jpg", { type: "image/jpeg" });
-  if (navigator.canShare?.({ files: [foto] })) { try { await navigator.share({ files: [foto] }); return; } catch (e) { if (e.name === "AbortError") return; } }
-  const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = foto.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 4000);
+function cambiarModo(modo) {
+  estado.modo = document.body.dataset.modo = modo; estado.centro = null; for (const b of $("modos").children) b.setAttribute("aria-selected", String(b.dataset.modo === modo));
+  if (modo === "espejo" && !estado.diseno.que && !estado.diseno.doc) elegir(entenderDiseno({ que: "gafas" }), true); else pintarMandos();
+}
+for (const b of $("modos").children) b.addEventListener("click", () => cambiarModo(b.dataset.modo));
+
+// ------------------------------------------------------------------ foto y vídeo
+/** Lo que se ve, recortado para una historia (de pie) o para un vídeo (tumbado), y en espejo como en la pantalla. */
+const toma = {
+  que: "foto", lienzo: document.createElement("canvas"), grabadora: null, pintar: null,
+  montar() {
+    const c = this.lienzo; const de = estado.modo === "avatar" ? $("escena") : $("camara"); const dePie = innerHeight >= innerWidth; const [W, H] = dePie ? [9, 16] : [16, 9];
+    const [x, y, w, h] = recorte(de.width, de.height, W, H); const alto = estado.modo === "avatar" ? h : Math.max(h, dePie ? 1280 : 720); const [cw, ch] = [Math.round(alto * W / H / 2) * 2, Math.round(alto / 2) * 2];
+    if (c.width !== cw || c.height !== ch) { if (this.grabadora) { /* a mitad de una toma el tamaño no cambia */ } else { c.width = cw; c.height = ch; } }
+    const q = c.getContext("2d"); q.setTransform(-1, 0, 0, 1, c.width, 0); if (estado.modo !== "avatar") q.drawImage($("camara"), x, y, w, h, 0, 0, c.width, c.height);
+    const e = $("escena"); const [ex, ey] = [e.width / de.width, e.height / de.height]; q.drawImage(e, x * ex, y * ey, w * ex, h * ey, 0, 0, c.width, c.height);
+  },
+};
+async function hacerFoto() {
+  toma.montar(); const luz = document.createElement("div"); luz.className = "destello"; document.body.append(luz); setTimeout(() => luz.remove(), 500);
+  const blob = await new Promise((s) => toma.lienzo.toBlob(s, "image/jpeg", 0.93)); await entregar(new File([blob], "a-tu-medida.jpg", { type: "image/jpeg" }));
+}
+async function empezarVideo() {
+  const b = $("foto"); b.disabled = true; toma.montar();
+  try { toma.grabadora = await grabar(toma.lienzo, estado.modo === "avatar" ? "avatar" : "a-tu-medida"); } catch (e) { decir("No pude grabar", e.message); return; } finally { b.disabled = false; }
+  toma.pintar = () => toma.montar(); document.body.classList.add("es-grabando"); b.setAttribute("aria-label", "Parar"); navigator.vibrate?.(30);
+  const marca = $("enlace"); toma.antes = [marca.textContent, marca.className]; const desde = performance.now(); marca.className = "es-rojo";
+  const contar = () => { const s = Math.floor((performance.now() - desde) / 1000); marca.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${toma.grabadora?.conVoz ? "" : " · sin voz"}`; }; contar(); toma.reloj = setInterval(contar, 250);
+  toma.sinDormir = await navigator.wakeLock?.request("screen").catch(() => null);
+}
+async function pararVideo() {
+  const g = toma.grabadora; if (!g || toma.parando) return; toma.parando = true; clearInterval(toma.reloj); void toma.sinDormir?.release();
+  try { const f = await g.parar(); toma.fichero = f; } catch (e) { decir("No pude guardar el vídeo", e.message); }
+  toma.grabadora = toma.pintar = null; toma.parando = false; document.body.classList.remove("es-grabando"); [$("enlace").textContent, $("enlace").className] = toma.antes; $("foto").setAttribute("aria-label", "Empezar a grabar");
+  if (toma.fichero) { const f = toma.fichero; toma.fichero = null; await entregar(f); }
+}
+$("foto").addEventListener("click", () => void (toma.que === "foto" ? hacerFoto() : toma.grabadora ? pararVideo() : empezarVideo()));
+for (const b of $("toma").children) b.addEventListener("click", () => { toma.que = document.body.dataset.toma = b.dataset.toma; for (const x of $("toma").children) x.setAttribute("aria-checked", String(x === b)); $("foto").setAttribute("aria-label", toma.que === "foto" ? "Hacer una foto" : "Empezar a grabar"); });
+
+// ------------------------------------------------------------------ pedírselo al agente
+const encargo = $("encargo"); let dejarDeMirar = null;
+const verEncargo = (si) => { encargo.hidden = !si; $("mandos").hidden = si; if (si) $("encargo-texto").focus(); };
+$("pedir").addEventListener("click", () => verEncargo(true)); $("encargo-no").addEventListener("click", () => verEncargo(false));
+encargo.addEventListener("submit", async (e) => {
+  e.preventDefault(); const t = $("encargo-texto"); const texto = t.value.trim(); if (!texto) { t.focus(); return; }
+  const contar = (dice) => { $("encargo-dice").textContent = dice; }; dejarDeMirar?.(); contar(ESPERA_DEL_AGENTE);
+  try { dejarDeMirar = await pedirAlAgente({ texto, sobre: "cabeza", documento: estado.diseno?.doc ?? null }, (r) => { contar(r.dice); if (r.hecho) { t.value = ""; verEncargo(false); decir("", r.dice); encargo.dicho = r.dice; setTimeout(() => { encargo.dicho = null; }, 6000); } else if (!encargo.hidden && r.dice !== ESPERA_DEL_AGENTE) setTimeout(() => verEncargo(false), 1600); }); }
+  catch (error) { contar(`No pude dejar el encargo: ${error.message}`); }
 });
 
 // ------------------------------------------------------------------ afinar con una tarjeta
@@ -221,18 +279,22 @@ $("tarjeta-si").addEventListener("click", () => {
 // ------------------------------------------------------------------ arranque
 const guardada = recordada();
 if (guardada?.f && entenderCabeza(guardada)) $("repetir-antes").hidden = false;
-async function arrancar(usarGuardada) {
-  const b = $(usarGuardada ? "repetir-antes" : "empezar"); const texto = b.textContent; b.disabled = true; b.textContent = "Preparando…";
+async function arrancar(usarGuardada, sinMedir = false) {
+  const b = $(sinMedir ? "sin-medir" : usarGuardada ? "repetir-antes" : "empezar"); const texto = b.textContent; b.disabled = true; b.textContent = "Preparando…";
   try {
     await abrirCamara();
     if (!estado.modelo) {
       [lector, estado.modelo] = await Promise.all([abrirLector({ video: true }), fetch("/static/vendor/cara/cabeza.bin?v=20261208").then((r) => r.arrayBuffer()).then(leerModelo)]);
-      estado.media = persona(estado.modelo, []); espejo = new Espejo($("escena"));
+      estado.media = persona(estado.modelo, []); espejo = new Espejo($("escena")); avatar = new Avatar(espejo.renderer);
       medidor = abrirMedidor();
     }
     $("inicio").hidden = true;
     const c = usarGuardada && entenderCabeza(guardada, estado.modelo.n);
-    if (c) {
+    if (sinMedir) {
+      // Una cabeza corriente basta para mover un avatar; nada de esto se guarda ni se manda.
+      estado.medida = { forma: [], escala: 1, sd: 0.05, error: 0, fina: false, color: null }; estado.f = Math.max(video.videoWidth, video.videoHeight) * 0.86;
+      estrenar(); cadaCuadro(); alEspejo(); cambiarModo("avatar"); elegir({ color: "brasa" }, false);
+    } else if (c) {
       // El foco se midió con otro tamaño de imagen si se giró el teléfono: va con el lado mayor.
       estado.medida = c; estado.f = guardada.f * Math.max(video.videoWidth, video.videoHeight) / Math.max(guardada.w, guardada.h);
       enlace?.decir({ tipo: "cabeza", ...resumir(c) }); estrenar(); cadaCuadro(); alEspejo();
@@ -241,4 +303,5 @@ async function arrancar(usarGuardada) {
 }
 $("empezar").addEventListener("click", () => arrancar(false));
 $("repetir-antes").addEventListener("click", () => arrancar(true));
-document.addEventListener("visibilitychange", () => { if (document.hidden) { marcha = false; } else if (estado.modelo && video.srcObject && !marcha) { video.play().catch(() => {}); cadaCuadro(); } });
+$("sin-medir").addEventListener("click", () => arrancar(false, true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) { marcha = false; void pararVideo(); } else if (estado.modelo && video.srcObject && !marcha) { video.play().catch(() => {}); cadaCuadro(); } });

@@ -1,6 +1,6 @@
 // Forja — qué se puede hacer a la medida de una cabeza (ADR 0053): los diseños, sus estilos y sus
 // mandos. Lo usan igual el ordenador y el espejo del teléfono, así que un diseño viaja como números.
-import { aMano, antifaz, corona, gafas } from "./medida-core.js?v=20261208";
+import { aMano, antifaz, corona, gafas, SITIOS } from "./medida-core.js?v=20261208";
 
 export const COLORES = [
   { id: "brasa", nombre: "Brasa", color: "#e0632c", metal: 0, brillo: 0.35 },
@@ -37,25 +37,38 @@ export const DISENOS = {
     mandos: [m("puntas", "Puntas", 3, 17, 2, ""), m("alto", "Alto", 14, 80, 1), m("banda", "Aro", 6, 20, 1), m("pico", "Pico en la frente", 0, 34, 1), m("vuelo", "Se abre", 0, 24, 1), m("pelo", "Sitio para el pelo", 0, 16, 1), m("grosor", "Grueso", 1.6, 4, 0.2)],
   },
   mano: {
-    nombre: "A mano", color: "bosque", hacer: (c, { trazo, ...p }) => (trazo?.length ? aMano(c, trazo, p) : null),
-    dice: "Dibuja sobre la cara lo que quieras ponerte. Se pega a la piel y deja libres los ojos.",
-    base: { simetrica: true, holgura: 1.2, grosor: 2.4 }, estilos: [],
+    nombre: "A mano", color: "bosque", hacer: (c, { trazos, ...p }) => (trazos?.length ? aMano(c, trazos, p) : null),
+    dice: "Dibuja sobre la cara lo que quieras ponerte: rodea una zona o traza líneas, tantas como quieras. Todo se suma.",
+    base: { holgura: 1.2, grosor: 2.4 }, estilos: [],
     mandos: [m("holgura", "Aire con la piel", 0.4, 4, 0.2), m("grosor", "Grueso", 1.6, 5, 0.2)],
   },
 };
 
+/** Con qué se dibuja: el lápiz rodea o traza, y la goma quita. */
+export const ANCHOS = { min: 3, max: 40, paso: 1, base: 8 };
+export const TRAZOS_MAXIMOS = 60;
+const PUNTOS_POR_TRAZO = 160;
+/** Deja un trazo en pocos puntos, sin perder su forma. */
+export function aligerarTrazo(p) {
+  const salto = Math.ceil(p.length / PUNTOS_POR_TRAZO);
+  return p.filter((_, i) => i % salto === 0 || i === p.length - 1).map(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
+}
+function entenderTrazos(p = {}) {
+  const puntos = (l) => (Array.isArray(l) ? l.slice(0, 600).filter((q) => Array.isArray(q) && numero(q[0]) && numero(q[1]) && Math.abs(q[0]) < 300 && Math.abs(q[1]) < 900).map(([x, z]) => [x, z]) : []);
+  // Los de antes tenían un solo trazo.
+  const lista = Array.isArray(p.trazos) ? p.trazos : Array.isArray(p.trazo) ? [{ que: "zona", espejo: p.simetrica !== false, p: p.trazo }] : [];
+  return lista.slice(-TRAZOS_MAXIMOS).map((t) => ({ que: t?.que === "linea" ? "linea" : "zona", quita: t?.quita === true, espejo: t?.espejo === true, ancho: numero(t?.ancho) ? Math.min(ANCHOS.max, Math.max(ANCHOS.min, t.ancho)) : ANCHOS.base, p: puntos(t?.p) })).filter((t) => t.p.length);
+}
+
 const numero = (x) => typeof x === "number" && Number.isFinite(x);
 /** Un diseño que llega de fuera, limpio: solo lo que se conoce y dentro de sus topes. null si no vale. */
 export function entenderDiseno(d) {
-  if (d?.doc !== undefined) return typeof d.doc === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(d.doc) ? { doc: d.doc, sitio: String(d.sitio ?? "encima"), color: colorDe(d.color).id } : null;
+  if (d?.doc !== undefined) return typeof d.doc === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(d.doc) ? { doc: d.doc, sitio: SITIOS.some(([s]) => s === d.sitio) ? d.sitio : "encima", color: colorDe(d.color).id, rev: typeof d.rev === "string" ? d.rev.slice(0, 80) : "" } : null;
   const que = Object.hasOwn(DISENOS, d?.que ?? "") ? DISENOS[d.que] : null;
   if (!que) return null;
   const p = { ...que.base };
   for (const { id, min, max } of que.mandos) if (numero(d.p?.[id])) p[id] = Math.min(max, Math.max(min, d.p[id]));
-  if (d.que === "mano") {
-    p.simetrica = d.p?.simetrica !== false;
-    p.trazo = Array.isArray(d.p?.trazo) ? d.p.trazo.slice(0, 600).filter((q) => Array.isArray(q) && numero(q[0]) && numero(q[1]) && Math.abs(q[0]) < 300 && Math.abs(q[1]) < 900).map(([x, z]) => [x, z]) : [];
-  }
+  if (d.que === "mano") p.trazos = entenderTrazos(d.p);
   return { que: d.que, p, color: colorDe(d.color ?? que.color).id };
 }
 export const colorDe = (id) => COLORES.find((c) => c.id === id) ?? COLORES[0];

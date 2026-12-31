@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 
 import assemblies
 import auth
+import cabeza_viva
 import origen
 import design_geometry as geo
 import documents
@@ -142,6 +143,8 @@ class _SenalBody(BaseModel):
     pieza: str | None = Field(default=None, max_length=128)
     vista: Literal["isometrica", "frontal", "posterior", "derecha", "izquierda", "superior", "inferior"] | None = None
     mensaje: str | None = Field(default=None, max_length=300)
+    # ADR 0054: en vez de abrirla en el banco, se la pone a la cabeza que hay delante.
+    probar: Literal["puesto", "encima", "frente", "ojos", "nariz", "orejas"] | None = None
 
 
 @router.post("/agente/senal", dependencies=[Depends(auth.requiere_token)])
@@ -151,7 +154,7 @@ def enviar_senal(body: _SenalBody) -> dict[str, Any]:
         raise HTTPException(404, "documento no encontrado")
     if body.pieza is not None and body.pieza not in documents._nombres_piezas(body.documento_id):
         raise HTTPException(422, f"pieza desconocida: {body.pieza}")
-    if body.pieza is None and body.vista is None and not (body.mensaje or "").strip():
+    if body.pieza is None and body.vista is None and body.probar is None and not (body.mensaje or "").strip():
         raise HTTPException(422, "indica al menos una pieza, una vista o un mensaje")
     with _lock:
         _senal = {
@@ -160,12 +163,25 @@ def enviar_senal(body: _SenalBody) -> dict[str, Any]:
             "pieza": body.pieza,
             "vista": list(VISTAS[body.vista]) if body.vista else None,
             "mensaje": (body.mensaje or "").strip() or None,
+            "probar": body.probar,
+            "nombre": documents._registry[body.documento_id]["nombre"],
             "t": time.monotonic(),
         }
         visor = _presencia is not None and time.monotonic() - _presencia["t"] <= PRESENCIA_CADUCA_S
     eventos.publicar("senal_agente", body.documento_id)
     return {"enviada": True, "visor_abierto": visor,
             **({} if visor else {"aviso": "ningún visor ha informado hace poco: puede que nadie la vea"})}
+
+
+@router.post("/agente/probar", dependencies=[Depends(auth.requiere_token)])
+def probar_en_cabeza(body: _SenalBody) -> dict[str, Any]:
+    """Enseña la pieza puesta y dice cómo queda. La comprobación es para lo modelado en su sitio
+    (``probar: "puesto"``); en los demás sitios la coloca el visor y solo se enseña."""
+    sitio = body.probar or "puesto"
+    enviada = enviar_senal(body.model_copy(update={"probar": sitio}))
+    if sitio != "puesto":
+        return enviada
+    return {**enviada, **cabeza_viva.comprobar(documents.malla_de_documento(body.documento_id))}
 
 
 @router.get("/agente/senal")

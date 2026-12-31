@@ -28,6 +28,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 import aparte
+import cabeza_viva
 import assemblies
 import avisos
 import auth
@@ -1082,6 +1083,8 @@ def crear_documento_desde_script(body: _ScriptBody) -> dict[str, Any]:
         if body.referencia_id not in _registry:
             raise HTTPException(status_code=404, detail="documento de referencia no encontrado")
         variables_pedidas = {**(body.variables or {}), REFERENCIA_VAR: body.referencia_id}
+    # ADR 0054: quien usa `cabeza()` recibe la de quien va a llevar la pieza, y se guarda con el script.
+    variables_pedidas = cabeza_viva.con_cabeza(codigo, variables_pedidas)
     variables = parametros.variables_efectivas(variables_pedidas, valores)
     # fdm-D: a top-level MATERIALES literal, validated before running.
     try:

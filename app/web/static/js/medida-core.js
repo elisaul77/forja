@@ -151,15 +151,16 @@ function ojos(cabeza, tam = 1) {
 }
 
 /** Pieza que copia el relieve de la cara: contorno y huecos vistos de frente, separación y grueso. */
-export function piel(cabeza, { contorno, huecos = [], holgura = 1.2, grosor = 2.4, correa = false, pareja = false, nombre = 'Pieza a tu medida' }) {
+export function piel(cabeza, { contorno, huecos = [], partes = [{ contorno, huecos }], holgura = 1.2, grosor = 2.4, correa = false, nombre = 'Pieza a tu medida' }) {
   const r = relieve(cabeza); const dentro = alejar(r, holgura); const fuera = alejar(r, holgura + grosor);
-  const gomas = correa ? sujeciones(contorno, cabeza.s.pupilaI[2] + 6) : [];
-  const agujeros = [...huecos, ...gomas.map(([cx, cz]) => Array.from({ length: 12 }, (_, k) => [cx + 1.7 * Math.cos(k * Math.PI / 6), cz + 5 * Math.sin(k * Math.PI / 6)]))];
-  const caja = contorno.reduce((c, [x, z]) => [Math.min(c[0], x), Math.max(c[1], x), Math.min(c[2], z), Math.max(c[3], z)], [1e9, -1e9, 1e9, -1e9]);
+  const gomas = correa ? sujeciones(partes[0].contorno, cabeza.s.pupilaI[2] + 6) : [];
+  const ranuras = gomas.map(([cx, cz]) => Array.from({ length: 12 }, (_, k) => [cx + 1.7 * Math.cos(k * Math.PI / 6), cz + 5 * Math.sin(k * Math.PI / 6)]));
+  const bordes = partes.flatMap((p) => p.contorno);
+  const caja = bordes.reduce((c, [x, z]) => [Math.min(c[0], x), Math.max(c[1], x), Math.min(c[2], z), Math.max(c[3], z)], [1e9, -1e9, 1e9, -1e9]);
   const centro = [0, 0, Math.round(caja[2])];
-  let fondo = 1e9; for (const [x, z] of contorno) fondo = Math.min(fondo, alturaEn(dentro, x, z));
+  let fondo = 1e9; for (const [x, z] of bordes) fondo = Math.min(fondo, alturaEn(dentro, x, z));
   centro[1] = -Math.round(fondo);
-  return { nombre, tipo: 'piel', centro, malla: () => { const t = mallaPiel(contorno, agujeros, dentro, fuera); return pareja ? juntar(t, alReves(mover(t, ([x, y, z]) => [-x, y, z]))) : t; }, codigo: () => scriptPiel({ r, contorno, huecos, holgura, grosor, gomas, centro, caja, pareja, nombre }) };
+  return { nombre, tipo: 'piel', centro, partes: partes.length, malla: () => juntar(...partes.map((p) => mallaPiel(p.contorno, [...p.huecos, ...ranuras], dentro, fuera))), codigo: () => scriptPiel({ r, partes, holgura, grosor, gomas, centro, caja, nombre }) };
 }
 
 /** Dónde van las dos ranuras para la goma: en los lados, a la altura de los ojos. */
@@ -340,17 +341,22 @@ function trozo(r, [x0, x1, z0, z1], [cx, cy, cz], margen = 10) {
   return { min, max, texto: `PASO = ${r.paso}\nX0, Z0 = ${num(r.x0 + i0 * r.paso - cx)}, ${num(r.z0 + j0 * r.paso - cz)}\nCARA = np.array([\n${filas.join('\n')}\n]) / 10` };
 }
 
-function scriptPiel({ r, contorno, huecos, holgura, grosor, gomas, centro, caja, pareja, nombre }) {
+function scriptPiel({ r, partes, holgura, grosor, gomas, centro, caja, nombre }) {
+  const varias = partes.length > 1; const huecos = partes.flatMap((p) => p.huecos);
   const t = trozo(r, caja, centro); const c2 = [centro[0], centro[2]];
-  const fino = (l) => (l.length > 60 ? l.filter((_, i) => i % Math.ceil(l.length / 60) === 0) : l);
+  // Un borde largo y con recovecos necesita más puntos que un antifaz.
+  const fino = (l) => { const tope = partes[0].contorno.length > 130 ? 150 : 60; return l.length > tope ? l.filter((_, i) => i % Math.ceil(l.length / tope) === 0) : l; };
   return `${CABECERA(nombre)}
 PARAMETROS = {
 ${[par('grosor', grosor, 0.8, 6, 0.1, 'Grueso'), par('holgura', holgura, 0, 6, 0.1, 'Aire entre la piel y la pieza'), huecos.length && par('huecos', 100, 60, 140, 5, 'Tamaño de los huecos', '%'), gomas.length && par('correa', 10, 0, 25, 1, 'Ranura para la goma (0: sin ranura)')].filter(Boolean).join('\n')}
 }
 p = {nombre: PARAMS[nombre] for nombre in PARAMETROS}
 
-CONTORNO = ${lista(fino(contorno), c2)}
-HUECOS = [${huecos.map((h) => lista(fino(h), c2)).join(',\n          ')}]
+${varias ? `# Cada parte: su borde y sus huecos.
+PARTES = [
+${partes.map((p) => `    (${lista(fino(p.contorno), c2)},\n     [${p.huecos.map((h) => lista(fino(h), c2)).join(',\n      ')}]),`).join('\n')}
+]` : `CONTORNO = ${lista(fino(partes[0].contorno), c2)}
+HUECOS = [${huecos.map((h) => lista(fino(h), c2)).join(',\n          ')}]`}
 ${gomas.length ? `GOMA = ${lista(gomas, c2)}\n` : ''}${t.texto}
 ${CASCARA}${RELIEVE}
 
@@ -360,13 +366,17 @@ def estirar(puntos, escala):
     return [(cx + (x - cx) * escala, cz + (z - cz) * escala) for x, z in puntos]
 
 
-lazos = [CONTORNO]
+${varias ? `por_dentro, por_fuera = lisa(alejar(CARA, p["holgura"])), lisa(alejar(CARA, p["holgura"] + p["grosor"]))
+resultado = Compound(label="${nombre}", children=[
+    Rot(90, 0, 0) * cascara(por_dentro, por_fuera, [borde] + [estirar(hueco, p.get("huecos", 100) / 100) for hueco in huecos])
+    for borde, huecos in PARTES])
+` : `lazos = [CONTORNO]
 ${huecos.length ? 'lazos += [estirar(hueco, p["huecos"] / 100) for hueco in HUECOS]\n' : ''}${gomas.length ? `if p["correa"] > 0:
     for x, z in GOMA:
         lazos.append([(x + 1.7 * np.cos(t), z + p["correa"] / 2 * np.sin(t)) for t in np.arange(12) * np.pi / 6])
 ` : ''}tumbada = cascara(lisa(alejar(CARA, p["holgura"])), lisa(alejar(CARA, p["holgura"] + p["grosor"])), lazos)
 resultado = Rot(90, 0, 0) * tumbada
-${pareja ? 'resultado = Compound(label="Pareja", children=[resultado, resultado.mirror(Plane.YZ)])\n' : ''}${COMPROBAR}`;
+`}${COMPROBAR}`;
 }
 
 // ------------------------------------------------------------------ anillo de la cabeza
@@ -551,15 +561,48 @@ function aPoligono(l) {
   };
 }
 
+/** Distancia a una línea abierta (cero encima). */
+const aLinea = (l) => ([x, y]) => {
+  let d = Infinity;
+  for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1]; const [ex, ey] = [l[i][0] - ax, l[i][1] - ay]; const t = acotar(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1), 0, 1); d = Math.min(d, (x - ax - ex * t) ** 2 + (y - ay - ey * t) ** 2); }
+  return Math.sqrt(d);
+};
+/** Quita el temblor de la mano sin mover los extremos. */
+const sinTemblor = (l) => { let q = l; for (let v = 0; v < 3; v++) q = q.map((p, i) => (i && i < q.length - 1 ? [0, 1].map((k) => (q[i - 1][k] + 2 * p[k] + q[i + 1][k]) / 4) : p)); return q; };
+
 /**
- * Pieza con el contorno que se dibujó sobre la cara. `trazo`: puntos (x, z) en milímetros.
- * `simetrica` la repite al otro lado; donde tapa un ojo, se abre. Devuelve null si no llega a pieza.
+ * Un trazo de los que forman una pieza a mano: `que` 'zona' (lo que rodea) o 'linea' (a lo largo, con su
+ * `ancho`); `quita` en vez de poner; `espejo` lo repite al otro lado. `p`: puntos (x, z) en milímetros.
+ * Devuelve a qué distancia queda su borde, o null si es demasiado pequeño para ser algo.
  */
-export function aMano(cabeza, trazo, { simetrica = true, ojosLibres = true, ...resto } = {}) {
-  const l = remuestrear(trazo, 3); if (trazo.length < 6 || Math.abs(area(l)) < 80) return null;
-  const d = aPoligono(l); const abrir = ojosLibres ? ojos(cabeza).map(aPoligono) : [];
+function medirTrazo({ que = 'zona', ancho = 8, espejo = false, p }) {
+  let d; let l = p;
+  if (que === 'linea') {
+    if (!p.length) return null;
+    l = sinTemblor(p.length > 1 ? p : [p[0], [p[0][0] + 0.01, p[0][1]]]); const a = aLinea(l); d = (q) => a(q) - ancho / 2;
+  } else {
+    if (p.length < 6) return null;
+    l = remuestrear(p, 3); if (Math.abs(area(l)) < 80) return null;
+    d = aPoligono(l);
+  }
+  const m = que === 'linea' ? ancho / 2 : 0; const caja = l.reduce(([a, b, c, e], [x, z]) => [Math.min(a, x - m), Math.max(b, x + m), Math.min(c, z - m), Math.max(e, z + m)], [1e9, -1e9, 1e9, -1e9]);
+  // Lejos del trazo basta con saber que está lejos: así cuarenta trazos cuestan casi lo mismo que uno.
+  const rapida = (q) => { const f = Math.max(caja[0] - q[0], q[0] - caja[1], caja[2] - q[1], q[1] - caja[3]); return f > 9 ? f : d(q); };
+  const borde = [Math.min(caja[0], espejo ? -caja[1] : 1e9), Math.max(caja[1], espejo ? -caja[0] : -1e9), caja[2], caja[3]];
+  return { d: espejo ? (q) => unir(3, rapida(q), rapida([-q[0], q[1]])) : rapida, caja: borde };
+}
+
+/**
+ * Pieza con lo que se dibujó sobre la cara: los `trazos` se suman y se restan por orden, como con un
+ * lápiz y una goma. Donde tapa un ojo, se abre. Devuelve null si no llega a pieza.
+ */
+export function aMano(cabeza, trazos, { ojosLibres = true, ...resto } = {}) {
+  const pasos = trazos.map((t) => ({ ...medirTrazo(t), quita: Boolean(t.quita) })).filter((t) => t.d);
+  while (pasos.length && pasos[0].quita) pasos.shift();
+  if (!pasos.length) return null;
+  const trazado = (p) => pasos.reduce((k, { d, quita }) => (quita ? -unir(2, -k, d(p)) : unir(3, k, d(p))), 1e3);
+  const abrir = ojosLibres ? ojos(cabeza).map(aPoligono) : [];
   const r = relieve(cabeza); const fondo = -cabeza.s.oreja[1] + 22;
-  const trazado = (p) => (simetrica ? unir(3, d(p), d([-p[0], p[1]])) : d(p));
   // Un ojo que cae dentro lleva su marco de 4 mm, para que el hueco no roce el borde; si cae fuera, solo muerde.
   const dentro = ojosLibres ? ojos(cabeza).filter((o) => trazado(o.reduce(([x, z], q) => [x + q[0] / o.length, z + q[1] / o.length], [0, 0])) < 0) : [];
   const marcos = dentro.map(aPoligono);
@@ -572,13 +615,16 @@ export function aMano(cabeza, trazo, { simetrica = true, ojosLibres = true, ...r
     return k;
   };
   // El marco puede salirse del dibujo: cuenta para saber hasta dónde mirar.
-  const todo = [...l, ...dentro.flat()]; const xs = todo.map((p) => p[0]); const zs = todo.map((p) => p[1]); const X = Math.max(...xs.map(Math.abs)) + 6;
-  const lazos = marchar(f, [simetrica ? -X : Math.min(...xs) - 6, simetrica ? X : Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6], 1.5, 4.5);
-  const contorno = lazos[0]; if (!contorno || Math.abs(area(contorno)) < 80) return null;
-  const huecos = lazos.slice(1).filter((h) => Math.abs(area(h)) > 25 && h.every((p) => dentroDe(contorno, p)));
-  // Simétrica y sin tocar el centro: son dos piezas, una a cada lado.
-  const pareja = simetrica && Math.abs(contorno.reduce((t, [x]) => t + Math.sign(x), 0)) === contorno.length;
-  return { ...piel(cabeza, { contorno, huecos, nombre: 'Pieza a mano', ...resto, pareja }), tipo: 'mano' };
+  const todo = dentro.flat(); const cajas = [...pasos.filter((t) => !t.quita).map((t) => t.caja), ...todo.map(([x, z]) => [x, x, z, z])];
+  let [x0, x1, z0, z1] = [0, 1, 2, 3].map((i) => (i % 2 ? Math.max : Math.min)(...cajas.map((c) => c[i])));
+  if (trazos.some((t) => t.espejo)) { x1 = Math.max(x1, -x0); x0 = -x1; }
+  const lazos = marchar(f, [x0 - 6, x1 + 6, z0 - 6, z1 + 6], 1.5, trazos.some((t) => t.que === 'linea') ? 3 : 4.5);
+  // Con lo de dentro a la izquierda, un borde da la vuelta al revés que un hueco.
+  const bordes = lazos.filter((l) => area(l) >= 40).slice(0, 24); if (!bordes.length || area(bordes[0]) < 80) return null;
+  const partes = bordes.map((contorno) => ({ contorno, huecos: [] }));
+  // Cada hueco es del borde más pequeño que lo encierra.
+  for (const h of lazos.filter((l) => area(l) < -8)) partes.filter(({ contorno }) => h.every((p) => dentroDe(contorno, p))).at(-1)?.huecos.push(h);
+  return { ...piel(cabeza, { partes, nombre: 'Pieza a mano', ...resto }), tipo: 'mano' };
 }
 
 // ------------------------------------------------------------------ mallas sencillas
@@ -800,7 +846,7 @@ ${COMPROBAR}`;
 }
 
 // ------------------------------------------------------------------ probarse cualquier otra pieza
-export const SITIOS = [['encima', 'Encima'], ['frente', 'Frente'], ['ojos', 'Ojos'], ['nariz', 'Nariz'], ['orejas', 'Orejas']];
+export const SITIOS = [['puesto', 'Como está'], ['encima', 'Encima'], ['frente', 'Frente'], ['ojos', 'Ojos'], ['nariz', 'Nariz'], ['orejas', 'Orejas']];
 /** A qué altura queda la base de una pieza que se deja caer sobre la cabeza. Nunca más abajo de la frente. */
 function apoyar(cabeza, malla, [dx, dy, dz]) {
   const { m, v, s } = cabeza; const P = 2.5; const N = 100; const cy = (s.frente[1] + s.nuca[1]) / 2;
@@ -829,9 +875,11 @@ function apoyar(cabeza, malla, [dx, dy, dz]) {
 /**
  * Dónde va una pieza cualquiera, por su caja [x0, x1, y0, y1, z0, z1], en cada sitio de la cabeza.
  * Devuelve una o dos matrices 4×4 (por filas). Si está tumbada, se pone de pie mirando al frente.
+ * 'puesto' la deja como está: ya se modeló en los ejes de la cabeza.
  * Con `malla` (9 números por triángulo), lo que va encima cae hasta apoyarse: un sombrero encaja, no flota.
  */
 export function colocar(cabeza, caja, sitio, malla = null) {
+  if (sitio === 'puesto') return [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]];
   const { s, v } = cabeza; const [x0, x1, y0, y1, z0, z1] = caja; const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; const t = [x1 - x0, y1 - y0, z1 - z0];
   // Unas gafas o una diadema también son más bajas que anchas, pero rodean la cabeza: ya están bien puestas.
   const rodea = t[0] > 120 && t[1] > 100 && t[2] < 75;

@@ -26,13 +26,13 @@ test('tocaInformar: al cambiar algo o al vencer el refresco', () => {
 });
 
 test('planDeSenal: ignora lo repetido y lo mal formado; el mensaje va firmado', () => {
-  const senal = { n: 's1', documento_id: 'abc123', pieza: 'brazo', vista: [0, 0, 1], mensaje: '  el choque está aquí ' };
+  const senal = { n: 's1', documento_id: 'abc123', pieza: 'brazo', vista: [0, 0, 1], probar: null, nombre: null, mensaje: '  el choque está aquí ' };
   assert.deepEqual(planDeSenal(senal, null, ['abc123']), {
-    documento: 'abc123', abrir: false, pieza: 'brazo', vista: [0, 0, 1], mensaje: 'Claude: el choque está aquí',
+    documento: 'abc123', abrir: false, pieza: 'brazo', vista: [0, 0, 1], probar: null, nombre: null, mensaje: 'Claude: el choque está aquí',
   });
   assert.equal(planDeSenal(senal, 's1', ['abc123']), null);
   assert.equal(planDeSenal({ n: null }, null, []), null);
   assert.equal(planDeSenal({ n: 's2', documento_id: '../etc' }, null, []), null);
-  const otra = planDeSenal({ n: 's3', documento_id: 'zzz', vista: [1, 'x', 0], mensaje: '' }, 's1', ['abc123']);
-  assert.deepEqual(otra, { documento: 'zzz', abrir: true, pieza: null, vista: null, mensaje: null });
+  const otra = planDeSenal({ n: 's3', documento_id: 'zzz', vista: [1, 'x', 0], probar: null, nombre: null, mensaje: '' }, 's1', ['abc123']);
+  assert.deepEqual(otra, { documento: 'zzz', abrir: true, pieza: null, vista: null, probar: null, nombre: null, mensaje: null });
 });

@@ -1,27 +1,33 @@
 // Forja — «A tu medida» en el ordenador (ADR 0053): tu cabeza en el taller, a tamaño real, y encima lo
 // que Forja diseña para ella. El teléfono la mide y es el espejo; aquí se ajusta y se forja.
 import * as THREE from "three";
-import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { crearDesdeScript, esCancelacion, subirDocumento } from "./api.js?v=20261208";
 import { cargarLibreria, dibujarQr, hostGuardado, recordarHost } from "./ar-qr.js?v=20261208";
 import { esHostLocal, normalizarHost, PUERTO_HTTPS } from "./ar-core.js?v=20261208";
 import { leerModelo, persona, vertices } from "./cabeza-core.js?v=20261208";
 import { entenderCabeza, olvidar, recordada, recordar, resumir } from "./cabeza-guardada.js?v=20261208";
 import { crearEnlace, escucharEnlace } from "./enlace.js?v=20261208";
-import { geometria } from "./espejo.js?v=20261208";
-import { COLORES, colorDe, DISENOS, entenderDiseno, hacer } from "./medida-catalogo.js?v=20261208";
-import { aForja, busto, colocar, preparar, SITIOS } from "./medida-core.js?v=20261208";
+import { geometria, materialDe } from "./espejo.js?v=20261208";
+import { aligerarTrazo, ANCHOS, COLORES, colorDe, DISENOS, entenderDiseno, hacer, TRAZOS_MAXIMOS } from "./medida-catalogo.js?v=20261208";
+import { aForja, busto, preparar, SITIOS } from "./medida-core.js?v=20261208";
+import { ESPERA_DEL_AGENTE, pedirAlAgente } from "./encargo.js?v=20261208";
+import { vestir } from "./pieza-puesta.js?v=20261208";
 import { movimientoReducido } from "./taller.js?v=20261208";
 import { ForjaViewer, cssVarColor } from "./viewer.js?v=20261208";
 
 let abierta = null;
+const DE_MUESTRA = { forma: [0.4, -0.6, 0.5, 0.3], escala: 1, sd: 0, error: 0, fina: false, color: null };
 const RAD = Math.PI / 180;
 const el = (etiqueta, clase = "", texto = null, attrs = {}) => { const n = document.createElement(etiqueta); if (clase) n.className = clase; if (texto !== null) n.textContent = texto; for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
 const boton = (texto, clase, al, attrs = {}) => { const b = el("button", clase, texto, { type: "button", ...attrs }); b.addEventListener("click", al); return b; };
+/** El agente diseña sobre esta cabeza: son los números de su forma, sin fotos, y solo quedan en la memoria de tu Forja. */
+const contarCabeza = ({ forma, escala }, muestra) => { void fetch("/agente/cabeza", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ forma, escala, de_muestra: muestra }) }).catch(() => {}); };
 const cifra = (x, d = 0) => x.toLocaleString("es", { maximumFractionDigits: d, minimumFractionDigits: 0 });
 
-/** Abre el probador. `doc` y `nombre`: una pieza que ya existe, para probársela. */
-export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
+/** El probador, si está abierto. */
+export const medidaAbierta = () => abierta;
+/** Abre el probador. `doc` y `nombre`: una pieza que ya existe, para probársela en `sitio`. */
+export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCrear }) {
   if (abierta) return abierta;
   const raiz = el("section", "fj-medida", null, { "aria-label": "A tu medida" });
   const lugar = el("div", "fj-medida__visor"); const mesa = el("aside", "fj-medida__mesa"); const aviso = el("p", "fj-medida__aviso", null, { role: "status" });
@@ -42,7 +48,6 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   const cuerpo = new THREE.Group(); viewer.scene.add(cuerpo);
   const barro = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0, vertexColors: true, clippingPlanes: [corte] });
   const cabezaMalla = new THREE.Mesh(new THREE.BufferGeometry(), barro); cabezaMalla.castShadow = cabezaMalla.receiveShadow = true; cabezaMalla.frustumCulled = false;
-  const acabado = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMapIntensity: 1.7 });
   const puesto = new THREE.Group();
   const filo = new THREE.Mesh(new THREE.RingGeometry(95, 175, 72), new THREE.MeshBasicMaterial({ color: new THREE.Color(cssVarColor("--fj-accent", "#e0813c")), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   const raya = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: cssVarColor("--fj-accent", "#e0813c"), depthTest: false }));
@@ -56,7 +61,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   // ---------------------------------------------------------------- estado
   let modelo = null; let medida = null; let quien = null; let cabeza = null; let deMuestra = false;
   const sitioDe = (n) => (/gafa|lente|anteojo|antifaz|m[aá]scara/i.test(n ?? "") ? "ojos" : /pendiente|arete|zarcillo/i.test(n ?? "") ? "orejas" : "encima");
-  let diseno = doc ? { doc, sitio: sitioDe(nombre), color: "brasa" } : entenderDiseno({ que: "gafas" });
+  let diseno = doc ? { doc, sitio: sitio ?? sitioDe(nombre), color: "brasa", rev: "" } : entenderDiseno({ que: "gafas" });
   let pieza = null; let enlace = null; let sala = null; let conectado = false; let forjando = false; let vista = "elegir"; let cerrada = false;
   const vivo = { pose: null, a: [0, 0, 0], hasta: 0 };
 
@@ -85,6 +90,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
     else for (let i = 0; i < modelo.n; i++) barroLiso.toArray(color, i * 3);
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(modelo.n * 3), 3)); g.setAttribute("color", new THREE.BufferAttribute(color, 3)); g.setIndex(new THREE.BufferAttribute(modelo.caras, 1));
     cabezaMalla.geometry.dispose(); cabezaMalla.geometry = g;
+    contarCabeza(m, muestra);
     pintarCabeza(); vista = "disenar"; await ponerse(); pintarMesa();
     if (entrar) aparecer(); else refrescar();
   }
@@ -101,22 +107,24 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   }
 
   // ---------------------------------------------------------------- lo que se lleva puesto
-  const ajenas = new Map();
+  let puestaAntes = null;
   async function ponerse() {
     if (!cabeza) return;
     const d = diseno; let l = []; pieza = null;
     if (d.doc) {
-      try {
-        if (!ajenas.has(d.doc)) { const r = await fetch(`/documentos/${encodeURIComponent(d.doc)}/malla`); if (!r.ok) throw new Error(`error ${r.status}`); const g = new STLLoader().parse(await r.arrayBuffer()); ajenas.set(d.doc, geometria(new Float32Array(g.getAttribute("position").array))); }
-        const g = ajenas.get(d.doc); g.computeBoundingBox(); const { min, max } = g.boundingBox;
-        l = colocar(cabeza, [min.x, max.x, min.y, max.y, min.z, max.z], d.sitio, g.getAttribute("position").array).map((m) => g.clone().applyMatrix4(new THREE.Matrix4().set(...m)));
-      } catch (error) { decir(`No pude traer esa pieza: ${error.message}`); }
+      try { l = await vestir(cabeza, d); } catch (error) { decir(`No pude traer esa pieza: ${error.message}`); return; }
       if (d !== diseno || cerrada) return;
-    } else { pieza = hacer(cabeza, d); if (pieza) l = [geometria(pieza.malla())]; }
-    for (const h of [...puesto.children]) { puesto.remove(h); h.geometry.dispose(); }
-    const c = colorDe(d.color); acabado.color.set(c.color); acabado.metalness = c.metal; acabado.roughness = c.brillo;
-    for (const g of l) { const h = new THREE.Mesh(g, acabado); h.castShadow = h.receiveShadow = true; h.frustumCulled = false; puesto.add(h); }
-    refrescar();
+    } else { pieza = hacer(cabeza, d); if (pieza) l = [{ geometria: geometria(pieza.malla()), acabado: colorDe(d.color) }]; }
+    for (const h of [...puesto.children]) { puesto.remove(h); h.geometry.dispose(); h.material.dispose(); }
+    for (const { geometria: g, acabado } of l) { const h = new THREE.Mesh(g, materialDe(acabado, { envMapIntensity: 1.7 })); h.castShadow = h.receiveShadow = true; h.frustumCulled = false; puesto.add(h); }
+    // Una pieza que llega nueva se la pone; una que se edita solo cambia.
+    if (d.doc && d.doc !== puestaAntes) bajar(); else refrescar();
+    puestaAntes = d.doc ?? null;
+  }
+  /** Se la pone: baja hasta su sitio. */
+  function bajar() {
+    if (movimientoReducido()) { refrescar(); return; }
+    viewer.taller.animar("bajar", (t) => { const k = Math.min(1, t / 0.9); puesto.position.z = 150 * (1 - k) ** 3; viewer.taller.sombraSucia(); return k < 1; }, () => { puesto.position.z = 0; refrescar(); });
   }
   let turno = null;
   function cambiar(d, { propio = true, mesaNueva = true } = {}) {
@@ -154,6 +162,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
 
   // ---------------------------------------------------------------- dibujar encima, a mano
   let trazo = null; const rayo = new THREE.Raycaster();
+  const lapiz = { que: "zona", quita: false, espejo: true, ancho: ANCHOS.base }; let deshechos = [];
   const enCara = (e) => { const { x, y } = viewer._ndc(e.clientX, e.clientY); rayo.setFromCamera(new THREE.Vector2(x, y), viewer.camera); const [h] = rayo.intersectObject(cabezaMalla, false); return h && h.face.normal.y < 0.25 ? h.point : null; };
   const estarQuieta = () => { vivo.hasta = 0; if (vivo.anda) viewer.taller.parar("espejo"); };
   lugar.addEventListener("pointerdown", (e) => {
@@ -161,7 +170,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
     estarQuieta(); cuerpo.updateMatrixWorld(true); // si imitaba a quien se mira, vuelve a su sitio antes del primer punto
     const p = enCara(e); if (!p) return; // fuera de la cara se sigue girando la vista
     e.stopImmediatePropagation(); lienzo.setPointerCapture(e.pointerId);
-    trazo = [p]; puesto.visible = false; raya.visible = true;
+    trazo = [p]; raya.visible = true; raya.material.color.set(lapiz.quita ? 0xffffff : cssVarColor("--fj-accent", "#e0813c"));
   }, true);
   lugar.addEventListener("pointermove", (e) => {
     if (!trazo) { if (!e.buttons) lienzo.style.cursor = vista === "disenar" && diseno.que === "mano" && enCara(e) ? "crosshair" : ""; return; }
@@ -169,15 +178,19 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
     for (const ev of e.getCoalescedEvents?.() ?? [e]) { const p = enCara(ev); if (p && p.distanceTo(trazo.at(-1)) > 1.2) trazo.push(p); }
     raya.geometry.dispose(); raya.geometry = new THREE.BufferGeometry().setFromPoints(trazo.map((p) => new THREE.Vector3(p.x, p.y - 1.5, p.z))); viewer.render();
   }, true);
+  const dibujar = (trazos) => cambiar({ ...diseno, p: { ...diseno.p, trazos } });
+  const deshacer = () => { const t = diseno.p.trazos; if (!t.length) return; deshechos.push(t.at(-1)); dibujar(t.slice(0, -1)); };
+  const rehacer = () => { const t = deshechos.pop(); if (t) dibujar([...diseno.p.trazos, t]); };
   const soltar = (e) => {
     if (!trazo) return;
-    e.stopImmediatePropagation(); const l = trazo; trazo = null; raya.visible = false; puesto.visible = true;
-    const salto = Math.ceil(l.length / 300); const d = { ...diseno, p: { ...diseno.p, trazo: l.filter((_, i) => i % salto === 0).map((p) => [Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10]) } };
-    if (!hacer(cabeza, d)) { decir("Eso es muy pequeño: rodea la zona que quieras cubrir."); viewer.render(); return; }
-    decir(""); cambiar(d);
+    e.stopImmediatePropagation(); const l = trazo; trazo = null; raya.visible = false;
+    const nuevo = { ...lapiz, p: aligerarTrazo(l.map((p) => [p.x, p.z])) }; const antes = diseno.p.trazos;
+    if (!lapiz.quita && !hacer(cabeza, { ...diseno, p: { ...diseno.p, trazos: [nuevo] } })) { decir(lapiz.que === "zona" ? "Eso es muy pequeño: rodea la zona que quieras cubrir." : "Alarga un poco más la línea."); viewer.render(); return; }
+    if (lapiz.quita && !antes.length) { decir("Todavía no hay nada que quitar."); viewer.render(); return; }
+    deshechos = []; decir(antes.length >= TRAZOS_MAXIMOS ? "Has llegado al tope de trazos: se va el primero." : ""); dibujar([...antes, nuevo].slice(-TRAZOS_MAXIMOS));
   };
   lugar.addEventListener("pointerup", soltar, true);
-  lugar.addEventListener("pointercancel", (e) => { if (trazo) { trazo = null; raya.visible = false; puesto.visible = true; e.stopImmediatePropagation(); viewer.render(); } }, true);
+  lugar.addEventListener("pointercancel", (e) => { if (trazo) { trazo = null; raya.visible = false; e.stopImmediatePropagation(); viewer.render(); } }, true);
 
   // ---------------------------------------------------------------- la mesa de la derecha
   function pintarMesa() {
@@ -205,7 +218,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
     l.push(qr());
     const otras = el("div", "fj-medida__otras");
     const fichero = el("input", "", null, { type: "file", accept: "image/*", hidden: "" }); fichero.addEventListener("change", () => fichero.files[0] && void conFoto(fichero.files[0]));
-    otras.append(boton("Usar una foto", "fj-btn", () => fichero.click()), boton("Cabeza de muestra", "fj-btn", () => void ponerCabeza({ forma: [0.4, -0.6, 0.5, 0.3], escala: 1, sd: 0, error: 0, fina: false, color: null }, { muestra: true })), fichero);
+    otras.append(boton("Usar una foto", "fj-btn", () => fichero.click()), boton("Cabeza de muestra", "fj-btn", () => void ponerCabeza(DE_MUESTRA, { muestra: true })), fichero);
     if (navigator.mediaDevices?.getUserMedia && sala) otras.append(boton("La cámara de este equipo", "fj-btn", () => window.open(`/static/cara.html?e=${sala}`, "_blank", "noopener")));
     l.push(otras);
     return l;
@@ -213,18 +226,15 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   function mesaDisenar() {
     const l = []; const cinta = el("div", "fj-medida__que", null, { role: "tablist", "aria-label": "Qué hacer" });
     for (const [q, x] of Object.entries(DISENOS)) cinta.append(boton(x.nombre, "", () => { if (diseno.que !== q) cambiar(entenderDiseno({ que: q })); }, { role: "tab", "aria-selected": String(diseno.que === q) }));
-    if (doc) cinta.append(boton("Tu pieza", "", () => cambiar({ doc, sitio: sitioDe(nombre), color: diseno.color }), { role: "tab", "aria-selected": String(Boolean(diseno.doc)) }));
+    if (doc) cinta.append(boton("Tu pieza", "", () => cambiar({ doc, sitio: sitio ?? sitioDe(nombre), color: diseno.color, rev }), { role: "tab", "aria-selected": String(Boolean(diseno.doc)) }));
     l.push(cinta);
     const x = DISENOS[diseno.que];
     l.push(el("p", "fj-medida__entrada", diseno.doc ? `«${nombre ?? "Tu pieza"}», a tamaño real. Elige dónde va.` : x.dice));
     const estilos = el("div", "fj-medida__estilos");
     if (diseno.doc) for (const [s, n] of SITIOS) estilos.append(boton(n, "fj-btn", () => cambiar({ ...diseno, sitio: s }), { "aria-pressed": String(diseno.sitio === s) }));
     else for (const [n, p] of x.estilos) { const todo = { ...x.base, ...p }; estilos.append(boton(n, "fj-btn", () => cambiar({ ...diseno, p: todo }), { "aria-pressed": String(Object.entries(todo).every(([k, v]) => diseno.p[k] === v)) })); }
-    if (diseno.que === "mano") {
-      const s = boton("Simétrica", "fj-btn", () => cambiar({ ...diseno, p: { ...diseno.p, simetrica: !diseno.p.simetrica } }), { "aria-pressed": String(diseno.p.simetrica) }); estilos.append(s);
-      if (diseno.p.trazo.length) estilos.append(boton("Borrar el dibujo", "fj-btn", () => cambiar({ ...diseno, p: { ...diseno.p, trazo: [] } })));
-    }
     if (estilos.children.length) l.push(estilos);
+    if (diseno.que === "mano") l.push(...mesaLapiz());
     if (!diseno.doc) {
       const mandos = el("div", "fj-medida__mandos");
       for (const m of x.mandos) {
@@ -241,11 +251,62 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
     for (const c of COLORES) { const b = boton("", "", () => cambiar({ ...diseno, color: c.id }), { role: "radio", "aria-checked": String(diseno.color === c.id), "aria-label": c.nombre, title: c.nombre }); b.style.setProperty("--c", c.color); colores.append(b); }
     l.push(colores);
     if (!diseno.doc) {
-      const vacia = diseno.que === "mano" && !diseno.p.trazo.length;
+      const vacia = diseno.que === "mano" && !diseno.p.trazos.length;
       const f = boton(forjando ? "Forjando…" : vacia ? "Dibuja sobre la cara" : "Forjar la pieza", "fj-btn fj-btn--primary fj-medida__forjar", () => void forjar()); f.disabled = forjando || vacia; l.push(f);
     }
-    l.push(mesaCabeza());
+    if (diseno.doc) l.push(boton("Abrirla en el banco", "fj-btn", () => { cerrar(); void alCrear(doc); }));
+    l.push(mesaAgente(), mesaCabeza());
     return l;
+  }
+  function mesaLapiz() {
+    const elegir = (clase, opciones) => { const c = el("div", clase); for (const [texto, si, al] of opciones) c.append(boton(texto, "fj-btn", () => { al(); pintarMesa(); }, { "aria-pressed": String(si) })); return c; };
+    const l = [elegir("fj-medida__estilos", [
+      ["Rodear", lapiz.que === "zona" && !lapiz.quita, () => Object.assign(lapiz, { que: "zona", quita: false })],
+      ["Línea", lapiz.que === "linea" && !lapiz.quita, () => Object.assign(lapiz, { que: "linea", quita: false })],
+      ["Goma", lapiz.quita, () => Object.assign(lapiz, { que: "linea", quita: true })],
+      ["Simétrico", lapiz.espejo, () => { lapiz.espejo = !lapiz.espejo; }],
+    ])];
+    if (lapiz.que === "linea") {
+      const caja = el("div", "fj-medida__mandos"); const fila = el("label"); const valor = el("output", "", `${lapiz.ancho} mm`); const r = el("input", "", null, { type: "range", min: ANCHOS.min, max: ANCHOS.max, step: ANCHOS.paso }); r.value = lapiz.ancho;
+      r.addEventListener("input", () => { lapiz.ancho = Number(r.value); valor.textContent = `${lapiz.ancho} mm`; }); fila.append(el("span", "", lapiz.quita ? "Ancho de la goma" : "Ancho de la línea"), valor, r); caja.append(fila); l.push(caja);
+    }
+    const n = diseno.p.trazos.length;
+    if (n || deshechos.length) {
+      const pie = el("div", "fj-medida__estilos"); const d = boton("Deshacer", "fj-btn", deshacer, { title: "Ctrl+Z" }); d.disabled = !n; const h = boton("Rehacer", "fj-btn", rehacer, { title: "Ctrl+Mayús+Z" }); h.disabled = !deshechos.length;
+      const b = boton("Borrar todo", "fj-btn", () => { deshechos = [...diseno.p.trazos].reverse(); dibujar([]); }); b.disabled = !n; pie.append(d, h, b); l.push(pie);
+    }
+    return l;
+  }
+  // ---------------------------------------------------------------- lo que se le pide al agente
+  const encargo = { texto: "", dice: "", esperando: false, parar: null };
+  function mesaAgente() {
+    const caja = el("form", "fj-medida__agente"); caja.append(el("h3", "", "Pídeselo a tu agente"));
+    const t = el("textarea", "fj-input", null, { rows: 3, maxlength: 600, "aria-label": "Qué quieres que diseñe", placeholder: diseno.doc ? "«Hazle unos cuernos más grandes»" : "«Un casco de vikingo con cuernos y nasal»" });
+    t.value = encargo.texto; t.addEventListener("input", () => { encargo.texto = t.value; });
+    t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); caja.requestSubmit(); } });
+    const b = el("button", "fj-btn", "Pedir", { type: "submit" }); const dice = el("p", "fj-medida__nota", encargo.dice || "Diseña cascos, máscaras o lo que se te ocurra sobre tu cabeza, y lo ves cambiar puesto.", { role: "status" });
+    caja.append(t, b, dice); encargo.pintar = () => { dice.textContent = encargo.dice; };
+    caja.addEventListener("submit", (e) => { e.preventDefault(); const texto = encargo.texto.trim(); if (!texto) { t.focus(); return; } void pedir(texto); });
+    return caja;
+  }
+  async function pedir(texto) {
+    encargo.parar?.(); const contar = (dice) => { encargo.dice = dice; encargo.pintar?.(); };
+    contar(ESPERA_DEL_AGENTE);
+    try { encargo.parar = await pedirAlAgente({ texto, sobre: "cabeza", documento: diseno.doc ?? null }, (r) => { contar(r.dice); if (r.hecho) encargo.texto = ""; }); encargo.texto = ""; pintarMesa(); }
+    catch (error) { contar(`No pude dejar el encargo: ${error.message}`); }
+  }
+  /** Lo que el agente enseña: la pieza, ya puesta. */
+  let rev = "";
+  function probar(p) {
+    doc = p.doc; nombre = p.nombre ?? nombre; sitio = p.sitio; rev = p.rev ?? String(Date.now()); if (vista === "elegir" && medida) vista = "disenar";
+    if (!medida) void cargarModelo().then(() => { if (!medida) return ponerCabeza(DE_MUESTRA, { muestra: true }); });
+    if (p.mensaje) decir(p.mensaje);
+    cambiar({ doc, sitio, color: diseno.color, rev });
+  }
+  /** Alguien ha editado un documento: si es el que se lleva puesto, cambia aquí y en el teléfono. */
+  function cambiado(id, revision) {
+    if (id !== doc) return; rev = revision || String(Date.now());
+    if (diseno.doc === id) cambiar({ ...diseno, rev }, { mesaNueva: false });
   }
   function mesaCabeza() {
     const caja = el("section", "fj-medida__cabeza"); const { pupilas, ancho, contorno } = cabeza.medidas; const mas = medida.sd * 100;
@@ -263,7 +324,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
     const pie = el("div", "fj-medida__pie");
     if (!conectado && sala) pie.append(boton("Verme en el teléfono", "fj-btn", () => { vista = "elegir"; pintarMesa(); }));
     pie.append(boton("Mi cabeza en 3D", "fj-btn", () => void llevarBusto(), { title: "Guarda el busto como pieza, listo para imprimir a media escala" }), boton(deMuestra ? "Medir la mía" : "Medir otra", "fj-btn", () => { vista = "elegir"; pintarMesa(); }));
-    if (!deMuestra) pie.append(boton("Olvidar mi cabeza", "fj-btn", () => { olvidar(); medida = quien = cabeza = null; for (const h of [...puesto.children]) { puesto.remove(h); h.geometry.dispose(); } cabezaMalla.geometry.dispose(); cabezaMalla.geometry = new THREE.BufferGeometry(); vista = "elegir"; pintarMesa(); refrescar(); esperar(); decir("Olvidada. No queda nada tuyo en este navegador."); }));
+    if (!deMuestra) pie.append(boton("Olvidar mi cabeza", "fj-btn", () => { olvidar(); void fetch("/agente/cabeza/olvidar", { method: "POST" }).catch(() => {}); medida = quien = cabeza = null; for (const h of [...puesto.children]) { puesto.remove(h); h.geometry.dispose(); } cabezaMalla.geometry.dispose(); cabezaMalla.geometry = new THREE.BufferGeometry(); vista = "elegir"; pintarMesa(); refrescar(); esperar(); decir("Olvidada. No queda nada tuyo en este navegador."); }));
     caja.append(pie);
     return caja;
   }
@@ -272,7 +333,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   async function forjar() {
     if (forjando || !pieza) return;
     forjando = true; pintarMesa(); decir("Forjando el sólido…");
-    if (!movimientoReducido()) viewer.taller.animar("ascua", (t) => { acabado.emissive.set(0xff5a14); acabado.emissiveIntensity = 0.35 + 0.25 * Math.sin(t * 6); return forjando; }, () => { acabado.emissiveIntensity = 0; });
+    if (!movimientoReducido()) viewer.taller.animar("ascua", (t) => { for (const { material: m } of puesto.children) { m.emissive.set(0xff5a14); m.emissiveIntensity = forjando ? 0.35 + 0.25 * Math.sin(t * 6) : 0; } return forjando; });
     try { const ficha = await crearDesdeScript(pieza.codigo(), pieza.nombre); forjando = false; cerrar(); await alCrear(ficha.id); }
     catch (error) { forjando = false; if (!cerrada) { decir(esCancelacion(error) ? error.message : `No se pudo: ${error.message}`); pintarMesa(); refrescar(); } }
   }
@@ -307,6 +368,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   // ---------------------------------------------------------------- entrar y salir
   const tecla = (e) => {
     if (document.querySelector("dialog[open]")) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.closest?.("textarea, input:not([type=range])")) { e.preventDefault(); e.stopImmediatePropagation(); if (diseno.que === "mano") (e.shiftKey ? rehacer : deshacer)(); return; }
     // Los atajos del banco no actúan sobre la pieza que hay debajo.
     if ((e.key.length === 1 || e.key.startsWith("Arrow")) && !e.target.closest?.("input, textarea, [role=tablist]")) e.stopImmediatePropagation();
     if (e.key !== "Escape") return;
@@ -316,14 +378,14 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   function cerrar() {
     if (cerrada || forjando) return;
     cerrada = true; abierta = null; window.removeEventListener("keydown", tecla, true); enlace?.cerrar(); cancelAnimationFrame(turno);
-    for (const n of ["espejo", "aparecer", "ascua", "espera"]) viewer.taller.parar(n);
-    for (const m of [cabezaMalla, filo, raya, espera, ...puesto.children]) m.geometry.dispose();
-    for (const m of [barro, acabado, filo.material, raya.material, espera.material]) m.dispose(); for (const g of ajenas.values()) g.dispose();
+    encargo.parar?.(); for (const n of ["espejo", "aparecer", "ascua", "espera", "bajar"]) viewer.taller.parar(n);
+    for (const h of puesto.children) h.material.dispose(); for (const m of [cabezaMalla, filo, raya, espera, ...puesto.children]) m.geometry.dispose();
+    for (const m of [barro, filo.material, raya.material, espera.material]) m.dispose();
     viewer.dispose(); raiz.remove(); app.classList.remove("fj-app--hoja");
     if (foco?.isConnected) foco.focus?.({ preventScroll: true });
   }
   window.addEventListener("keydown", tecla, true);
-  app.classList.add("fj-app--hoja"); abierta = { cerrar, viewer, get estado() { return { vista, medida, diseno, conectado }; } };
+  app.classList.add("fj-app--hoja"); abierta = { cerrar, viewer, probar, cambiado, get estado() { return { vista, medida, diseno, conectado }; } };
   viewer.resize(); pintarMesa();
   void cargarModelo().then(async (m) => { const c = entenderCabeza(recordada(), m.n); if (c && !medida && !cerrada) await ponerCabeza(c); else esperar(); }).catch((error) => decir(`No pude cargar el modelo de cabeza: ${error.message}`));
   void crearEnlace().then((id) => {

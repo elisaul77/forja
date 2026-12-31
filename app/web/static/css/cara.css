@@ -57,6 +57,28 @@ button:disabled { opacity: .5; }
 #foto:active i { transform: scale(.86); }
 #mas { justify-self: end; }
 
+/* Espejo o avatar, y foto o vídeo, como en cualquier cámara. */
+#modos { display: flex; padding: 3px; border-radius: 13px; background: var(--vidrio); border: 1px solid var(--borde); pointer-events: auto; }
+#modos button { min-height: 38px; padding: 6px 16px; border: 0; border-radius: 10px; background: none; color: var(--tenue); }
+#modos button[aria-selected="true"] { background: var(--tinta); color: var(--fondo); }
+body:not([data-paso="inicio"]) #cabeza strong { display: none; }
+#toma { display: flex; justify-content: center; gap: 6px; margin-top: -6px; }
+#toma button { min-height: 36px; padding: 4px 14px; border: 0; background: none; color: var(--tenue); font-size: 15px; }
+#toma button[aria-checked="true"] { color: var(--tinta); }
+[data-toma="video"] #foto i { background: #f0402f; }
+.es-grabando #foto i { border-radius: 9px; transform: scale(.52); }
+.es-grabando #disenos, .es-grabando #estilos, .es-grabando #colores, .es-grabando #toma, .es-grabando #pedir, .es-grabando #mas, .es-grabando #modos { visibility: hidden; }
+.es-grabando #mandos { background: none; }
+#enlace.es-rojo { color: var(--tinta); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#enlace.es-rojo::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #f0402f; }
+#pedir { justify-self: start; }
+[data-modo="avatar"] #camara, [data-modo="avatar"] #mas { visibility: hidden; }
+#encargo { position: fixed; left: 0; right: 0; bottom: 0; display: grid; gap: 12px; padding: 22px 20px calc(env(safe-area-inset-bottom) + 20px); background: var(--fondo); border-top: 1px solid var(--borde); border-radius: 22px 22px 0 0; }
+#encargo label { font-size: 20px; font-weight: 640; letter-spacing: -.01em; }
+#encargo textarea { width: 100%; padding: 14px; resize: none; color: var(--tinta); background: rgba(255, 255, 255, .07); border: 1px solid var(--borde); border-radius: 14px; font: inherit; font-size: 17px; user-select: text; -webkit-user-select: text; }
+#encargo textarea:focus { outline: 2px solid var(--brasa); outline-offset: 1px; }
+#encargo p { margin: 0; color: var(--tenue); font-size: 14px; }
+
 #tarjeta { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: 0 20px calc(env(safe-area-inset-bottom) + 20px); }
 #tarjeta p { margin: 0; text-align: center; font-size: 18px; font-weight: 600; text-shadow: 0 1px 14px rgba(0, 0, 0, .8); text-wrap: balance; }
 .botones { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }

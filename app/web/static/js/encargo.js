@@ -1,0 +1,22 @@
+// Forja — pedirle algo al agente desde un formulario y contar cómo va (ADR 0054). El encargo espera en
+// Forja a que el agente lo recoja con `esperar_indicacion`; lo que conteste sale donde se pidió.
+export const ESPERA_DEL_AGENTE = "Esperando a tu agente. Si no está a la escucha, dile en Claude: «quédate a la escucha en Forja».";
+const pausa = (ms) => new Promise((si) => setTimeout(si, ms));
+
+/** Deja el encargo y va contando: `alCambiar({ dice, hecho, documento })`. Devuelve cómo dejar de mirar. */
+export async function pedirAlAgente({ texto, sobre, documento = null }, alCambiar) {
+  const r = await fetch("/agente/encargo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto, sobre, documento_id: documento }) });
+  if (!r.ok) throw new Error(`el servidor respondió ${r.status}`);
+  const { id } = await r.json(); let sigue = true;
+  void (async () => {
+    let antes = "";
+    while (sigue) {
+      await pausa(document.hidden ? 6000 : 2000); if (!sigue) return;
+      let e; try { const x = await fetch(`/agente/encargo/${id}`, { cache: "no-store" }); if (x.status === 404) return; e = await x.json(); } catch { continue; }
+      const dice = e.mensaje ?? (e.estado === "pendiente" ? ESPERA_DEL_AGENTE : "Tu agente lo ha recogido y está en ello.");
+      if (dice + e.estado !== antes) { antes = dice + e.estado; alCambiar({ dice, hecho: e.estado === "hecho", documento: e.documento_id }); }
+      if (e.estado === "hecho") return;
+    }
+  })();
+  return () => { sigue = false; };
+}

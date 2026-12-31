@@ -1076,13 +1076,13 @@ def _doc(doc_id: str) -> str:
 
 
 def _pedir(metodo: str, ruta: str, *, params: dict | None = None, cuerpo: dict | None = None,
-           pesado: bool = False) -> Any:
-    """GET sin token; lo demás con token. Errores como `{error, mensaje}`."""
+           pesado: bool = False, con_clave: bool = False) -> Any:
+    """GET sin token (salvo `con_clave`); lo demás con token. Errores como `{error, mensaje}`."""
     try:
         with httpx.Client(base_url=BASE_URL, headers=_ORIGEN,
                           timeout=_heavy_timeout() if pesado else _TIMEOUT) as c:
             resp = c.request(metodo, ruta, params=params, json=cuerpo,
-                             headers=_headers_con_token() if metodo != "GET" else {})
+                             headers=_headers_con_token() if con_clave or metodo != "GET" else {})
     except httpx.HTTPError as exc:
         return _error_red(ruta, exc)
     if resp.status_code >= 400:
@@ -1111,12 +1111,30 @@ def mostrar_al_usuario(doc_id: str, pieza: str | None, vista: str | None, mensaj
                                                    "vista": vista, "mensaje": mensaje})
 
 
+def cabeza() -> dict[str, Any]:
+    return _pedir("GET", "/agente/cabeza", con_clave=True)
+
+
+def probar_en_cabeza(doc_id: str, sitio: str, mensaje: str | None) -> dict[str, Any]:
+    return _pedir("POST", "/agente/probar", cuerpo={"documento_id": doc_id, "probar": sitio, "mensaje": mensaje})
+
+
+def responder_encargo(encargo: str, mensaje: str, doc_id: str | None, hecho: bool) -> dict[str, Any]:
+    if not re.fullmatch(r"[0-9a-f]{12}", encargo):
+        return {"error": True, "mensaje": "encargo inválido: usa el `id` que dio esperar_indicacion"}
+    return _pedir("POST", f"/agente/encargo/{encargo}/respuesta",
+                  cuerpo={"mensaje": mensaje, "documento_id": doc_id, "hecho": hecho})
+
+
 def esperar_indicacion(doc_id: str | None, espera_s: float, dormir=time.sleep, reloj=time.monotonic) -> dict[str, Any]:
     """Sondea hasta que haya una indicación esperando al agente o venza el plazo.
     Sin `doc_id` sigue al documento que el usuario tiene delante."""
     espera_s = max(0.0, min(float(espera_s), 50.0))
     limite = reloj() + espera_s
     while True:
+        encargos = _pedir("POST", "/agente/encargos/recoger")
+        if isinstance(encargos, list) and encargos:
+            return {"documento_id": doc_id, "indicaciones": [], "encargos": encargos}
         objetivo = doc_id
         if objetivo is None:
             presencia = vista_usuario()

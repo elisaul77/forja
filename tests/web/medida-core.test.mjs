@@ -99,18 +99,37 @@ test('en una banda estrecha los rombos y las ranuras de la corona no llegan al b
 test('lo dibujado a mano deja libres los ojos con marco, sea cual sea el sentido del trazo', () => {
   const c = cabezas[0]; const z = c.s.pupilaI[2]; const aro = (cx, cz, a, b, n = 40) => Array.from({ length: n }, (_, i) => { const t = i / n * 2 * Math.PI; return [cx + a * Math.cos(t), cz + b * Math.sin(t)]; });
   for (const trazo of [aro(0, z - 25, 55, 60), aro(0, z - 25, 55, 60).reverse()]) {
-    const p = M.aMano(c, trazo, { simetrica: true }); assert.equal(sueltas(p.malla()), 0);
+    const p = M.aMano(c, [{ que: 'zona', espejo: true, p: trazo }]); assert.equal(sueltas(p.malla()), 0);
     const texto = p.codigo(); const huecos = texto.match(/^HUECOS = [\s\S]*?\]\]/m)[0].split('],').length; assert.equal(huecos, 2);
     const leer = (s) => [...s.matchAll(/\((-?[\d.]+), (-?[\d.]+)\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
     const borde = leer(texto.match(/^CONTORNO = .*$/m)[0]); const ojo = leer(texto.match(/^HUECOS = [\s\S]*?\]\]/m)[0]);
     assert.ok(Math.min(...ojo.map((o) => Math.min(...borde.map((b) => Math.hypot(o[0] - b[0], o[1] - b[1]))))) > 2.5, 'marco');
   }
   // Dibujado justo por el centro de los ojos: su marco se sale del trazo y aun así es una sola pieza entera.
-  const justo = M.aMano(c, aro(0, z - 6, c.s.pupilaI[0] + 5, 24), { simetrica: true }).codigo(); const ancho = [...justo.match(/^CONTORNO = .*$/m)[0].matchAll(/\((-?[\d.]+),/g)].map((m) => Number(m[1]));
-  assert.ok(Math.min(...ancho) < -45 && Math.max(...ancho) > 45 && !/mirror/.test(justo));
-  const una = M.aMano(c, aro(42, z - 40, 14, 12), { simetrica: false }); const dos = M.aMano(c, aro(42, z - 40, 14, 12), { simetrica: true });
-  assert.equal(dos.malla().length, 2 * una.malla().length, 'simétrica sin cruzar el centro: una a cada lado'); assert.match(dos.codigo(), /mirror\(Plane\.YZ\)/); assert.ok(volumen(dos.malla()) > 1.9 * volumen(una.malla()));
-  assert.equal(M.aMano(c, aro(0, z, 2, 2), {}), null, 'un garabato no es una pieza');
+  const justo = M.aMano(c, [{ espejo: true, p: aro(0, z - 6, c.s.pupilaI[0] + 5, 24) }]).codigo(); const ancho = [...justo.match(/^CONTORNO = .*$/m)[0].matchAll(/\((-?[\d.]+),/g)].map((m) => Number(m[1]));
+  assert.ok(Math.min(...ancho) < -45 && Math.max(...ancho) > 45 && !/PARTES/.test(justo));
+  const una = M.aMano(c, [{ p: aro(42, z - 40, 14, 12) }]); const dos = M.aMano(c, [{ espejo: true, p: aro(42, z - 40, 14, 12) }]);
+  assert.equal(una.partes, 1); assert.equal(dos.partes, 2, 'en espejo sin cruzar el centro: una a cada lado'); assert.match(dos.codigo(), /^PARTES = \[/m); assert.ok(volumen(dos.malla()) > 1.9 * volumen(una.malla()));
+  assert.equal(M.aMano(c, [{ p: aro(0, z, 2, 2) }]), null, 'un garabato no es una pieza');
+});
+
+test('a mano, cada trazo se suma a lo que había y la goma solo quita por donde pasa', () => {
+  const c = cabezas[0]; const z = c.s.pupilaI[2]; const linea = (x0, z0, x1, z1) => Array.from({ length: 20 }, (_, i) => [x0 + (x1 - x0) * i / 19, z0 + (z1 - z0) * i / 19]);
+  const poner = [{ que: 'linea', ancho: 9, p: linea(-30, z + 45, 30, z + 45) }, { que: 'linea', ancho: 9, p: linea(20, z - 60, 45, z - 45) }];
+  const [una, dos] = [M.aMano(c, poner.slice(0, 1)), M.aMano(c, poner)]; assert.equal(una.partes, 1); assert.equal(dos.partes, 2, 'el segundo trazo no borra el primero');
+  assert.ok(volumen(dos.malla()) > volumen(una.malla()) * 1.3); assert.equal(sueltas(dos.malla()), 0);
+  const cruza = [...poner, { que: 'linea', ancho: 8, p: linea(0, z + 30, 0, z + 60), quita: true }];
+  const cortada = M.aMano(c, cruza); assert.equal(cortada.partes, 3, 'la goma parte la línea en dos'); assert.ok(volumen(cortada.malla()) < volumen(dos.malla()));
+  assert.ok(volumen(M.aMano(c, [...cruza, poner[0]]).malla()) > volumen(cortada.malla()), 'y encima se puede volver a pintar');
+  assert.equal(M.aMano(c, [{ que: 'linea', quita: true, p: linea(0, z, 9, z) }]), null, 'solo goma no es nada');
+});
+
+test('los trazos que llegan de fuera se limpian, y los de antes siguen valiendo', () => {
+  const p = Array.from({ length: 9 }, (_, i) => [i, 200]); const t = (x) => entenderDiseno({ que: 'mano', p: x }).p.trazos;
+  assert.deepEqual(t({ simetrica: false, trazo: p }), [{ que: 'zona', quita: false, espejo: false, ancho: 8, p }]);
+  assert.deepEqual(t({ trazos: [{ que: '__proto__', ancho: 1e9, quita: 1, p: [[1, NaN], ['a', 2], [3, 4]] }, null, {}] }), [{ que: 'zona', quita: false, espejo: false, ancho: 40, p: [[3, 4]] }]);
+  assert.equal(t({ trazos: Array.from({ length: 99 }, () => ({ p })) }).length, 60);
+  assert.equal(entenderDiseno({ doc: 'a', sitio: 'puesto', rev: 'r1' }).sitio, 'puesto'); assert.equal(entenderDiseno({ doc: 'a', sitio: '<b>' }).sitio, 'encima');
 });
 
 test('los scripts solo llevan números y texto fijo, y comprueban que el sólido cierra', () => {

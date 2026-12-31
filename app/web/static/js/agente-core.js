@@ -27,7 +27,8 @@ export function tocaInformar(anterior, actual, ahoraMs, ultimoEnvioMs, refrescoM
 
 /**
  * Qué hacer con una señal del agente. `vista`: última ya aplicada (id `n`).
- * Devuelve `null` si no hay nada nuevo, o `{ abrir, pieza, vista, mensaje }`.
+ * Devuelve `null` si no hay nada nuevo, o `{ abrir, pieza, vista, mensaje }`. Con `probar` (ADR 0054) la
+ * pieza no se abre en el banco: se le pone a la cabeza, en ese sitio.
  */
 export function planDeSenal(senal, ultimaAplicada, abiertos) {
   if (!senal || typeof senal.n !== "string" || senal.n === ultimaAplicada) return null;
@@ -38,6 +39,8 @@ export function planDeSenal(senal, ultimaAplicada, abiertos) {
     abrir: !abiertos.includes(senal.documento_id),
     pieza: typeof senal.pieza === "string" ? senal.pieza : null,
     vista,
+    probar: typeof senal.probar === "string" ? senal.probar : null,
+    nombre: typeof senal.nombre === "string" ? senal.nombre.slice(0, 120) : null,
     mensaje: typeof senal.mensaje === "string" && senal.mensaje.trim() ? `Claude: ${senal.mensaje.trim().slice(0, 300)}` : null,
   };
 }

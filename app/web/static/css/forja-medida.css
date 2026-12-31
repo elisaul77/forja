@@ -34,6 +34,11 @@
 .fj-medida__que button:focus-visible, .fj-medida__colores button:focus-visible { outline: 2px solid var(--fj-accent); outline-offset: 3px; }
 .fj-medida .fj-medida__forjar { justify-content: center; min-height: 46px; font-size: var(--fj-text-base); }
 
+.fj-medida__agente { display: grid; grid-template-columns: 1fr auto; gap: var(--fj-space-2) var(--fj-space-3); align-items: end; padding-top: var(--fj-space-5); border-top: 1px solid var(--fj-line); }
+.fj-medida__agente h3 { grid-column: 1 / -1; margin: 0; font-size: var(--fj-text-base); }
+.fj-medida__agente textarea { grid-column: 1 / -1; width: 100%; min-height: 76px; resize: vertical; line-height: 1.4; }
+.fj-medida__agente .fj-btn { order: 2; }
+.fj-medida__agente p { order: 1; align-self: center; }
 .fj-medida__cabeza { display: grid; gap: var(--fj-space-3); padding-top: var(--fj-space-5); border-top: 1px solid var(--fj-line); }
 .fj-medida__cabeza h3 { margin: 0; font-size: var(--fj-text-base); }
 .fj-medida__cabeza dl { display: grid; grid-template-columns: 1fr auto; gap: var(--fj-space-2); margin: 0; font-size: var(--fj-text-sm); }

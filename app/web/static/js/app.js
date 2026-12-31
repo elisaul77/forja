@@ -173,10 +173,13 @@ tabs.piezaNueva = piezaNueva;
 
 // ---------------- A tu medida (ADR 0053) ----------------
 /** Diseña sobre una cabeza de verdad. Con `doc`, para probarse una pieza que ya existe. */
-async function aMedida(doc = null) {
-  const { abrirMedida } = await import("./medida.js?v=20261208");
-  abrirMedida({ app: document.querySelector(".fj-app"), doc, nombre: doc ? tabs.tabs.get(doc)?.ficha?.nombre : null, alCrear: (id) => abrirDocumentoPorId(id) });
+let medida = null;
+async function aMedida(doc = null, { nombre = null, sitio = null } = {}) {
+  medida ??= await import("./medida.js?v=20261208");
+  return medida.abrirMedida({ app: document.querySelector(".fj-app"), doc, nombre: nombre ?? (doc ? tabs.tabs.get(doc)?.ficha?.nombre : null), sitio, alCrear: (id) => abrirDocumentoPorId(id) });
 }
+/** El agente enseña una pieza puesta (ADR 0054): se abre el probador o cambia lo que ya se lleva. */
+async function probar(p) { (medida?.medidaAbierta() ?? await aMedida(p.doc, p)).probar(p); }
 tabs.aMedida = aMedida;
 document.getElementById("fj-btn-nueva").addEventListener("click", piezaNueva);
 
@@ -219,9 +222,10 @@ iniciarPanelPerfil({
   abrirDocumento: id => withLoading("Abriendo la probeta…", () => abrirDocumentoPorId(id)),
 });
 
-const agente = iniciarAgente({ tabs, abrirDocumento: (id) => abrirDocumentoPorId(id) });
+const agente = iniciarAgente({ tabs, abrirDocumento: (id) => abrirDocumentoPorId(id), probar });
 startLive({
   tabs,
+  onDocumentoCambiado: (id, revision) => medida?.medidaAbierta()?.cambiado(id, revision),
   onSenalAgente: () => { void agente.aplicarSenal(); },
   onLibraryChanged: (name, id) => {
     if (name === "documento_eliminado") deletedDocuments.add(id);

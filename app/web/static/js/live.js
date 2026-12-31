@@ -2,7 +2,7 @@ import { parseLiveEvent } from "./live-core.js?v=20261208";
 import { listarDocumentos } from "./api.js?v=20261208";
 
 /** Owns the one SSE connection for this page and reconciles after every hello. */
-export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = () => {} }) {
+export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = () => {}, onDocumentoCambiado = () => {} }) {
   const indicator = document.getElementById("fj-live-status");
   const source = new EventSource("/eventos");
   let hideTimer;
@@ -40,6 +40,7 @@ export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = (
       if (name === "documento_creado") show("Documento creado", "ok", 2000);
     } else if (name === "documento_actualizado") {
       tabs.aplicarCambioExterno(data.id, Array.isArray(data.cambios) ? data.cambios : ["geometria", "notas", "historial", "parametros", "ensamble"], data.revision);
+      onDocumentoCambiado(data.id, data.revision);
       show("Modelo actualizado", "ok", 2000);
     } else if (name === "anotaciones_actualizadas") {
       tabs.aplicarCambioExterno(data.id, Array.isArray(data.cambios) ? data.cambios : ["notas", "historial"], data.revision);

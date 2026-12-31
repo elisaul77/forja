@@ -21,6 +21,10 @@
 
 <header id="cabeza">
   <strong>A tu medida</strong>
+  <div id="modos" role="tablist" aria-label="Qué se ve" hidden>
+    <button type="button" role="tab" data-modo="espejo" aria-selected="true">Espejo</button>
+    <button type="button" role="tab" data-modo="avatar" aria-selected="false">Avatar</button>
+  </div>
   <span id="enlace" role="status"></span>
 </header>
 
@@ -32,6 +36,7 @@
     <li>Si llevas gafas, quítatelas.</li>
   </ul>
   <button id="empezar" class="principal" type="button">Empezar</button>
+  <button id="sin-medir" type="button">Ir al avatar sin medirme</button>
   <button id="repetir-antes" type="button" hidden>Seguir con mi cabeza de antes</button>
   <p class="nota">Las fotos se quedan en este teléfono. A tu ordenador solo viajan la forma y el color de tu cabeza, punto a punto.</p>
 </section>
@@ -43,11 +48,22 @@
   <div id="estilos" aria-label="Estilo"></div>
   <div id="colores" role="radiogroup" aria-label="Color"></div>
   <div id="fila">
-    <span></span>
+    <button id="pedir" type="button">Pedir</button>
     <button id="foto" type="button" aria-label="Hacer una foto"><i></i></button>
     <button id="mas" type="button" aria-label="Medir mejor">Afinar</button>
   </div>
+  <div id="toma" role="radiogroup" aria-label="Foto o vídeo">
+    <button type="button" role="radio" data-toma="foto" aria-checked="true">Foto</button>
+    <button type="button" role="radio" data-toma="video" aria-checked="false">Vídeo</button>
+  </div>
 </section>
+
+<form id="encargo" hidden>
+  <label for="encargo-texto">¿Qué te diseña tu agente?</label>
+  <textarea id="encargo-texto" rows="3" maxlength="600" placeholder="Un casco de vikingo con cuernos"></textarea>
+  <p id="encargo-dice" role="status">Lo verás cambiar sobre tu cara mientras lo hace.</p>
+  <div class="botones"><button id="encargo-no" type="button">Cerrar</button><button type="submit" class="principal">Pedir</button></div>
+</form>
 
 <section id="tarjeta" hidden>
   <p id="tarjeta-dice">Apoya una tarjeta de banco en la frente, tumbada y centrada, y pulsa «Ya».</p>

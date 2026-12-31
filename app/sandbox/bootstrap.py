@@ -321,6 +321,24 @@ def _inyectar_malla(namespace: dict, trabajo: Path) -> None:
         namespace.setdefault(nombre, funcion)
 
 
+def _inyectar_cabeza(namespace: dict) -> None:
+    """ADR 0054: `cabeza()` da la cabeza de quien va a llevar la pieza, con los
+    datos de la variable ``CABEZA``. El módulo se importa al primer uso."""
+    datos = namespace.get("CABEZA")
+    cache: dict = {}
+
+    def cabeza():
+        if not isinstance(datos, dict):
+            raise ValueError("no hay ninguna cabeza: ejecuta el script por Forja, que la pone sola")
+        if "c" not in cache:
+            import cabeza_script
+
+            cache["c"] = cabeza_script.Cabeza(datos)
+        return cache["c"]
+
+    namespace.setdefault("cabeza", cabeza)
+
+
 def _es_malla(resultado) -> bool:
     return type(resultado).__module__.split(".")[0] == "trimesh"
 
@@ -337,6 +355,7 @@ def ejecutar(trabajo: Path) -> int:
     namespace = dict(variables)
     _inyectar_perfil(namespace)
     _inyectar_malla(namespace, trabajo)
+    _inyectar_cabeza(namespace)
     try:
         exec(compile(codigo, NOMBRE_SCRIPT, "exec"), namespace)
     except Exception as exc:  # noqa: BLE001 - reported compactly to the server

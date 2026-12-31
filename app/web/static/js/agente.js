@@ -15,7 +15,7 @@ export async function dejarEncargo(documentoId, texto, lugar = null) {
   if (!respuesta.ok) throw new Error(`el servidor respondió ${respuesta.status}`);
 }
 
-export function iniciarAgente({ tabs, abrirDocumento }) {
+export function iniciarAgente({ tabs, abrirDocumento, probar = null }) {
   let anterior = null;
   let ultimoEnvio = 0;
   let ultimaSenal = null;
@@ -42,6 +42,7 @@ export function iniciarAgente({ tabs, abrirDocumento }) {
     const plan = planDeSenal(senal, ultimaSenal, [...tabs.tabs.keys()]);
     if (!plan) return;
     ultimaSenal = senal.n;
+    if (plan.probar && probar) { await probar({ doc: plan.documento, nombre: plan.nombre, sitio: plan.probar, mensaje: plan.mensaje }); return; }
     try {
       if (plan.abrir) await abrirDocumento(plan.documento);
       else if (tabs.activeId !== plan.documento) tabs.activar(plan.documento);

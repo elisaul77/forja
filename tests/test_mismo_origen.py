@@ -295,7 +295,7 @@ def test_tabla_de_rutas_con_el_guarda():
         # ADR 0050: corta dos mallas que manda el visor y no guarda nada
         ("POST", "/mallas/recortar"),
         # ADR 0053: recados en memoria entre el telefono y el ordenador
-        ("POST", "/enlace"), ("POST", "/enlace/{clave}/{lado}"),
+        ("POST", "/enlace"), ("POST", "/agente/cabeza"), ("POST", "/agente/cabeza/olvidar"), ("POST", "/agente/encargo"), ("POST", "/enlace/{clave}/{lado}"),
     }
     con_guarda = set()
     for r in iter_route_contexts(app.routes):
