@@ -19,7 +19,7 @@ Medir tu cabeza con la cámara del teléfono y hacer sobre ella gafas, antifaces
 
 ## Pasos
 
-1. Pulsa **A tu medida** en el Almacén o la tecla **R**, y escanea el código con el teléfono.
+1. Pulsa **A tu medida** en el Almacén (con una pieza abierta también vale la tecla **R**), y escanea el código con el teléfono.
 2. Mira a la cámara y gira la cabeza despacio hasta completar el aro. Tu busto aparece en el ordenador.
 3. Elige **Gafas**, **Antifaz** o **Corona**, un estilo y un color, y mueve los mandos. Lo ves en el busto y en el espejo del teléfono a la vez.
 4. En **A mano**, dibuja sobre la cara la zona que quieras cubrir. Los ojos quedan libres.

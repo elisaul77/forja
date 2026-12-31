@@ -40,7 +40,7 @@ En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejill
 
 **Aligerar** (en la barra de abajo o tecla A) quita el material que no trabaja. Empieza con la cara que mejor sujeta la pieza y un tirón de ejemplo; tira tú de donde vaya a cargar y se rehace para esa fuerza. **Otra fuerza** suma tirones, **Proteger caras** deja enteras las que toques y los agujeros redondos se respetan siempre. **Quedarme con esta** corta la pieza de verdad y vuelve a medir cuánto aguanta; **Guardar como pieza nueva** la abre como documento aparte. La original no cambia.
 
-**Dibujar una pieza** (el botón **+** o tecla E sin ninguna abierta) empieza desde cero: traza el contorno en el suelo con el ratón o el dedo y Forja lo endereza y lo levanta. Con ↑ y ↓ pasa de placa a caja, bloque o marco; tira de ella para darle altura, o teclea «80x50x12». Tab la crea, con sus deslizadores.
+**Dibujar una pieza** (el botón **+**) empieza desde cero: traza el contorno en el suelo con el ratón o el dedo y Forja lo endereza y lo levanta. Con ↑ y ↓ pasa de placa a caja, bloque o marco; tira de ella para darle altura, o teclea «80x50x12». Tab la crea, con sus deslizadores.
 
 **Esbozar** (en la barra de abajo o tecla E) dibuja sobre una cara plana. Empieza un círculo y Forja lo termina y lo coloca; **Tab** lo hace. Después propone lo siguiente, por ejemplo los otros tres agujeros: Tab otra vez, ↑ y ↓ para ver otra cosa, Esc para quitarla. Un toque repite la última forma. Fuera de la pieza se sigue girando la vista. Si no quieres propuestas, búscalo en la paleta (Ctrl+K): «Proponer el siguiente paso».
 

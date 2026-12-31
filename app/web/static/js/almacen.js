@@ -61,9 +61,9 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
   const volver = boton("Volver al banco", "fj-btn", () => cerrar());
   const subir = boton("Abrir archivo", "fj-btn fj-almacen__subir", elegirArchivo);
   const nueva = boton("Dibujar una pieza", "fj-btn fj-btn--primary fj-almacen__nueva", () => piezaNueva());
-  nueva.title = "Traza su contorno a mano y Forja la levanta (tecla E)";
+  nueva.title = "Traza su contorno a mano y Forja la levanta";
   const medida = boton("A tu medida", "fj-btn fj-almacen__medida", () => aMedida());
-  medida.title = "Diseña sobre tu propia cabeza (tecla R)";
+  medida.title = "Diseña sobre tu propia cabeza";
   mandos.append(secciones, orden, escala, medida, nueva, subir, volver);
   cabeza.append(campo, mandos);
   const estado = el("p", "fj-almacen__estado", null, { role: "status" });
