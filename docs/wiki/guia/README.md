@@ -21,3 +21,4 @@ Para quien usa Forja: cada guía resuelve una tarea.
 - [Historial y ramas](historial-y-ramas.md): deshacer, ramas, comparar y fusionar.
 - [Ejemplos](ejemplos.md): scripts de referencia para empezar.
 - [Pruébala en tu espacio](realidad-aumentada.md): ver la pieza a tamaño real con el teléfono.
+- [A tu medida](a-tu-medida.md): medir tu cabeza con el teléfono y hacer gafas, antifaces y coronas que encajan.

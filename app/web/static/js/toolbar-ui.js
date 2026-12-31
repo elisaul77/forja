@@ -196,7 +196,8 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       if (entrada) entrada.acciones.esbozo.click(); else tabs.piezaNueva();
     },
     piezaNueva: () => tabs.piezaNueva(),
-    aMedida: (id = null) => tabs.aMedida(id),
+    aMedida: () => tabs.aMedida(),
+    probarmela: () => { requerirEntrada(); return tabs.aMedida(tabs.activeId); },
     alternarAdivino() {
       const activo = costumbres.alternar();
       if (!activo) for (const e of tabs.tabs.values()) e.adivino?.quitar();

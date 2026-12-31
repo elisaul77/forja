@@ -151,7 +151,7 @@ function ojos(cabeza, tam = 1) {
 }
 
 /** Pieza que copia el relieve de la cara: contorno y huecos vistos de frente, separación y grueso. */
-export function piel(cabeza, { contorno, huecos = [], holgura = 1.2, grosor = 2.4, correa = false, nombre = 'Pieza a tu medida' }) {
+export function piel(cabeza, { contorno, huecos = [], holgura = 1.2, grosor = 2.4, correa = false, pareja = false, nombre = 'Pieza a tu medida' }) {
   const r = relieve(cabeza); const dentro = alejar(r, holgura); const fuera = alejar(r, holgura + grosor);
   const gomas = correa ? sujeciones(contorno, cabeza.s.pupilaI[2] + 6) : [];
   const agujeros = [...huecos, ...gomas.map(([cx, cz]) => Array.from({ length: 12 }, (_, k) => [cx + 1.7 * Math.cos(k * Math.PI / 6), cz + 5 * Math.sin(k * Math.PI / 6)]))];
@@ -159,7 +159,7 @@ export function piel(cabeza, { contorno, huecos = [], holgura = 1.2, grosor = 2.
   const centro = [0, 0, Math.round(caja[2])];
   let fondo = 1e9; for (const [x, z] of contorno) fondo = Math.min(fondo, alturaEn(dentro, x, z));
   centro[1] = -Math.round(fondo);
-  return { nombre, tipo: 'piel', centro, malla: () => mallaPiel(contorno, agujeros, dentro, fuera), codigo: () => scriptPiel({ r, contorno, huecos, holgura, grosor, gomas, centro, caja, nombre }) };
+  return { nombre, tipo: 'piel', centro, malla: () => { const t = mallaPiel(contorno, agujeros, dentro, fuera); return pareja ? juntar(t, alReves(mover(t, ([x, y, z]) => [-x, y, z]))) : t; }, codigo: () => scriptPiel({ r, contorno, huecos, holgura, grosor, gomas, centro, caja, pareja, nombre }) };
 }
 
 /** Dónde van las dos ranuras para la goma: en los lados, a la altura de los ojos. */
@@ -340,7 +340,7 @@ function trozo(r, [x0, x1, z0, z1], [cx, cy, cz], margen = 10) {
   return { min, max, texto: `PASO = ${r.paso}\nX0, Z0 = ${num(r.x0 + i0 * r.paso - cx)}, ${num(r.z0 + j0 * r.paso - cz)}\nCARA = np.array([\n${filas.join('\n')}\n]) / 10` };
 }
 
-function scriptPiel({ r, contorno, huecos, holgura, grosor, gomas, centro, caja, nombre }) {
+function scriptPiel({ r, contorno, huecos, holgura, grosor, gomas, centro, caja, pareja, nombre }) {
   const t = trozo(r, caja, centro); const c2 = [centro[0], centro[2]];
   const fino = (l) => (l.length > 60 ? l.filter((_, i) => i % Math.ceil(l.length / 60) === 0) : l);
   return `${CABECERA(nombre)}
@@ -366,7 +366,7 @@ ${huecos.length ? 'lazos += [estirar(hueco, p["huecos"] / 100) for hueco in HUEC
         lazos.append([(x + 1.7 * np.cos(t), z + p["correa"] / 2 * np.sin(t)) for t in np.arange(12) * np.pi / 6])
 ` : ''}tumbada = cascara(lisa(alejar(CARA, p["holgura"])), lisa(alejar(CARA, p["holgura"] + p["grosor"])), lazos)
 resultado = Rot(90, 0, 0) * tumbada
-${COMPROBAR}`;
+${pareja ? 'resultado = Compound(label="Pareja", children=[resultado, resultado.mirror(Plane.YZ)])\n' : ''}${COMPROBAR}`;
 }
 
 // ------------------------------------------------------------------ anillo de la cabeza
@@ -561,20 +561,24 @@ export function aMano(cabeza, trazo, { simetrica = true, ojosLibres = true, ...r
   const r = relieve(cabeza); const fondo = -cabeza.s.oreja[1] + 22;
   const trazado = (p) => (simetrica ? unir(3, d(p), d([-p[0], p[1]])) : d(p));
   // Un ojo que cae dentro lleva su marco de 4 mm, para que el hueco no roce el borde; si cae fuera, solo muerde.
-  const marcos = ojosLibres ? ojos(cabeza).flatMap((o, i) => (trazado(o.reduce(([x, z], q) => [x + q[0] / o.length, z + q[1] / o.length], [0, 0])) < 0 ? [abrir[i]] : [])) : [];
+  const dentro = ojosLibres ? ojos(cabeza).filter((o) => trazado(o.reduce(([x, z], q) => [x + q[0] / o.length, z + q[1] / o.length], [0, 0])) < 0) : [];
+  const marcos = dentro.map(aPoligono);
   const f = (p) => {
     let k = trazado(p);
     // Por detrás de las sienes la cara vista de frente ya no se ve: hasta ahí llega la pieza.
     k = Math.max(k, (fondo - alturaEn(r, ...p)) * 0.5);
-    for (const o of marcos) k = Math.min(k, o(p) - 4);
+    for (const o of marcos) k = unir(8, k, o(p) - 4);
     for (const o of abrir) k = -unir(2, -k, o(p));
     return k;
   };
-  const xs = l.map((p) => p[0]); const zs = l.map((p) => p[1]); const X = Math.max(...xs.map(Math.abs)) + 6;
+  // El marco puede salirse del dibujo: cuenta para saber hasta dónde mirar.
+  const todo = [...l, ...dentro.flat()]; const xs = todo.map((p) => p[0]); const zs = todo.map((p) => p[1]); const X = Math.max(...xs.map(Math.abs)) + 6;
   const lazos = marchar(f, [simetrica ? -X : Math.min(...xs) - 6, simetrica ? X : Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6], 1.5, 4.5);
   const contorno = lazos[0]; if (!contorno || Math.abs(area(contorno)) < 80) return null;
   const huecos = lazos.slice(1).filter((h) => Math.abs(area(h)) > 25 && h.every((p) => dentroDe(contorno, p)));
-  return { ...piel(cabeza, { contorno, huecos, nombre: 'Pieza a mano', ...resto }), tipo: 'mano' };
+  // Simétrica y sin tocar el centro: son dos piezas, una a cada lado.
+  const pareja = simetrica && Math.abs(contorno.reduce((t, [x]) => t + Math.sign(x), 0)) === contorno.length;
+  return { ...piel(cabeza, { contorno, huecos, nombre: 'Pieza a mano', ...resto, pareja }), tipo: 'mano' };
 }
 
 // ------------------------------------------------------------------ mallas sencillas
@@ -829,7 +833,9 @@ function apoyar(cabeza, malla, [dx, dy, dz]) {
  */
 export function colocar(cabeza, caja, sitio, malla = null) {
   const { s, v } = cabeza; const [x0, x1, y0, y1, z0, z1] = caja; const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; const t = [x1 - x0, y1 - y0, z1 - z0];
-  const tumbada = sitio !== 'encima' && t[2] < Math.min(t[0], t[1]);
+  // Unas gafas o una diadema también son más bajas que anchas, pero rodean la cabeza: ya están bien puestas.
+  const rodea = t[0] > 120 && t[1] > 100 && t[2] < 75;
+  const tumbada = sitio !== 'encima' && !rodea && t[2] < Math.min(t[0], t[1]);
   // De pie: su Z pasa a mirar al frente (-Y) y su Y, hacia arriba.
   const [ancho, fondo, alto] = tumbada ? [t[0], t[2], t[1]] : t;
   const poner = (x, y, z) => (tumbada
@@ -845,5 +851,6 @@ export function colocar(cabeza, caja, sitio, malla = null) {
     return [s.oreja, s.orejaD].map((o) => { let l = o; for (let i = 0; i < cabeza.m.n; i++) if (cabeza.m.zona[i] === 8 && v[i * 3] * o[0] > 0 && v[i * 3 + 2] < l[2]) l = [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]]; return poner(l[0] + Math.sign(o[0]) * (2 + Math.min(ancho, 8) / 2), l[1] - 2, l[2] + 5 - alto / 2); });
   }
   const p = { frente: s.frente, ojos: [0, Math.min(s.pupilaI[1], s.pupilaD[1]) - 12, (s.pupilaI[2] + s.pupilaD[2]) / 2], nariz: s.nariz }[sitio] ?? s.frente;
-  return [poner(p[0], p[1] - fondo / 2 - 0.5, p[2])];
+  // Lo que tiene patillas rodea la cabeza: es su frente, y no su espalda, lo que queda ante la cara.
+  return [poner(p[0], fondo > 60 ? p[1] - 6 + fondo / 2 : p[1] - fondo / 2 - 0.5, p[2])];
 }

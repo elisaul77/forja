@@ -24,6 +24,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- **A tu medida** (Almacén, cinta Croquis o tecla R): el teléfono mide una cabeza en unos segundos y Forja diseña sobre ella gafas con bisagra, antifaces, máscaras y coronas, o lo que se dibuje a mano encima de la cara. El teléfono es el espejo: la pieza se ve puesta en directo y el busto del ordenador copia los gestos. Al forjarla nace un sólido con sus deslizadores. También se puede probar cualquier pieza ya hecha y sacar el busto en 3D. Las fotos no salen del teléfono (ADR 0053).
 - **Esbozar** (barra de abajo o tecla E): se dibuja a mano sobre una cara y Forja completa el trazo, lo coloca y propone el agujero, el cajeado o el bulto. Tab lo hace y enseña el paso siguiente: las copias que faltan, la cabeza del tornillo, los cantos. Aprende en el navegador de lo que se acepta y se puede apagar (ADR 0052).
 - **Dibujar una pieza** (botón + o tecla E sin ninguna abierta): un contorno trazado en el suelo se levanta como placa, caja, bloque, marco y más, y nace con sus deslizadores.
 - **¿Y si…?** (barra de abajo o tecla Q): ideas de en qué más podría convertirse la pieza, ya calculadas y con su medida.

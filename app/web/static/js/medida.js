@@ -55,7 +55,8 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
 
   // ---------------------------------------------------------------- estado
   let modelo = null; let medida = null; let quien = null; let cabeza = null; let deMuestra = false;
-  let diseno = doc ? { doc, sitio: "encima", color: "brasa" } : entenderDiseno({ que: "gafas" });
+  const sitioDe = (n) => (/gafa|lente|anteojo|antifaz|m[aá]scara/i.test(n ?? "") ? "ojos" : /pendiente|arete|zarcillo/i.test(n ?? "") ? "orejas" : "encima");
+  let diseno = doc ? { doc, sitio: sitioDe(nombre), color: "brasa" } : entenderDiseno({ que: "gafas" });
   let pieza = null; let enlace = null; let sala = null; let conectado = false; let forjando = false; let vista = "elegir"; let cerrada = false;
   const vivo = { pose: null, a: [0, 0, 0], hasta: 0 };
 
@@ -154,8 +155,10 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   // ---------------------------------------------------------------- dibujar encima, a mano
   let trazo = null; const rayo = new THREE.Raycaster();
   const enCara = (e) => { const { x, y } = viewer._ndc(e.clientX, e.clientY); rayo.setFromCamera(new THREE.Vector2(x, y), viewer.camera); const [h] = rayo.intersectObject(cabezaMalla, false); return h && h.face.normal.y < 0.25 ? h.point : null; };
+  const estarQuieta = () => { vivo.hasta = 0; if (vivo.anda) viewer.taller.parar("espejo"); };
   lugar.addEventListener("pointerdown", (e) => {
     if (vista !== "disenar" || diseno.que !== "mano" || e.button !== 0 || e.target !== lienzo) return;
+    estarQuieta(); cuerpo.updateMatrixWorld(true); // si imitaba a quien se mira, vuelve a su sitio antes del primer punto
     const p = enCara(e); if (!p) return; // fuera de la cara se sigue girando la vista
     e.stopImmediatePropagation(); lienzo.setPointerCapture(e.pointerId);
     trazo = [p]; puesto.visible = false; raya.visible = true;
@@ -210,7 +213,7 @@ export function abrirMedida({ app, doc = null, nombre = null, alCrear }) {
   function mesaDisenar() {
     const l = []; const cinta = el("div", "fj-medida__que", null, { role: "tablist", "aria-label": "Qué hacer" });
     for (const [q, x] of Object.entries(DISENOS)) cinta.append(boton(x.nombre, "", () => { if (diseno.que !== q) cambiar(entenderDiseno({ que: q })); }, { role: "tab", "aria-selected": String(diseno.que === q) }));
-    if (doc) cinta.append(boton("Tu pieza", "", () => cambiar({ doc, sitio: "encima", color: diseno.color }), { role: "tab", "aria-selected": String(Boolean(diseno.doc)) }));
+    if (doc) cinta.append(boton("Tu pieza", "", () => cambiar({ doc, sitio: sitioDe(nombre), color: diseno.color }), { role: "tab", "aria-selected": String(Boolean(diseno.doc)) }));
     l.push(cinta);
     const x = DISENOS[diseno.que];
     l.push(el("p", "fj-medida__entrada", diseno.doc ? `«${nombre ?? "Tu pieza"}», a tamaño real. Elige dónde va.` : x.dice));

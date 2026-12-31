@@ -65,7 +65,7 @@ export const ACCIONES = [
   listo({ id: 'crear-medida', etiqueta: 'A tu medida', pestana: 'croquis', grupo: 'Crear', icono: 'face', atajo: 'R',
     tooltip: 'Mide tu cabeza con la cámara del teléfono y diseña sobre ella: gafas, antifaces, coronas o lo que dibujes. Te lo pruebas en el espejo antes de imprimirlo.', ejecutar: (c) => c.aMedida() }),
   listo({ id: 'vista-probarmela', soloPaleta: true, etiqueta: 'Probarme esta pieza', pestana: 'vista', grupo: 'Salida', icono: 'face', requiere: DOC,
-    tooltip: 'Enseña la pieza abierta sobre tu cabeza, a tamaño real, aquí y en el espejo del teléfono.', ejecutar: (c) => c.aMedida(c.entrada()?.id) }),
+    tooltip: 'Enseña la pieza abierta sobre tu cabeza, a tamaño real, aquí y en el espejo del teléfono.', ejecutar: (c) => c.probarmela() }),
   listo({ id: 'crear-adivinar', soloPaleta: true, etiqueta: 'Proponer el siguiente paso: activar o quitar', pestana: 'solido', grupo: 'Ideas', icono: 'spark',
     tooltip: 'Después de cada cambio Forja enseña el siguiente y Tab lo hace. Aquí se apaga y se enciende.', ejecutar: (c) => c.alternarAdivino() }),
   listo({ id: 'crear-ysi', etiqueta: '¿Y si…?', pestana: 'solido', grupo: 'Ideas', icono: 'spark', atajo: 'Q', requiere: DOC,

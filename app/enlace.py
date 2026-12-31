@@ -8,7 +8,8 @@ nada de esto toca el disco ni los registros. El número del enlace es aleatorio 
 - ``POST /enlace/{id}/{lado}`` deja un recado ``{"tipo": …}`` para el otro lado.
 - ``GET /enlace/{id}/{lado}/eventos`` escucha lo que el otro lado deja (Server-Sent Events).
 
-Como la presencia, no pide clave (ADR 0005) y solo acepta la propia página de Forja (ADR 0040).
+Como la presencia, no pide clave (ADR 0005); escribir solo se admite desde la propia página de Forja
+(ADR 0040) y para escuchar hace falta el número.
 """
 from __future__ import annotations
 
@@ -111,14 +112,17 @@ async def dejar(clave: str, lado: Lado, request: Request) -> None:
     guardados = e.recados[lado]
     if tipo not in guardados and len(guardados) >= TIPOS_MAXIMOS:
         raise HTTPException(422, "Demasiados tipos de recado.")
-    # Se vuelve a escribir en una sola línea: un recado nunca puede romper el formato del flujo.
-    texto = json.dumps(recado, ensure_ascii=True)
+    try:
+        # Se vuelve a escribir en una sola línea: un recado nunca puede romper el formato del flujo.
+        texto = json.dumps(recado, ensure_ascii=True, allow_nan=False)
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "El recado no se entiende.") from None
     guardados[tipo] = texto
     for oyente in e.oyentes[OTRO[lado]]:
         oyente.poner(tipo, texto)
 
 
-@router.get("/enlace/{clave}/{lado}/eventos", dependencies=[Depends(origen.solo_desde_forja)])
+@router.get("/enlace/{clave}/{lado}/eventos")
 async def escuchar(clave: str, lado: Lado) -> StreamingResponse:
     e = _buscar(clave)
     if len(e.oyentes[lado]) >= OYENTES_MAXIMOS:

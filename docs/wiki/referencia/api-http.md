@@ -101,6 +101,16 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `POST /agente/senal` | sí | Lo que el agente le señala a la persona |
 | `GET\|POST /taller`; `DELETE /taller/{id}` | POST y DELETE sí | Memoria de taller |
 
+### Enlace con el teléfono
+
+[ADR 0053](../../decisions/0053-a-tu-medida.md). `{lado}` es `movil` o `mesa`. Todo queda en memoria y caduca a los 20 minutos sin uso.
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `POST /enlace` | no (solo desde el visor) | Abre un enlace y devuelve `{"id"}`, un número aleatorio que viaja en el QR |
+| `POST /enlace/{id}/{lado}` | no (solo desde el visor) | Deja un recado `{"tipo", …}` para el otro lado; 204. Hasta 96 KB; de cada tipo se guarda el último |
+| `GET /enlace/{id}/{lado}/eventos` | no | Escucha lo que deja el otro lado (Server-Sent Events) |
+
 ### Acceso (sesiones del navegador)
 
 Un navegador presenta la clave una vez y recibe una sesión propia, distinta de la clave ([ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md)). Todas las respuestas de `/acceso/*`, y los 401 y 403 de los guardas de clave, llevan `Cache-Control: no-store`. Los cuerpos son JSON y los errores, textos fijos que nunca repiten lo enviado.
@@ -138,6 +148,7 @@ Los `GET`/`HEAD` (visor, página AR, descargas para OrcaSlicer, eventos) y `POST
 | `POST .../design/intents`, `POST .../design/intents/{iid}/user` | `app/design_routes.py`: explicar una indicación es contenido de editor; solo `/agent` y las rutas que cambian geometría exigen token |
 | `POST /agente/presencia` | Sin motivo documentado en un ADR; guarda en memoria qué mira la persona |
 | `POST /acceso/sesion`, `DELETE /acceso/sesion` | [ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md): abren y cierran la sesión del navegador; la primera exige la clave en el cuerpo |
+| `POST /enlace`, `POST /enlace/{id}/{lado}` | [ADR 0053](../../decisions/0053-a-tu-medida.md): recados en memoria entre el teléfono y el ordenador; no tocan documentos |
 | `POST /cliente/errores` | [ADR 0031](../../decisions/0031-registro-errores-cliente.md): los errores del navegador ocurren antes de que la persona escriba la clave; solo escribe una línea acotada en el log |
 
 Las rutas `POST .../ensamble/comprobar-escena`, `.../comprobar-recorrido` y `.../barrido` tampoco piden token, pero no modifican: son comprobaciones de solo lectura.
