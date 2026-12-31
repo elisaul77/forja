@@ -30,3 +30,6 @@ plans/evidencia/
 plans/
 .claude/*
 !.claude/agents/
+
+# Lectura fina de «A tu medida»: 55 MB que se bajan con scripts/cabeza/traer-fina.sh
+app/web/static/vendor/cara/fina/

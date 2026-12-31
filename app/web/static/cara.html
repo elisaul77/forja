@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14110f">
+<meta name="robots" content="noindex">
+<!-- Lo que ve la cámara no puede salir de aquí: esta página solo sabe hablar con tu Forja. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval' 'sha256-JGmfLJikGadX+CinRFq2zpEompv1H9ab08IfiDMIEQ4='; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; form-action 'none'">
+<title>Forja · A tu medida</title>
+<link rel="stylesheet" href="/static/css/cara.css?v=20261208">
+<script type="importmap">{"imports":{"three":"/static/vendor/three/build/three.module.js","three/addons/":"/static/vendor/three/examples/jsm/"}}</script>
+</head>
+<body data-paso="inicio">
+<video id="video" playsinline muted hidden></video>
+<div id="espejo">
+  <canvas id="camara"></canvas>
+  <canvas id="escena"></canvas>
+</div>
+<svg id="aro" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+
+<header id="cabeza">
+  <strong>A tu medida</strong>
+  <span id="enlace" role="status"></span>
+</header>
+
+<section id="inicio">
+  <h1>Forja va a tomarte medidas</h1>
+  <p>Mira a la cámara y gira la cabeza despacio, como dibujando un círculo con la nariz. Son diez segundos.</p>
+  <ul>
+    <li>Busca luz de frente y retira el pelo de la frente.</li>
+    <li>Si llevas gafas, quítatelas.</li>
+  </ul>
+  <button id="empezar" class="principal" type="button">Empezar</button>
+  <button id="repetir-antes" type="button" hidden>Seguir con mi cabeza de antes</button>
+  <p class="nota">Las fotos se quedan en este teléfono. A tu ordenador solo viajan la forma y el color de tu cabeza, punto a punto.</p>
+</section>
+
+<p id="guia" role="status" aria-live="polite"></p>
+
+<section id="mandos" hidden>
+  <div id="disenos" role="tablist" aria-label="Qué te pones"></div>
+  <div id="estilos" aria-label="Estilo"></div>
+  <div id="colores" role="radiogroup" aria-label="Color"></div>
+  <div id="fila">
+    <span></span>
+    <button id="foto" type="button" aria-label="Hacer una foto"><i></i></button>
+    <button id="mas" type="button" aria-label="Medir mejor">Afinar</button>
+  </div>
+</section>
+
+<section id="tarjeta" hidden>
+  <p id="tarjeta-dice">Apoya una tarjeta de banco en la frente, tumbada y centrada, y pulsa «Ya».</p>
+  <div id="topes" hidden><i id="tope-a"></i><i id="tope-b"></i></div>
+  <canvas id="lupa" width="240" height="120" hidden></canvas>
+  <div class="botones">
+    <button id="tarjeta-no" type="button">Dejarlo</button>
+    <button id="tarjeta-si" type="button" class="principal">Ya</button>
+  </div>
+</section>
+<script type="module" src="/static/js/cara.js?v=20261208"></script>
+</body>
+</html>

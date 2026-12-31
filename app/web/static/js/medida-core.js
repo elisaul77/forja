@@ -522,6 +522,41 @@ function remuestrear(l, sep) {
   return s;
 }
 
+/** Distancia a un polígono (negativa dentro). */
+function aPoligono(l) {
+  return ([x, y]) => {
+    let d = Infinity; let dentro = false;
+    for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+      const [ax, ay] = l[j]; const [bx, by] = l[i]; const [ex, ey] = [bx - ax, by - ay]; const [wx, wy] = [x - ax, y - ay];
+      const t = acotar((wx * ex + wy * ey) / (ex * ex + ey * ey || 1), 0, 1); d = Math.min(d, (wx - ex * t) ** 2 + (wy - ey * t) ** 2);
+      if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) dentro = !dentro;
+    }
+    return dentro ? -Math.sqrt(d) : Math.sqrt(d);
+  };
+}
+
+/**
+ * Pieza con el contorno que se dibujó sobre la cara. `trazo`: puntos (x, z) en milímetros.
+ * `simetrica` la repite al otro lado; donde tapa un ojo, se abre. Devuelve null si no llega a pieza.
+ */
+export function aMano(cabeza, trazo, { simetrica = true, ojosLibres = true, ...resto } = {}) {
+  const l = remuestrear(trazo, 3); if (trazo.length < 6 || Math.abs(area(l)) < 80) return null;
+  const d = aPoligono(l); const abrir = ojosLibres ? ojos(cabeza).map(aPoligono) : [];
+  const r = relieve(cabeza); const fondo = -cabeza.s.oreja[1] + 22;
+  const f = (p) => {
+    let k = simetrica ? unir(3, d(p), d([-p[0], p[1]])) : d(p);
+    // Por detrás de las sienes la cara vista de frente ya no se ve: hasta ahí llega la pieza.
+    k = Math.max(k, (fondo - alturaEn(r, ...p)) * 0.5);
+    for (const o of abrir) k = -unir(2, -k, o(p));
+    return k;
+  };
+  const xs = l.map((p) => p[0]); const zs = l.map((p) => p[1]); const X = Math.max(...xs.map(Math.abs)) + 6;
+  const lazos = marchar(f, [simetrica ? -X : Math.min(...xs) - 6, simetrica ? X : Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6], 1.5, 4.5);
+  const contorno = lazos[0]; if (!contorno || Math.abs(area(contorno)) < 80) return null;
+  const huecos = lazos.slice(1).filter((h) => Math.abs(area(h)) > 25 && h.every((p) => dentroDe(contorno, p)));
+  return { ...piel(cabeza, { contorno, huecos, nombre: 'Pieza a mano', ...resto }), tipo: 'mano' };
+}
+
 // ------------------------------------------------------------------ mallas sencillas
 const orientar = (l, positivo) => (area(l) > 0 === positivo ? l : [...l].reverse());
 /** Lámina recta: lazos en (x, y) levantados de z0 a z1. */
@@ -738,4 +773,30 @@ for nombre, solido in piezas.items():
     solido.label = nombre
 resultado = Compound(label="Gafas", children=list(piezas.values()))
 `;
+}
+
+// ------------------------------------------------------------------ probarse cualquier otra pieza
+export const SITIOS = [['encima', 'Encima'], ['frente', 'Frente'], ['ojos', 'Ojos'], ['nariz', 'Nariz'], ['orejas', 'Orejas']];
+/**
+ * Dónde va una pieza cualquiera, por su caja [x0, x1, y0, y1, z0, z1], en cada sitio de la cabeza.
+ * Devuelve una o dos matrices 4×4 (por filas). Si está tumbada, se pone de pie mirando al frente.
+ */
+export function colocar(cabeza, caja, sitio) {
+  const { s, v } = cabeza; const [x0, x1, y0, y1, z0, z1] = caja; const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; const t = [x1 - x0, y1 - y0, z1 - z0];
+  const tumbada = sitio !== 'encima' && t[2] < Math.min(t[0], t[1]);
+  // De pie: su Z pasa a mirar al frente (-Y) y su Y, hacia arriba.
+  const [ancho, fondo, alto] = tumbada ? [t[0], t[2], t[1]] : t;
+  const poner = (x, y, z) => (tumbada
+    ? [1, 0, 0, x - c[0], 0, 0, -1, y + c[2], 0, 1, 0, z - c[1], 0, 0, 0, 1]
+    : [1, 0, 0, x - c[0], 0, 1, 0, y - c[1], 0, 0, 1, z - c[2], 0, 0, 0, 1]);
+  if (sitio === 'encima') {
+    let [cima, y] = [-Infinity, 0]; for (let i = 0; i < v.length; i += 3) if (v[i + 2] > cima) { cima = v[i + 2]; y = v[i + 1]; }
+    return [poner(0, y, cima - 6 + alto / 2)];
+  }
+  if (sitio === 'orejas') {
+    // El lóbulo: lo más bajo de la oreja que queda hacia delante.
+    return [s.oreja, s.orejaD].map((o) => { let l = o; for (let i = 0; i < cabeza.m.n; i++) if (cabeza.m.zona[i] === 8 && v[i * 3] * o[0] > 0 && v[i * 3 + 2] < l[2]) l = [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]]; return poner(l[0] + Math.sign(o[0]) * (2 + Math.min(ancho, 8) / 2), l[1] - 2, l[2] + 5 - alto / 2); });
+  }
+  const p = { frente: s.frente, ojos: [0, Math.min(s.pupilaI[1], s.pupilaD[1]) - 12, (s.pupilaI[2] + s.pupilaD[2]) / 2], nariz: s.nariz }[sitio] ?? s.frente;
+  return [poner(p[0], p[1] - fondo / 2 - 0.5, p[2])];
 }

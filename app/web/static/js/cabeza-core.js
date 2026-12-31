@@ -7,7 +7,7 @@
 
 /** Diámetro del iris humano: apenas cambia de una persona a otra (11,7 ± 0,45 mm). Da la escala. */
 export const IRIS_MM = 11.7;
-const IRIS = [[469, 471], [470, 472], [474, 476], [475, 477]];
+const IRIS = [[469, 471, 'pupilaD'], [474, 476, 'pupilaI']];
 
 /** Lee `cabeza.bin`: 4 bytes con el largo de la cabecera JSON, la cabecera y las tablas. */
 export function leerModelo(buffer) {
@@ -134,7 +134,7 @@ export function ajustar(m, vistas, { ancho, alto, f = null, vueltas = 14, nForma
   const f0 = f ?? Math.max(ancho, alto) * 0.86;
   let foco = partida?.f ?? f0;
   const forma = partida ? Array.from({ length: nForma }, (_, k) => partida.forma[k] ?? 0) : new Array(nForma).fill(0);
-  const gesto = new Array(nGesto).fill(0);
+  const gesto = Array.from({ length: nGesto }, (_, k) => partida?.gesto?.[k] ?? 0);
   const poses = vistas.map((v, i) => partida?.poses?.[i] ?? posturaInicial(mk, v.puntos, foco, ancho, alto));
   const G = nForma + nGesto + 1; const cual = usar ?? Array.from({ length: mk.n }, (_, i) => i);
   const P = new Float64Array(mk.n * 3); const J = new Float64Array(2 * (G + 6)); const errores = [];
@@ -220,4 +220,69 @@ export function ajustar(m, vistas, { ancho, alto, f = null, vueltas = 14, nForma
 export function proyectar([x, y, z], { R, t }, f, ancho, alto) {
   const X = R[0] * x + R[1] * y + R[2] * z + t[0]; const Y = R[3] * x + R[4] * y + R[5] * z + t[1]; const D = -(R[6] * x + R[7] * y + R[8] * z + t[2]);
   return [ancho / 2 + f * X / D, alto / 2 - f * Y / D, D];
+}
+
+// ------------------------------------------------------------------ una persona concreta, en vivo
+/** El mismo modelo con esa forma ya puesta: solo le quedan los gestos. Sirve para seguirla en vivo. */
+export function persona(m, forma) {
+  const mk = marcas(m); const base = mk.base.slice();
+  forma.forEach((w, k) => { const b = mk.formas[k]; for (let i = 0; i < base.length; i++) base[i] += w * b[i]; });
+  return { ...m, base: vertices(m, forma), kForma: 0, _marcas: { ...mk, base, formas: [] } };
+}
+
+/** Postura y gesto de una persona en un fotograma. `previo` es lo que devolvió el anterior. */
+export function posar(quien, puntos, { ancho, alto, f, previo = null }) {
+  const r = ajustar(quien, [{ puntos }], { ancho, alto, f, fijarFoco: true, nForma: 0, vueltas: previo ? 4 : 12, fuerza: 14, partida: previo ? { f, forma: [], gesto: previo.gesto, poses: [previo] } : null });
+  return { ...r.poses[0], gesto: r.gesto, error: r.error };
+}
+
+/** Giro de la cabeza respecto a la cámara, en grados: a un lado, arriba y ladeada. */
+export function angulos(R) {
+  const g = 180 / Math.PI;
+  return { lado: Math.atan2(R[2], R[8]) * g, arriba: Math.asin(Math.max(-1, Math.min(1, -R[5]))) * g, ladeo: Math.atan2(R[3], R[4]) * g };
+}
+
+// ------------------------------------------------------------------ tamaño real
+// Una cámara sola no distingue una cabeza grande lejos de una pequeña cerca. Lo resuelven dos cosas
+// que se saben: cuánto mide un iris y cuánto varían las cabezas. O una tarjeta, que mide lo que mide.
+const SD_IRIS = 0.045; const SD_CABEZA = 0.056;
+
+/** Escala por el iris: { escala, sd }. `vistas` y `poses` son las de `ajustar`. */
+export function escalaIris(vistas, { f, poses }, mitad, sitios) {
+  const l = [];
+  vistas.forEach(({ puntos }, i) => {
+    const { R, t } = poses[i]; const a = angulos(R);
+    if (Math.abs(a.lado) > 20 || Math.abs(a.arriba) > 20) return;
+    for (const [p, q, ojo] of IRIS) {
+      if (!puntos[p] || !puntos[q]) return;
+      const [x, y, z] = [0, 1, 2].map((k) => mitad[sitios[ojo] * 3 + k]);
+      const D = -(R[6] * x + R[7] * y + R[8] * z + t[2]);
+      l.push(Math.hypot(puntos[p][0] - puntos[q][0], puntos[p][1] - puntos[q][1]) * D / f / Math.cos(a.lado * Math.PI / 180));
+    }
+  });
+  if (!l.length) return { escala: 1, sd: SD_CABEZA };
+  l.sort((a, b) => a - b);
+  const w = SD_CABEZA ** 2 / (SD_CABEZA ** 2 + SD_IRIS ** 2);
+  return { escala: Math.exp(w * Math.log(Math.max(0.85, Math.min(1.18, IRIS_MM / l[l.length >> 1])))), sd: SD_CABEZA * SD_IRIS / Math.hypot(SD_CABEZA, SD_IRIS) };
+}
+
+export const TARJETA_MM = 85.6;
+/** Escala con una tarjeta apoyada en la frente: `a` y `b`, píxeles de sus dos lados cortos. */
+export function escalaTarjeta(a, b, { R, t }, f, frente) {
+  // Se mide en la dirección en que está la tarjeta, a la profundidad de la frente.
+  const D = -(R[6] * frente[0] + R[7] * frente[1] + R[8] * (frente[2] + 1) + t[2]);
+  const g = Math.atan2(R[2], R[8]);
+  const [x, y] = [(b[0] - a[0]) / Math.cos(g), b[1] - a[1]];
+  return { escala: TARJETA_MM / (Math.hypot(x, y) * D / f), sd: 0.015 };
+}
+
+/** Media de varias posturas parecidas, para que lo que se lleva puesto no tiemble. */
+export function suavizarPostura(antes, ahora, k) {
+  if (!antes) return ahora;
+  const R = antes.R.map((x, i) => x + (ahora.R[i] - x) * k);
+  // Vuelve a ser un giro: ortonormaliza las filas.
+  const u = R.slice(0, 3); const l = Math.hypot(...u); u.forEach((x, i) => { u[i] = x / l; });
+  const v = R.slice(3, 6); const d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2]; v.forEach((x, i) => { v[i] = x - d * u[i]; }); const n = Math.hypot(...v); v.forEach((x, i) => { v[i] = x / n; });
+  const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  return { ...ahora, R: [...u, ...v, ...w], t: antes.t.map((x, i) => x + (ahora.t[i] - x) * k), gesto: ahora.gesto.map((x, i) => (antes.gesto[i] ?? x) + (x - (antes.gesto[i] ?? x)) * k) };
 }
