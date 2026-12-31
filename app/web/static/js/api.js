@@ -295,11 +295,11 @@ export async function obtenerParametros(id) {
 }
 
 /** Re-ejecuta el script del documento con `valores`; devuelve la ficha + `valores` + `ms`. */
-export async function aplicarParametros(id, valores) {
+export async function aplicarParametros(id, valores, extra = {}) {
   const resp = await fetch(`${BASE}/documentos/${id}/parametros`, {
     method: "POST",
     headers: await cabecerasConClave("", { "Content-Type": "application/json" }),
-    body: JSON.stringify({ valores }),
+    body: JSON.stringify({ valores, ...extra }),
   });
   if (resp.status === 401) forgetSessionToken();
   if (!resp.ok) throw await parseError(resp);

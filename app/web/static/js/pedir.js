@@ -1,6 +1,5 @@
 // Forja — «Pedir un diseño» (ADR 0054): di qué quieres y lo hace tu agente. Una pieza suelta, algo para tu
 // cabeza o algo para un objeto de verdad, que el teléfono escanea.
-import { ESPERA_DEL_AGENTE, pedirAlAgente } from "./encargo.js?v=20261208";
 import { qrTelefono } from "./qr-telefono.js?v=20261208";
 
 const el = (etiqueta, clase, texto = null, attrs = {}) => { const n = document.createElement(etiqueta); if (clase) n.className = clase; if (texto) n.textContent = texto; for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
@@ -13,9 +12,9 @@ const IDEAS = {
 let dialogo = null; let ahora = null;
 
 /** `objeto`: `{ id, nombre }` de algo ya escaneado (o de cualquier pieza abierta) al que hacerle algo. */
-export function pedirDiseno({ para = "libre", objeto = null, aMedida, abrirDocumento, decir = () => {} }) {
+export function pedirDiseno({ para = "libre", objeto = null, aMedida, hablar }) {
   dialogo ??= document.body.appendChild(el("dialog", "fj-dialogo fj-pedir", null, { "aria-label": "Pedir un diseño" }));
-  let parar = null; let dicho = ""; let texto = "";
+  let texto = "";
   const cerrar = () => dialogo.close(); dialogo.onclose = () => { ahora = null; }; dialogo.onclick = (e) => { if (e.target === dialogo) cerrar(); };
 
   function pintar() {
@@ -44,11 +43,10 @@ export function pedirDiseno({ para = "libre", objeto = null, aMedida, abrirDocum
   function formulario() {
     const f = el("form", "fj-pedir__form"); const campo = el("textarea", "fj-input", null, { rows: "3", maxlength: "600", "aria-label": "Qué quieres", placeholder: IDEAS[para][0] }); campo.value = texto; campo.addEventListener("input", () => { texto = campo.value; });
     const ideas = el("div", "fj-pedir__ideas"); ideas.append(...IDEAS[para].map((x) => boton(x, "fj-btn", () => { texto = campo.value = x; campo.focus(); })));
-    const nota = el("p", "fj-medida__nota", dicho || "Lo hace tu Claude por el enlace de Forja. Para que lo oiga, dile: «quédate a la escucha en Forja».", { role: "status" }); const pie = el("div", "fj-dialogo__acciones"); const enviar = el("button", "fj-btn fj-btn--primary", "Pedir", { type: "submit" }); pie.append(boton("Cerrar", "fj-btn", cerrar), enviar); f.append(campo, ideas, nota, pie);
-    f.addEventListener("submit", async (e) => {
-      e.preventDefault(); if (!campo.value.trim()) { campo.focus(); return; } parar?.(); dicho = nota.textContent = ESPERA_DEL_AGENTE; enviar.disabled = true; decir(ESPERA_DEL_AGENTE); cerrar();
-      try { parar = await pedirAlAgente({ texto: campo.value.trim(), sobre: para, documento: objeto?.id ?? null }, (r) => { decir(r.dice); if (r.hecho && r.documento && r.documento !== objeto?.id) void abrirDocumento(r.documento); }); }
-      catch (error) { decir(`No pude dejar el encargo: ${error.message}`); }
+    const nota = el("p", "fj-medida__nota", "Se abre la conversación con tu agente: ves cada paso y la pieza según la hace."); const pie = el("div", "fj-dialogo__acciones"); const enviar = el("button", "fj-btn fj-btn--primary", "Pedir", { type: "submit" }); pie.append(boton("Cerrar", "fj-btn", cerrar), enviar); f.append(campo, ideas, nota, pie);
+    f.addEventListener("submit", (e) => {
+      e.preventDefault(); const dicho = campo.value.trim(); if (!dicho) { campo.focus(); return; } cerrar();
+      void hablar(dicho, para === "objeto" ? { sobre: "objeto", documento: objeto.id, etiqueta: `Para «${objeto.nombre.replace(/\.(stl|step|stp)$/i, "")}»` } : { sobre: "libre", etiqueta: "Una pieza nueva" });
     });
     queueMicrotask(() => campo.focus()); return f;
   }

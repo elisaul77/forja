@@ -63,3 +63,16 @@
 .fj-pedir__traer .fj-espacio__guia > .fj-btn { align-self: flex-start; }
 .fj-viewport .fj-objeto-visto, .fj-objeto-visto { position: absolute; left: 50%; top: var(--fj-space-4); transform: translateX(-50%); z-index: 3; }
 @media (max-width: 640px) { .fj-pedir__traer { grid-template-columns: 1fr; } }
+
+/* Tus piezas, para ponértelas (ADR 0055). */
+.fj-ropero { display: grid; gap: var(--fj-space-4); }
+.fj-ropero__rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: var(--fj-space-4) var(--fj-space-3); }
+.fj-ropero__pieza { display: grid; gap: var(--fj-space-2); align-content: start; min-width: 0; padding: 0; border: 0; background: none; color: var(--fj-ink-2); font: inherit; font-size: var(--fj-text-sm); text-align: left; cursor: pointer; }
+.fj-ropero__pieza img { width: 100%; height: auto; aspect-ratio: 640 / 460; border-radius: var(--fj-r-md); background: var(--fj-sunk); }
+.fj-ropero__pieza img:not(.es-lista) { opacity: .55; }
+.fj-ropero__pieza span { overflow-wrap: anywhere; line-height: 1.3; }
+.fj-ropero__pieza:hover { color: var(--fj-ink-1); }
+.fj-ropero__pieza:is(:hover, :focus-visible) img { outline: 2px solid var(--fj-accent); outline-offset: 2px; }
+.fj-ropero__pieza[aria-pressed="true"] img { outline: 2px solid var(--fj-ink-1); outline-offset: 2px; }
+.fj-medida__ajuste { display: grid; gap: var(--fj-space-3); }
+.fj-medida__ajuste p { margin: 0; color: var(--fj-ink-2); text-wrap: pretty; }

@@ -30,15 +30,18 @@ export function iniciarAgente({ tabs, abrirDocumento, probar = null }) {
     anterior = actual;
     ultimoEnvio = ahora;
     try {
-      await fetch("/agente/presencia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(actual) });
+      const r = await fetch("/agente/presencia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(actual) });
+      // Por si el aviso en vivo no llegó: Forja dice aquí si hay algo del agente sin enseñar.
+      if ((await r.json()).senal) void aplicarSenal({ soloSinVer: true });
     } catch { /* sin red: se reintenta en el siguiente ciclo */ }
   }
 
-  async function aplicarSenal() {
+  async function aplicarSenal({ soloSinVer = false } = {}) {
     let senal;
     try {
       senal = await (await fetch("/agente/senal", { cache: "no-store" })).json();
     } catch { return; }
+    if (soloSinVer && senal.recogida) return;
     const plan = planDeSenal(senal, ultimaSenal, [...tabs.tabs.keys()]);
     if (!plan) return;
     ultimaSenal = senal.n;

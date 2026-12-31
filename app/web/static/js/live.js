@@ -1,10 +1,10 @@
 import { parseLiveEvent } from "./live-core.js?v=20261208";
+import { corriente } from "./corriente.js?v=20261208";
 import { listarDocumentos } from "./api.js?v=20261208";
 
 /** Owns the one SSE connection for this page and reconciles after every hello. */
-export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = () => {}, onObjeto = () => {}, onDocumentoCambiado = () => {} }) {
+export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = () => {}, onObjeto = () => {}, onDocumentoCambiado = () => {}, onCharla = () => {}, onConectado = () => {} }) {
   const indicator = document.getElementById("fj-live-status");
-  const source = new EventSource("/eventos");
   let hideTimer;
   let dropTimer;
   function show(message, kind = "info", hideAfter = 0) {
@@ -21,6 +21,7 @@ export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = (
       clearTimeout(dropTimer);
       tabs.reconciliar(data.documentos);
       tabs.reanudarPendientes();
+      onConectado();
       show("Vista en vivo conectada", "ok", 2000);
     } else if (name === "resincronizar") {
       // Con borradores: una pestaña abierta sobre un borrador no es un documento eliminado.
@@ -48,20 +49,22 @@ export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = (
       onObjeto(data.id);
     } else if (name === "senal_agente") {
       onSenalAgente(data.id);
+    } else if (name === "charla") {
+      onCharla();
     } else if (name === "ensamble_actualizado") {
       tabs.aplicarCambioExterno(data.id, Array.isArray(data.cambios) ? data.cambios : ["ensamble", "historial"], data.revision);
     }
   }
-  for (const name of ["hola", "resincronizar", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista", "senal_agente", "objeto_escaneado"]) {
-    source.addEventListener(name, event => handle(name, event));
-  }
-  source.onerror = () => {
-    clearTimeout(dropTimer);
-    dropTimer = setTimeout(() => show("Sin conexión en vivo", "error"), 5000);
-  };
-  source.onopen = () => clearTimeout(dropTimer);
+  const nombres = ["hola", "resincronizar", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista", "senal_agente", "objeto_escaneado", "charla"];
+  const viva = corriente("/eventos", Object.fromEntries(nombres.map(name => [name, event => handle(name, event)])), {
+    duerme: true,
+    alEstado(si) {
+      clearTimeout(dropTimer);
+      if (!si) dropTimer = setTimeout(() => show("Sin conexión en vivo. Reintentando", "error"), 5000);
+    },
+  });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tabs.reanudarPendientes(); });
   // A note/stroke or parameter edit can finish without another server event.
   const interval = setInterval(() => { if (!document.hidden) tabs.reanudarPendientes(); }, 500);
-  return () => { clearInterval(interval); clearTimeout(dropTimer); clearTimeout(hideTimer); source.close(); };
+  return () => { clearInterval(interval); clearTimeout(dropTimer); clearTimeout(hideTimer); viva.cerrar(); };
 }

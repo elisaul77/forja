@@ -84,7 +84,7 @@ function normalizaSeccion(h) {
 
 export function toolsFromServerPy(src) {
   const nombres = new Set();
-  for (const m of src.matchAll(/servidor\.tool\(\s*name="([a-z_]+)"/g)) nombres.add(m[1]);
+  for (const m of src.matchAll(/(?:servidor\.tool|herramienta)\(\s*name="([a-z_]+)"/g)) nombres.add(m[1]);
   for (const bloque of src.matchAll(/for name in \(([^)]*)\):/g)) {
     for (const n of bloque[1].matchAll(/"([a-z_]+)"/g)) nombres.add(n[1]);
   }

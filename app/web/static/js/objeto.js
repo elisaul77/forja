@@ -1,5 +1,6 @@
 // Forja — «Traer algo real» (ADR 0054): rodea un objeto con la cámara, saca su forma a tamaño real y se la
 // da a Forja; tu agente le diseña algo y se ve puesto sobre el de verdad. La imagen no sale de esta página.
+import { corriente } from "./corriente.js?v=20261208";
 import { ESPERA_DEL_AGENTE, pedirAlAgente } from "./encargo.js?v=20261208";
 import { colorear, esculpir, primerToque, LADO } from "./escaner-core.js?v=20261208";
 import { entregar, grabar, sabeGrabar } from "./grabar.js?v=20261208";
@@ -152,9 +153,11 @@ async function ponerse(doc, rev = "") {
   estado.pieza = doc; try { const { partes } = await traerPieza(doc, rev); if (estado.pieza !== doc) return; mesa.ponerPieza(partes.map((p) => ({ geometria: p.geometria.clone(), acabado: acabadoDe(p.material, "brasa") }))); navigator.vibrate?.(20); } catch (e) { $("encargo-dice").textContent = `No pude traer la pieza: ${e.message}`; }
 }
 // Lo que el agente enseña, y cada cambio que le hace, llega solo.
-const directo = new EventSource("/eventos"); let senal = null;
-directo.addEventListener("senal_agente", async () => { if (!estado.objeto) return; try { const s = await (await fetch("/agente/senal", { cache: "no-store" })).json(); if (s.n && s.n !== senal && s.probar === "objeto" && s.objeto_id === estado.objeto) { senal = s.n; if (s.mensaje) $("encargo-dice").textContent = s.mensaje; await ponerse(s.documento_id, s.n); } } catch { /* ya llegará la siguiente */ } });
-directo.addEventListener("documento_actualizado", (e) => { try { const d = JSON.parse(e.data); if (d.id === estado.pieza) void ponerse(d.id, d.revision ?? String(Date.now())); } catch { /* un aviso roto no estropea nada */ } });
+let senal = null;
+corriente("/eventos", {
+  senal_agente: async () => { if (!estado.objeto) return; try { const s = await (await fetch("/agente/senal", { cache: "no-store" })).json(); if (s.n && s.n !== senal && s.probar === "objeto" && s.objeto_id === estado.objeto) { senal = s.n; if (s.mensaje) $("encargo-dice").textContent = s.mensaje; await ponerse(s.documento_id, s.n); } } catch { /* ya llegará la siguiente */ } },
+  documento_actualizado: (e) => { try { const d = JSON.parse(e.data); if (d.id === estado.pieza) void ponerse(d.id, d.revision ?? String(Date.now())); } catch { /* un aviso roto no estropea nada */ } },
+});
 
 // ------------------------------------------------------------------ foto y vídeo
 const toma = { que: "foto", lienzo: document.createElement("canvas"), grabadora: null, pintar: null, montar() { const c = this.lienzo; const de = k.canvas; if (!this.grabadora) { c.width = de.width; c.height = de.height; } const q = c.getContext("2d"); q.drawImage(de, 0, 0, c.width, c.height); q.drawImage($("escena"), 0, 0, c.width, c.height); } };

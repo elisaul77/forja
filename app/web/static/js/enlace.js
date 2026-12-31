@@ -1,4 +1,6 @@
 // Forja — recados entre el teléfono y el ordenador (ADR 0053): `POST /enlace…` y Server-Sent Events.
+import { corriente } from "./corriente.js?v=20261208";
+
 const COLA = { "Content-Type": "application/json" };
 
 /** Abre un enlace nuevo. Falla con un mensaje claro si Forja es de antes de «A tu medida». */
@@ -12,10 +14,7 @@ export async function crearEnlace() {
 /** Un lado del enlace. `alRecibir(recado)`; `decir(recado)` manda lo último, sin hacer cola. */
 export function escucharEnlace(id, lado, alRecibir, alEstado = () => {}) {
   const base = `/enlace/${encodeURIComponent(id)}/${lado}`;
-  const fuente = new EventSource(`${base}/eventos`);
-  fuente.onmessage = (e) => { let r; try { r = JSON.parse(e.data); } catch { return; } if (r && typeof r.tipo === "string") alRecibir(r); };
-  fuente.onopen = () => alEstado(true);
-  fuente.onerror = () => alEstado(false);
+  const fuente = corriente(`${base}/eventos`, { message(e) { let r; try { r = JSON.parse(e.data); } catch { return; } if (r && typeof r.tipo === "string") alRecibir(r); } }, { alEstado });
   const espera = new Map(); let ocupado = false;
   const mandar = async () => {
     if (ocupado || !espera.size) return;
@@ -24,5 +23,5 @@ export function escucharEnlace(id, lado, alRecibir, alEstado = () => {}) {
     try { const r = await fetch(base, { method: "POST", headers: COLA, body: JSON.stringify(recado) }); if (r.status === 404) alEstado(false); } catch { /* se pierde uno: vendrá otro */ }
     ocupado = false; mandar();
   };
-  return { decir(recado) { espera.set(recado.tipo, recado); mandar(); }, cerrar: () => fuente.close() };
+  return { decir(recado) { espera.set(recado.tipo, recado); mandar(); }, cerrar: () => fuente.cerrar() };
 }

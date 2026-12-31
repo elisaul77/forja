@@ -13,7 +13,7 @@ export async function pedirAlAgente({ texto, sobre, documento = null, pieza = nu
     while (sigue) {
       await pausa(document.hidden ? 6000 : 2000); if (!sigue) return;
       let e; try { const x = await fetch(`/agente/encargo/${id}`, { cache: "no-store" }); if (x.status === 404) return; e = await x.json(); } catch { continue; }
-      const dice = e.mensaje ?? (e.estado === "pendiente" ? ESPERA_DEL_AGENTE : "Tu agente lo ha recogido y está en ello.");
+      const dice = e.estado === "hecho" ? e.mensaje : e.paso ?? e.mensaje ?? (e.estado === "pendiente" ? ESPERA_DEL_AGENTE : "Tu agente lo ha recogido y está en ello.");
       if (dice + e.estado !== antes) { antes = dice + e.estado; alCambiar({ dice, hecho: e.estado === "hecho", documento: e.documento_id }); }
       if (e.estado === "hecho") return;
     }

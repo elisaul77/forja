@@ -33,7 +33,7 @@ function boton(texto, clase, alPulsar, etiqueta = null) {
  * `abrirDocumento(doc)` abre la pestaña y se resuelve al terminar (o al fallar);
  * `hayBanco()` dice si queda algún documento abierto al que volver.
  */
-export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo, piezaNueva, aMedida, pedirDiseno, hayBanco, alPapelera, alRestaurar }) {
+export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo, piezaNueva, aMedida, pedirDiseno, probarse, hayBanco, alPapelera, alRestaurar }) {
   const raiz = el("section", "fj-almacen", null, { "aria-label": "Almacén de piezas" });
   raiz.hidden = true;
   const lienzo = el("canvas", "fj-almacen__lienzo", null, { "aria-hidden": "true" });
@@ -187,6 +187,7 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
         boton("Eliminar para siempre", "fj-btn", () => purgar(doc), `Eliminar para siempre ${nombre}`));
     } else {
       if (doc.borrador) acciones.append(boton("Conservar", "fj-btn", () => conservar(doc), `Conservar ${nombre}`));
+      acciones.append(boton("Ponérmela", "fj-btn", () => probarse(doc.id, doc.nombre), `Ver ${nombre} en tu cabeza`));
       acciones.append(boton("A la papelera", "fj-btn", () => tirar(doc), `Mover ${nombre} a la papelera`));
     }
     nodo.append(abrir, placa, acciones);

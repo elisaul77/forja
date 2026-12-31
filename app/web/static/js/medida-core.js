@@ -846,7 +846,7 @@ ${COMPROBAR}`;
 }
 
 // ------------------------------------------------------------------ probarse cualquier otra pieza
-export const SITIOS = [['puesto', 'Como está'], ['encima', 'Encima'], ['frente', 'Frente'], ['ojos', 'Ojos'], ['nariz', 'Nariz'], ['orejas', 'Orejas']];
+export const SITIOS = [['puesto', 'Como está'], ['encima', 'Encima'], ['casco', 'A mi tamaño'], ['frente', 'Frente'], ['ojos', 'Ojos'], ['nariz', 'Nariz'], ['orejas', 'Orejas']];
 /** A qué altura queda la base de una pieza que se deja caer sobre la cabeza. Nunca más abajo de la frente. */
 function apoyar(cabeza, malla, [dx, dy, dz]) {
   const { m, v, s } = cabeza; const P = 2.5; const N = 100; const cy = (s.frente[1] + s.nuca[1]) / 2;
@@ -872,6 +872,27 @@ function apoyar(cabeza, malla, [dx, dy, dz]) {
   return base;
 }
 
+/** Dónde va una pieza si nadie lo ha dicho: `hecha` = se modeló sobre una cabeza, así que ya está en su sitio. */
+export function sitioAuto(cabeza, [x0, x1, y0, y1, z0, z1], nombre = '', hecha = false) {
+  if (hecha) return 'puesto';
+  const { s } = cabeza; const ancho = x1 - x0;
+  // Flota a la altura de la cabeza, centrada y rodeándola o ante la cara: está hecha en sus ejes.
+  const centrada = Math.abs((x0 + x1) / 2) < 25 && z0 > 90;
+  const enSuSitio = centrada && ancho > 20 && ancho < 480 && y0 < s.frente[1] + 40 && z0 < s.frente[2] + 60 && z1 > s.menton[2];
+  if (enSuSitio) return 'puesto';
+  if (/gafa|lente|anteojo|antifaz|m[aá]scara|mask|visor/i.test(nombre) && ancho > 90 && ancho < 230) return 'ojos';
+  if (/pendiente|arete|zarcillo|earring/i.test(nombre) && ancho < 60) return 'orejas';
+  if (/casco|yelmo|helmet|cowl|capucha/i.test(nombre)) return ancho > cabeza.medidas.ancho + 4 && ancho < 330 ? 'encima' : 'casco';
+  return Math.max(ancho, y1 - y0, z1 - z0) > 320 ? 'casco' : 'encima';
+}
+
+/** Ancho y centro de una pieza por donde entraría la cabeza: su parte baja, sin contar cuernos ni alas. */
+function boca(malla, [x0, x1, y0, y1, z0, z1]) {
+  const [b, t] = [z0 + (z1 - z0) * 0.12, z0 + (z1 - z0) * 0.45]; let [a, c, d, e] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 0; i < (malla?.length ?? 0); i += 3) if (malla[i + 2] >= b && malla[i + 2] <= t) { a = Math.min(a, malla[i]); c = Math.max(c, malla[i]); d = Math.min(d, malla[i + 1]); e = Math.max(e, malla[i + 1]); }
+  return c - a > 1 && e - d > 1 ? { ancho: c - a, fondo: e - d, x: (a + c) / 2, y: (d + e) / 2 } : { ancho: x1 - x0, fondo: y1 - y0, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+}
+
 /**
  * Dónde va una pieza cualquiera, por su caja [x0, x1, y0, y1, z0, z1], en cada sitio de la cabeza.
  * Devuelve una o dos matrices 4×4 (por filas). Si está tumbada, se pone de pie mirando al frente.
@@ -880,6 +901,13 @@ function apoyar(cabeza, malla, [dx, dy, dz]) {
  */
 export function colocar(cabeza, caja, sitio, malla = null) {
   if (sitio === 'puesto') return [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]];
+  if (sitio === 'casco') {
+    // El casco de una figura, a tu tamaño: se escala por su boca y cae hasta apoyarse.
+    const { s, medidas } = cabeza; const b = boca(malla, caja); const fondo = s.nuca[1] - s.frente[1];
+    const k = Math.max((medidas.ancho + 24) / b.ancho, (fondo + 24) / b.fondo); const y = (s.frente[1] + s.nuca[1]) / 2; const [dx, dy] = [-b.x * k, y - b.y * k];
+    const grande = malla ? Float32Array.from(malla, (x) => x * k) : null; const dz = grande ? apoyar(cabeza, grande, [dx, dy, -caja[4] * k]) - caja[4] * k : s.frente[2] - caja[4] * k;
+    return [[k, 0, 0, dx, 0, k, 0, dy, 0, 0, k, dz, 0, 0, 0, 1]];
+  }
   const { s, v } = cabeza; const [x0, x1, y0, y1, z0, z1] = caja; const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; const t = [x1 - x0, y1 - y0, z1 - z0];
   // Unas gafas o una diadema también son más bajas que anchas, pero rodean la cabeza: ya están bien puestas.
   const rodea = t[0] > 120 && t[1] > 100 && t[2] < 75;

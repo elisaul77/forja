@@ -1,7 +1,7 @@
 // Forja — orquestación de la página: barra superior, lista de documentos
 // del servidor, subida de archivos y apertura de pestañas.
 import { recibirArchivo, lanzarSiguiente, textoImportando, textoFinalFallos, decidirOcupado, MENSAJE_OCUPADO } from "./cola-archivos.js?v=20261208";
-import { obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion, esFalloDeRed, MENSAJE_SIN_CONEXION } from "./api.js?v=20261208";
+import { listarDocumentos, obtenerDocumento, obtenerMallaConRevision, subirDocumento, esCancelacion, esFalloDeRed, MENSAJE_SIN_CONEXION } from "./api.js?v=20261208";
 import { montarAlmacen } from "./almacen.js?v=20261208";
 import { abrirEjemplo as pedirEjemplo, cargarEjemplos } from "./ejemplos.js?v=20261208";
 import { montarSoltar } from "./soltar.js?v=20261208";
@@ -9,6 +9,7 @@ import { TabManager } from "./tabs.js?v=20261208";
 import { montarBarraHerramientas } from "./toolbar-ui.js?v=20261208";
 import { montarCintaViva } from "./cinta-viva.js?v=20261208";
 import { abrirHoja } from "./hoja.js?v=20261208";
+import { montarCharla } from "./charla.js?v=20261208";
 import { startLive } from "./live.js?v=20261208";
 import { iniciarAgente } from "./agente.js?v=20261208";
 import { iniciarPanelPerfil } from "./perfil.js?v=20261208";
@@ -176,11 +177,21 @@ tabs.piezaNueva = piezaNueva;
 let medida = null;
 async function aMedida(doc = null, { nombre = null, sitio = null } = {}) {
   medida ??= await import("./medida.js?v=20261208");
-  return medida.abrirMedida({ app: document.querySelector(".fj-app"), doc, nombre: nombre ?? (doc ? tabs.tabs.get(doc)?.ficha?.nombre : null), sitio, alCrear: (id) => abrirDocumentoPorId(id) });
+  // Desde el banco, la pieza que hay delante es la que uno quiere verse puesta.
+  doc ??= almacen.abierto ? null : tabs.activeId ?? null;
+  const ya = medida.medidaAbierta(); if (ya) { if (doc) ya.probar({ doc, nombre, sitio }); return ya; }
+  const abierta = medida.abrirMedida({ app: document.querySelector(".fj-app"), doc, nombre: nombre ?? (doc ? nombreDe(doc) : null), sitio, alCrear: (id) => abrirDocumentoPorId(id), hablar: (texto) => charla.enviar(texto), alCambiar: () => charla.retema() });
+  charla.retema(); return abierta;
 }
+/** Ponerse en la cabeza una pieza cualquiera, esté donde esté. */
+const probarse = (doc, nombre = null) => void aMedida(doc, { nombre: nombre ?? nombreDe(doc) });
+const nombres = new Map();
+const nombreDe = (doc) => tabs.tabs.get(doc)?.ficha?.nombre ?? nombres.get(doc) ?? null;
+const aprenderNombres = () => listarDocumentos({ borradores: true }).then((l) => { for (const d of l) nombres.set(d.id, d.nombre); }).catch(() => {});
 /** El agente enseña una pieza puesta (ADR 0054): se abre el probador o cambia lo que ya se lleva. */
 async function probar(p) {
   if (p.objeto) { await junto(p); return; }
+  if (p.nombre) nombres.set(p.doc, p.nombre); else { if (!nombreDe(p.doc)) await aprenderNombres(); p = { ...p, nombre: nombreDe(p.doc) }; }
   (medida?.medidaAbierta() ?? await aMedida(p.doc, p)).probar(p);
 }
 const decir = (texto) => { feedback.hidden = false; feedback.classList.remove("is-error", "is-aviso"); feedback.textContent = texto; };
@@ -193,7 +204,7 @@ async function junto({ doc, objeto, mensaje }) {
 }
 /** Pídeselo a tu agente: una pieza suelta, algo para tu cabeza o para algo de verdad. */
 let pedir = null;
-async function pedirDiseno(opciones = {}) { pedir ??= await import("./pedir.js?v=20261208"); return pedir.pedirDiseno({ decir, aMedida: () => void aMedida(), abrirDocumento: (id) => abrirDocumentoPorId(id), ...opciones }); }
+async function pedirDiseno(opciones = {}) { pedir ??= await import("./pedir.js?v=20261208"); return pedir.pedirDiseno({ hablar: (texto, tema) => charla.enviar(texto, tema), aMedida: () => void aMedida(), ...opciones }); }
 /** El teléfono acaba de traer un objeto: aparece en el banco y se pregunta qué hacerle. */
 async function objetoTraido(id) {
   await withLoading("Trayendo el objeto…", () => abrirDocumentoPorId(id)); const nombre = tabs.tabs.get(id)?.ficha?.nombre; if (!nombre) return;
@@ -202,6 +213,7 @@ async function objetoTraido(id) {
 tabs.pedirDiseno = pedirDiseno;
 tabs.aMedida = aMedida;
 document.getElementById("fj-btn-nueva").addEventListener("click", piezaNueva);
+
 
 void cargarEjemplos(document.getElementById("fj-ejemplos-lista"), abrirEjemplo);
 
@@ -213,6 +225,7 @@ const almacen = montarAlmacen({
   piezaNueva,
   aMedida: () => void aMedida(),
   pedirDiseno: () => void pedirDiseno(),
+  probarse,
   abrirDocumento: async doc => {
     await withLoading(`Abriendo ${doc.nombre}…`, () => abrirDocumentoPorId(doc.id));
     return tabs.activeId === doc.id;
@@ -244,11 +257,37 @@ iniciarPanelPerfil({
 });
 
 const agente = iniciarAgente({ tabs, abrirDocumento: (id) => abrirDocumentoPorId(id), probar });
+// ---------------- La conversación con el agente (ADR 0055) ----------------
+/** De qué se habla: lo que hay delante. */
+function temaDeAhora() {
+  const m = medida?.medidaAbierta(); const limpio = (n) => (n ?? "").replace(/\.(stl|step|stp)$/i, "").replaceAll("_", " ");
+  if (m) { const doc = m.estado.diseno.doc ?? null; return { sobre: "cabeza", documento: doc, etiqueta: doc ? `Sobre «${limpio(nombreDe(doc))}», en tu cabeza` : "Para tu cabeza" }; }
+  if (!almacen.abierto && tabs.activeId) return { sobre: "libre", documento: tabs.activeId, etiqueta: `Sobre «${limpio(nombreDe(tabs.activeId))}»` };
+  return { sobre: "libre", etiqueta: "Una pieza nueva" };
+}
+/** Lo que llega mientras miras se enseña solo: en la cabeza lo que es para la cabeza, y en el banco lo demás. */
+async function alLlegarDelAgente(e, tipo) {
+  const doc = e.documento_id; if (!doc) return; aprenderNombres();
+  const puesta = medida?.medidaAbierta();
+  if (e.sobre === "cabeza") { if (tipo === "respuesta" || puesta) await probar({ doc, sitio: null }); return; }
+  if (tipo !== "respuesta" || puesta || e.sobre === "objeto") return;
+  if (tabs.tabs.has(doc)) tabs.activar(doc); else await abrirDocumentoPorId(doc);
+}
+const charla = montarCharla({
+  app: document.querySelector(".fj-app"), lanzador: document.getElementById("fj-btn-charla"), contexto: temaDeAhora, nombreDe,
+  abrir: (doc) => { medida?.medidaAbierta()?.cerrar(); void abrirDocumentoPorId(doc); }, probarse, alLlegar: (e, tipo) => void alLlegarDelAgente(e, tipo),
+});
+tabs.hablar = () => charla.mostrar();
+aprenderNombres();
+
 startLive({
   tabs,
   onDocumentoCambiado: (id, revision) => medida?.medidaAbierta()?.cambiado(id, revision),
   onObjeto: (id) => void objetoTraido(id),
   onSenalAgente: () => { void agente.aplicarSenal(); },
+  onCharla: () => void charla.leer(),
+  // Al volver de un corte se recupera lo que se perdió.
+  onConectado: () => { void agente.aplicarSenal({ soloSinVer: true }); void charla.leer(); },
   onLibraryChanged: (name, id) => {
     if (name === "documento_eliminado") deletedDocuments.add(id);
     document.dispatchEvent(new CustomEvent("forja:library-changed", { detail: { name, id } }));

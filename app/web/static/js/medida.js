@@ -1,7 +1,7 @@
 // Forja — «A tu medida» en el ordenador (ADR 0053): tu cabeza en el taller, a tamaño real, y encima lo
 // que Forja diseña para ella. El teléfono la mide y es el espejo; aquí se ajusta y se forja.
 import * as THREE from "three";
-import { crearDesdeScript, esCancelacion, subirDocumento } from "./api.js?v=20261208";
+import { aplicarParametros, crearDesdeScript, esCancelacion, listarDocumentos, subirDocumento } from "./api.js?v=20261208";
 import { qrTelefono } from "./qr-telefono.js?v=20261208";
 import { leerModelo, persona, vertices } from "./cabeza-core.js?v=20261208";
 import { entenderCabeza, olvidar, recordada, recordar, resumir } from "./cabeza-guardada.js?v=20261208";
@@ -9,8 +9,8 @@ import { crearEnlace, escucharEnlace } from "./enlace.js?v=20261208";
 import { geometria, materialDe } from "./espejo.js?v=20261208";
 import { aligerarTrazo, ANCHOS, COLORES, colorDe, DISENOS, entenderDiseno, hacer, TRAZOS_MAXIMOS } from "./medida-catalogo.js?v=20261208";
 import { aForja, busto, preparar, SITIOS } from "./medida-core.js?v=20261208";
-import { ESPERA_DEL_AGENTE, pedirAlAgente } from "./encargo.js?v=20261208";
-import { vestir } from "./pieza-puesta.js?v=20261208";
+import { sitioPara, vestir } from "./pieza-puesta.js?v=20261208";
+import { retrato } from "./retrato.js?v=20261208";
 import { movimientoReducido } from "./taller.js?v=20261208";
 import { ForjaViewer, cssVarColor } from "./viewer.js?v=20261208";
 
@@ -21,12 +21,13 @@ const el = (etiqueta, clase = "", texto = null, attrs = {}) => { const n = docum
 const boton = (texto, clase, al, attrs = {}) => { const b = el("button", clase, texto, { type: "button", ...attrs }); b.addEventListener("click", al); return b; };
 /** El agente diseña sobre esta cabeza: son los números de su forma, sin fotos, y solo quedan en la memoria de tu Forja. */
 const contarCabeza = ({ forma, escala }, muestra) => { void fetch("/agente/cabeza", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ forma, escala, de_muestra: muestra }) }).catch(() => {}); };
+const limpio = (n) => (n ?? "").replace(/\.(stl|step|stp)$/i, "").replaceAll("_", " ");
 const cifra = (x, d = 0) => x.toLocaleString("es", { maximumFractionDigits: d, minimumFractionDigits: 0 });
 
 /** El probador, si está abierto. */
 export const medidaAbierta = () => abierta;
 /** Abre el probador. `doc` y `nombre`: una pieza que ya existe, para probársela en `sitio`. */
-export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCrear }) {
+export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCrear, hablar, alCambiar = () => {} }) {
   if (abierta) return abierta;
   const raiz = el("section", "fj-medida", null, { "aria-label": "A tu medida" });
   const lugar = el("div", "fj-medida__visor"); const mesa = el("aside", "fj-medida__mesa"); const aviso = el("p", "fj-medida__aviso", null, { role: "status" });
@@ -59,8 +60,9 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
 
   // ---------------------------------------------------------------- estado
   let modelo = null; let medida = null; let quien = null; let cabeza = null; let deMuestra = false;
-  const sitioDe = (n) => (/gafa|lente|anteojo|antifaz|m[aá]scara/i.test(n ?? "") ? "ojos" : /pendiente|arete|zarcillo/i.test(n ?? "") ? "orejas" : "encima");
-  let diseno = doc ? { doc, sitio: sitio ?? sitioDe(nombre), color: "brasa", rev: "" } : entenderDiseno({ que: "gafas" });
+  // «auto» se resuelve al traer la pieza: en su sitio si se modeló sobre una cabeza, y si no por su forma.
+  let hechaPara = null; let ropero = false;
+  let diseno = doc ? { doc, sitio: sitio ?? "auto", color: "brasa", rev: "" } : entenderDiseno({ que: "gafas" });
   let pieza = null; let enlace = null; let sala = null; let conectado = false; let forjando = false; let vista = "elegir"; let cerrada = false;
   const vivo = { pose: null, a: [0, 0, 0], hasta: 0 };
 
@@ -111,14 +113,30 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
     if (!cabeza) return;
     const d = diseno; let l = []; pieza = null;
     if (d.doc) {
-      try { l = await vestir(cabeza, d); } catch (error) { decir(`No pude traer esa pieza: ${error.message}`); return; }
+      try {
+        if (d.sitio === "auto" || !hechaPara || hechaPara.de !== `${d.doc}·${d.rev}`) {
+          const r = await sitioPara(cabeza, d.doc, d.rev, nombre ?? ""); if (d !== diseno || cerrada) return;
+          hechaPara = { de: `${d.doc}·${d.rev}`, cabeza: r.cabeza }; if (d.sitio === "auto") { d.sitio = r.sitio; enlace?.decir({ tipo: "diseno", d }); } pintarMesa();
+        }
+        l = await vestir(cabeza, d);
+      } catch (error) { decir(`No pude traer esa pieza: ${error.message}`); return; }
       if (d !== diseno || cerrada) return;
     } else { pieza = hacer(cabeza, d); if (pieza) l = [{ geometria: geometria(pieza.malla()), acabado: colorDe(d.color) }]; }
     for (const h of [...puesto.children]) { puesto.remove(h); h.geometry.dispose(); h.material.dispose(); }
     for (const { geometria: g, acabado } of l) { const h = new THREE.Mesh(g, materialDe(acabado, { envMapIntensity: 1.7 })); h.castShadow = h.receiveShadow = true; h.frustumCulled = false; puesto.add(h); }
     // Una pieza que llega nueva se la pone; una que se edita solo cambia.
+    if (d.doc) alejar();
     if (d.doc && d.doc !== puestaAntes) bajar(); else refrescar();
     puestaAntes = d.doc ?? null;
+  }
+  /** Unos cuernos o una cresta se salen del cuadro: la cámara da los pasos atrás justos. Nunca se acerca sola. */
+  function alejar() {
+    const { camera, controls } = viewer; camera.updateMatrixWorld(); const p = new THREE.Vector3(); let k = 0;
+    const eje = new THREE.Vector3().subVectors(camera.position, controls.target); const lejos = eje.length(); eje.normalize(); const alto = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); const vista3 = camera.matrixWorldInverse;
+    for (const h of puesto.children) { const a = h.geometry.getAttribute("position"); const paso = Math.max(1, Math.floor(a.count / 4000)); for (let i = 0; i < a.count; i += paso) { p.fromBufferAttribute(a, i).applyMatrix4(vista3); k = Math.max(k, Math.max(Math.abs(p.y) / alto, Math.abs(p.x) / (alto * camera.aspect)) / 0.9 + p.z + lejos); } }
+    if (!(k > lejos * 1.01)) return; const hasta = Math.min(k, 3000); const poner = (d) => { camera.position.copy(controls.target).addScaledVector(eje, d); controls.update(); };
+    if (movimientoReducido()) { poner(hasta); return; }
+    viewer.taller.animar("alejar", (t) => { const q = Math.min(1, t / 0.7); poner(lejos + (hasta - lejos) * (1 - (1 - q) ** 3)); return q < 1; }, refrescar);
   }
   /** Se la pone: baja hasta su sitio. */
   function bajar() {
@@ -127,7 +145,7 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
   }
   let turno = null;
   function cambiar(d, { propio = true, mesaNueva = true } = {}) {
-    diseno = d;
+    diseno = d; ropero = false; alCambiar();
     if (mesaNueva) pintarMesa();
     // Un mandado por fotograma: arrastrar un mando no hace cola.
     turno ??= requestAnimationFrame(() => { turno = null; void ponerse(); if (propio) enlace?.decir({ tipo: "diseno", d: diseno }); });
@@ -209,11 +227,11 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
   }
   function mesaDisenar() {
     const l = []; const cinta = el("div", "fj-medida__que", null, { role: "tablist", "aria-label": "Qué hacer" });
-    for (const [q, x] of Object.entries(DISENOS)) cinta.append(boton(x.nombre, "", () => { if (diseno.que !== q) cambiar(entenderDiseno({ que: q })); }, { role: "tab", "aria-selected": String(diseno.que === q) }));
-    if (doc) cinta.append(boton("Tu pieza", "", () => cambiar({ doc, sitio: sitio ?? sitioDe(nombre), color: diseno.color, rev }), { role: "tab", "aria-selected": String(Boolean(diseno.doc)) }));
-    l.push(cinta);
+    for (const [q, x] of Object.entries(DISENOS)) cinta.append(boton(x.nombre, "", () => { if (diseno.que !== q || ropero) cambiar(entenderDiseno({ que: q })); }, { role: "tab", "aria-selected": String(!ropero && diseno.que === q) }));
+    cinta.append(boton("Tus piezas", "", () => { if (doc && !diseno.doc) cambiar({ doc, sitio: sitio ?? "auto", color: diseno.color, rev }); else { ropero = !diseno.doc || !ropero; pintarMesa(); } }, { role: "tab", "aria-selected": String(ropero || Boolean(diseno.doc)) }));
+    l.push(cinta); if (ropero) { l.push(mesaRopero()); return l; }
     const x = DISENOS[diseno.que];
-    l.push(el("p", "fj-medida__entrada", diseno.doc ? `«${nombre ?? "Tu pieza"}», a tamaño real. Elige dónde va.` : x.dice));
+    l.push(el("p", "fj-medida__entrada", diseno.doc ? `«${limpio(nombre) || "Tu pieza"}»${diseno.sitio === "casco" ? ", agrandada o encogida hasta tu tamaño." : ", a tamaño real."}` : x.dice));
     const estilos = el("div", "fj-medida__estilos");
     if (diseno.doc) for (const [s, n] of SITIOS) estilos.append(boton(n, "fj-btn", () => cambiar({ ...diseno, sitio: s }), { "aria-pressed": String(diseno.sitio === s) }));
     else for (const [n, p] of x.estilos) { const todo = { ...x.base, ...p }; estilos.append(boton(n, "fj-btn", () => cambiar({ ...diseno, p: todo }), { "aria-pressed": String(Object.entries(todo).every(([k, v]) => diseno.p[k] === v)) })); }
@@ -238,8 +256,8 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
       const vacia = diseno.que === "mano" && !diseno.p.trazos.length;
       const f = boton(forjando ? "Forjando…" : vacia ? "Dibuja sobre la cara" : "Forjar la pieza", "fj-btn fj-btn--primary fj-medida__forjar", () => void forjar()); f.disabled = forjando || vacia; l.push(f);
     }
-    if (diseno.doc) l.push(boton("Abrirla en el banco", "fj-btn", () => { cerrar(); void alCrear(doc); }));
-    l.push(mesaAgente(), mesaCabeza());
+    if (diseno.doc) l.push(...mesaPieza());
+    l.push(...(document.documentElement.classList.contains("con-charla") ? [] : [mesaAgente()]), mesaCabeza());
     return l;
   }
   function mesaLapiz() {
@@ -261,31 +279,55 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
     }
     return l;
   }
-  // ---------------------------------------------------------------- lo que se le pide al agente
-  const encargo = { texto: "", dice: "", esperando: false, parar: null };
-  function mesaAgente() {
-    const caja = el("form", "fj-medida__agente"); caja.append(el("h3", "", "Pídeselo a tu agente"));
-    const t = el("textarea", "fj-input", null, { rows: 3, maxlength: 600, "aria-label": "Qué quieres que diseñe", placeholder: diseno.doc ? "«Hazle unos cuernos más grandes»" : "«Un casco de vikingo con cuernos y nasal»" });
-    t.value = encargo.texto; t.addEventListener("input", () => { encargo.texto = t.value; });
-    t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); caja.requestSubmit(); } });
-    const b = el("button", "fj-btn", "Pedir", { type: "submit" }); const dice = el("p", "fj-medida__nota", encargo.dice || "Diseña cascos, máscaras o lo que se te ocurra sobre tu cabeza, y lo ves cambiar puesto.", { role: "status" });
-    caja.append(t, b, dice); encargo.pintar = () => { dice.textContent = encargo.dice; };
-    caja.addEventListener("submit", (e) => { e.preventDefault(); const texto = encargo.texto.trim(); if (!texto) { t.focus(); return; } void pedir(texto); });
+  // ---------------------------------------------------------------- cualquiera de tus piezas
+  /** Otra cabeza que la suya: el guion se puede rehacer con esta. */
+  const esDeOtra = () => { const c = hechaPara?.cabeza; return Boolean(c && !deMuestra && (c.de_muestra || Math.abs((c.medidas?.pupilas ?? 0) - cabeza.medidas.pupilas) > 0.4)); };
+  let rehaciendo = false;
+  function mesaPieza() {
+    const l = [];
+    if (esDeOtra()) {
+      const caja = el("section", "fj-medida__ajuste"); const b = boton(rehaciendo ? "Rehaciéndola…" : "Rehacerla a mi medida", "fj-btn fj-btn--primary fj-medida__forjar", () => void aMiMedida()); b.disabled = rehaciendo;
+      caja.append(el("p", "", hechaPara.cabeza.de_muestra ? "Está hecha para una cabeza media. Forja puede repetirla con la tuya." : "Está hecha para otra cabeza. Forja puede repetirla con esta."), b); l.push(caja);
+    }
+    const pie = el("div", "fj-medida__pie"); pie.append(boton("Probarme otra", "fj-btn", () => { ropero = true; pintarMesa(); }), boton("Abrirla en el banco", "fj-btn", () => { cerrar(); void alCrear(doc); })); l.push(pie); return l;
+  }
+  async function aMiMedida() {
+    rehaciendo = true; pintarMesa(); decir("Repitiendo la pieza sobre tu cabeza…");
+    try { const f = await aplicarParametros(diseno.doc, {}, { a_mi_cabeza: true, motivo: "A mi medida" }); rehaciendo = false; decir("Hecha a tu medida."); cambiado(f.id ?? doc, f.revision); }
+    catch (error) { rehaciendo = false; decir(esCancelacion(error) ? error.message : `No se pudo: ${error.message}`); } if (!cerrada) pintarMesa();
+  }
+  let piezas = null; let filtro = "";
+  function mesaRopero() {
+    const caja = el("section", "fj-ropero"); const buscar = el("input", "fj-input", null, { type: "search", placeholder: "Busca una pieza", "aria-label": "Buscar entre tus piezas" }); buscar.value = filtro; const rejilla = el("div", "fj-ropero__rejilla");
+    const mirar = new IntersectionObserver((l) => { for (const x of l) if (x.isIntersecting) { mirar.unobserve(x.target); const { doc: id, rev: r } = x.target.dataset; void retrato(id, r).then((url) => { const i = x.target.querySelector("img"); i.src = url; i.classList.add("es-lista"); }).catch(() => x.target.classList.add("sin-foto")); } }, { root: mesa, rootMargin: "120px" });
+    const pintar = () => {
+      const q = filtro.trim().toLowerCase(); const l = (piezas ?? []).filter((d) => !q || limpio(d.nombre).toLowerCase().includes(q)); rejilla.replaceChildren(...l.map((d) => { const b = boton("", "fj-ropero__pieza", () => ponerseOtra(d), { "aria-pressed": String(d.id === diseno.doc) }); b.dataset.doc = d.id; b.dataset.rev = d.revision ?? d.actualizado ?? ""; b.append(el("img", "", null, { alt: "", width: 640, height: 460 }), el("span", "", limpio(d.nombre))); mirar.observe(b); return b; }));
+      if (piezas && !l.length) rejilla.append(el("p", "fj-medida__nota", piezas.length ? `Nada se llama «${filtro.trim()}».` : "Aún no tienes piezas."));
+    };
+    buscar.addEventListener("input", () => { filtro = buscar.value; pintar(); }); caja.append(buscar, rejilla); pintar();
+    if (!piezas) void listarDocumentos({ borradores: true }).then((l) => { piezas = l.sort((a, b) => String(b.actualizado ?? "").localeCompare(String(a.actualizado ?? ""))); pintar(); }).catch((error) => decir(`No pude traer tus piezas: ${error.message}`));
     return caja;
   }
-  async function pedir(texto) {
-    encargo.parar?.(); const contar = (dice) => { encargo.dice = dice; encargo.pintar?.(); };
-    contar(ESPERA_DEL_AGENTE);
-    try { encargo.parar = await pedirAlAgente({ texto, sobre: "cabeza", documento: diseno.doc ?? null }, (r) => { contar(r.dice); if (r.hecho) encargo.texto = ""; }); encargo.texto = ""; pintarMesa(); }
-    catch (error) { contar(`No pude dejar el encargo: ${error.message}`); }
+  function ponerseOtra(d) { doc = d.id; nombre = d.nombre; sitio = null; rev = ""; decir(""); cambiar({ doc, sitio: "auto", color: diseno.color, rev }); }
+
+  // ---------------------------------------------------------------- lo que se le pide al agente
+  let borrador = "";
+  function mesaAgente() {
+    const caja = el("form", "fj-medida__agente"); caja.append(el("h3", "", "Pídeselo a tu agente"));
+    const t = el("textarea", "fj-input", null, { rows: 3, maxlength: 2000, "aria-label": "Qué quieres que diseñe", placeholder: diseno.doc ? "«Hazle unos cuernos más grandes»" : "«Un casco de vikingo con cuernos y nasal»" });
+    t.value = borrador; t.addEventListener("input", () => { borrador = t.value; });
+    t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); caja.requestSubmit(); } });
+    caja.append(t, el("button", "fj-btn", "Pedir", { type: "submit" }), el("p", "fj-medida__nota", "Lo ves crecer puesto en tu cabeza.", { role: "status" }));
+    caja.addEventListener("submit", (e) => { e.preventDefault(); const texto = borrador.trim(); if (!texto) { t.focus(); return; } borrador = t.value = ""; void hablar(texto); });
+    return caja;
   }
   /** Lo que el agente enseña: la pieza, ya puesta. */
   let rev = "";
   function probar(p) {
-    doc = p.doc; nombre = p.nombre ?? nombre; sitio = p.sitio; rev = p.rev ?? String(Date.now()); if (vista === "elegir" && medida) vista = "disenar";
+    nombre = p.nombre ?? (p.doc === doc ? nombre : null); doc = p.doc; sitio = p.sitio ?? null; rev = p.rev ?? String(Date.now()); if (vista === "elegir" && medida) vista = "disenar";
     if (!medida) void cargarModelo().then(() => { if (!medida) return ponerCabeza(DE_MUESTRA, { muestra: true }); });
-    if (p.mensaje) decir(p.mensaje);
-    cambiar({ doc, sitio, color: diseno.color, rev });
+    decir(p.mensaje ?? "");
+    cambiar({ doc, sitio: sitio ?? (diseno.doc === doc ? diseno.sitio : "auto"), color: diseno.color, rev });
   }
   /** Alguien ha editado un documento: si es el que se lleva puesto, cambia aquí y en el teléfono. */
   function cambiado(id, revision) {
@@ -361,17 +403,17 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
   };
   function cerrar() {
     if (cerrada || forjando) return;
-    cerrada = true; abierta = null; window.removeEventListener("keydown", tecla, true); enlace?.cerrar(); cancelAnimationFrame(turno);
-    encargo.parar?.(); for (const n of ["espejo", "aparecer", "ascua", "espera", "bajar"]) viewer.taller.parar(n);
+    cerrada = true; abierta = null; window.removeEventListener("keydown", tecla, true); document.removeEventListener("forja:charla", alHablar); alCambiar(); enlace?.cerrar(); cancelAnimationFrame(turno);
+    for (const n of ["espejo", "aparecer", "ascua", "espera", "bajar"]) viewer.taller.parar(n);
     for (const h of puesto.children) h.material.dispose(); for (const m of [cabezaMalla, filo, raya, espera, ...puesto.children]) m.geometry.dispose();
     for (const m of [barro, filo.material, raya.material, espera.material]) m.dispose();
     viewer.dispose(); raiz.remove(); app.classList.remove("fj-app--hoja");
     if (foco?.isConnected) foco.focus?.({ preventScroll: true });
   }
-  window.addEventListener("keydown", tecla, true);
+  window.addEventListener("keydown", tecla, true); const alHablar = () => { if (vista === "disenar") pintarMesa(); }; document.addEventListener("forja:charla", alHablar);
   app.classList.add("fj-app--hoja"); abierta = { cerrar, viewer, probar, cambiado, get estado() { return { vista, medida, diseno, conectado }; } };
   viewer.resize(); pintarMesa();
-  void cargarModelo().then(async (m) => { const c = entenderCabeza(recordada(), m.n); if (c && !medida && !cerrada) await ponerCabeza(c); else esperar(); }).catch((error) => decir(`No pude cargar el modelo de cabeza: ${error.message}`));
+  void cargarModelo().then(async (m) => { const c = entenderCabeza(recordada(), m.n); if (medida || cerrada) return; if (c) await ponerCabeza(c); else if (doc) await ponerCabeza(DE_MUESTRA, { muestra: true }); else esperar(); }).catch((error) => decir(`No pude cargar el modelo de cabeza: ${error.message}`));
   void crearEnlace().then((id) => {
     if (cerrada) return;
     sala = id; enlace = escucharEnlace(id, "mesa", (r) => { if (!conectado) { conectado = true; if (vista === "disenar") pintarMesa(); } void cargarModelo().then(() => alRecibir(r)); });
