@@ -25,9 +25,19 @@ Medir tu cabeza con la cámara del teléfono y hacer sobre ella gafas, antifaces
 4. En **A mano**, dibuja sobre la cara la zona que quieras cubrir. Los ojos quedan libres.
 5. Pulsa **Forjar la pieza**. Se abre como un documento más, con sus deslizadores.
 
+En **A mano** cada trazo se suma a los anteriores. Con la **goma** se borra lo que sobra y Ctrl+Z deshace el último.
+
 Sin teléfono: **Usar una foto** (de frente; el perfil es aproximado) o **Cabeza de muestra**.
 
 Para probarte una pieza que ya tienes, ábrela y escribe «probarme» en el renglón de la cinta.
+
+## Pedir tu propio diseño
+
+En **Pídeselo a tu agente**, escribe lo que quieras: «un casco de astronauta con visera». Lo hace tu Claude, conectado [por MCP](conectar-agente.md) y a la escucha: dile «quédate a la escucha en Forja». Comprueba que te entra y que te deja ver, y te lo pone en el busto y en la cara, en vivo por la cámara. Pide los cambios igual.
+
+## Avatar y vídeo
+
+En el teléfono, **Avatar** cambia tu cara por un personaje que copia tus gestos y lleva puestos tus diseños. **Vídeo** lo graba con tu voz, en vertical, listo para un Short. Se guarda en el teléfono.
 
 ## Afinar el tamaño
 
@@ -50,4 +60,6 @@ Las fotos no salen del teléfono. La forma y los colores de tu cabeza se quedan 
 ## Ver también
 
 - [Pruébala en tu espacio](realidad-aumentada.md)
+- [Traer algo real](traer-algo-real.md)
+- [Cómo diseña tu agente](../../decisions/0054-tu-agente-y-el-mundo-real.md)
 - [Por qué está hecho así](../../decisions/0053-a-tu-medida.md)

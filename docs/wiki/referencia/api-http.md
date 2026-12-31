@@ -101,6 +101,19 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `POST /agente/senal` | sí | Lo que el agente le señala a la persona |
 | `GET\|POST /taller`; `DELETE /taller/{id}` | POST y DELETE sí | Memoria de taller |
 
+### Diseñar para una cabeza o un objeto
+
+[ADR 0054](../../decisions/0054-tu-agente-y-el-mundo-real.md). La cabeza, el último objeto y los encargos quedan en memoria.
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `POST /agente/cabeza`, `POST /agente/cabeza/olvidar` | no (solo desde el visor) | La cabeza que hay medida, para el agente; y olvidarla |
+| `GET /agente/cabeza` | sí | Sus medidas y puntos |
+| `POST /agente/objeto` | no (solo desde el visor) | Qué documento es lo último que escaneó el teléfono |
+| `POST /agente/encargo`; `GET /agente/encargo/{id}` | no (el `POST`, solo desde el visor) | Deja un encargo para el agente, y mira cómo va |
+| `POST /agente/encargos/recoger`; `POST /agente/encargo/{id}/respuesta` | sí | El agente los recoge y contesta |
+| `POST /agente/probar` | sí | Pone una pieza en la cabeza o junto al objeto, la enseña y devuelve cómo queda |
+
 ### Enlace con el teléfono
 
 [ADR 0053](../../decisions/0053-a-tu-medida.md). `{lado}` es `movil` o `mesa`. Todo queda en memoria y caduca a los 20 minutos sin uso.
@@ -148,6 +161,7 @@ Los `GET`/`HEAD` (visor, página AR, descargas para OrcaSlicer, eventos) y `POST
 | `POST .../design/intents`, `POST .../design/intents/{iid}/user` | `app/design_routes.py`: explicar una indicación es contenido de editor; solo `/agent` y las rutas que cambian geometría exigen token |
 | `POST /agente/presencia` | Sin motivo documentado en un ADR; guarda en memoria qué mira la persona |
 | `POST /acceso/sesion`, `DELETE /acceso/sesion` | [ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md): abren y cierran la sesión del navegador; la primera exige la clave en el cuerpo |
+| `POST /agente/cabeza`, `POST /agente/cabeza/olvidar`, `POST /agente/objeto`, `POST /agente/encargo` | [ADR 0054](../../decisions/0054-tu-agente-y-el-mundo-real.md): avisos en memoria del visor o del teléfono; no tocan documentos |
 | `POST /enlace`, `POST /enlace/{id}/{lado}` | [ADR 0053](../../decisions/0053-a-tu-medida.md): recados en memoria entre el teléfono y el ordenador; no tocan documentos |
 | `POST /cliente/errores` | [ADR 0031](../../decisions/0031-registro-errores-cliente.md): los errores del navegador ocurren antes de que la persona escriba la clave; solo escribe una línea acotada en el log |
 

@@ -48,4 +48,4 @@ def test_http_sigue_listando_las_herramientas():
         lista = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
         r = c.post("/mcp", headers=cab, content=json.dumps(lista))
         assert r.status_code == 200
-        assert len(r.json()["result"]["tools"]) == 47
+        assert len(r.json()["result"]["tools"]) == 51

@@ -63,6 +63,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0051 | [Dar vida: el conjunto se mueve por contacto, sin definir articulaciones](../decisions/0051-dar-vida.md) | aceptada |
 | 0052 | [Esbozar a mano y adivinar el siguiente paso](../decisions/0052-adivinar-el-siguiente-paso.md) | aceptada |
 | 0053 | [A tu medida: medir una cabeza con el teléfono y diseñar sobre ella](../decisions/0053-a-tu-medida.md) | aceptada |
+| 0054 | [Tu agente diseña para el mundo real: tu cabeza y tus objetos](../decisions/0054-tu-agente-y-el-mundo-real.md) | aceptada |
 
 ## Ver también
 

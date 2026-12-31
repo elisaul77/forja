@@ -9,6 +9,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Fixed
 
+- «A mano» ya no borra el trazo anterior: los trazos se suman, se pueden quitar y deshacer.
+- El Almacén ya no pide la clave al abrirse en un navegador sin sesión.
 - Abrir una pieza grande ya no deja a Forja sin contestar: medir las piezas de un conjunto y reconstruir una versión antigua se calculan en un proceso aparte, con tiempo límite. Lo que no da tiempo a medir se dice (ADR 0049).
 - Viajar en el tiempo se abre al momento también en piezas grandes: solo trae la versión que se pide y las ya vistas quedan guardadas.
 - En piezas grandes, las cotas del plano se leen al pulsar un botón y no solas.
@@ -24,6 +26,10 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- **Pedir un diseño** (botón del Almacén y cinta Croquis): di qué quieres y lo hace tu agente por MCP. Sirve para una pieza suelta, para tu cabeza o para un objeto de verdad (ADR 0054).
+- **Traer algo real**: el teléfono rodea un juguete o una taza sobre una hoja impresa y Forja copia su forma a tamaño real. El agente le diseña el accesorio, comprueba que encaja, que se puede quitar y que no vuelca, y se ve puesto sobre el objeto con la cámara.
+- **Tu agente diseña sobre tu cabeza**: `cabeza()` y `objeto()` en los scripts, y las herramientas `cabeza`, `probar_en_cabeza`, `probar_con_objeto` y `responder_encargo`. Cada cambio se ve al momento en la cara, por la cámara del teléfono.
+- **Avatar y vídeo** en el teléfono: un personaje copia tus 52 gestos, lleva tus diseños y se graba con voz.
 - **A tu medida** (botón del Almacén; con una pieza abierta, cinta Croquis o tecla R): el teléfono mide una cabeza en unos segundos y Forja diseña sobre ella gafas con bisagra, antifaces, máscaras y coronas, o lo que se dibuje a mano encima de la cara. El teléfono es el espejo: la pieza se ve puesta en directo y el busto del ordenador copia los gestos. Al forjarla nace un sólido con sus deslizadores. También se puede probar cualquier pieza ya hecha y sacar el busto en 3D. Las fotos no salen del teléfono (ADR 0053).
 - **Esbozar** (barra de abajo o tecla E): se dibuja a mano sobre una cara y Forja completa el trazo, lo coloca y propone el agujero, el cajeado o el bulto. Tab lo hace y enseña el paso siguiente: las copias que faltan, la cabeza del tornillo, los cantos. Aprende en el navegador de lo que se acepta y se puede apagar (ADR 0052).
 - **Dibujar una pieza** (botón +): un contorno trazado en el suelo se levanta como placa, caja, bloque, marco y más, y nace con sus deslizadores.

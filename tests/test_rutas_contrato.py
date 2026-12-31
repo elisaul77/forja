@@ -117,6 +117,7 @@ TABLA = (
     "POST /agente/encargo/{clave}/respuesta token",
     "POST /agente/encargos/recoger token",
     "POST /agente/presencia origen:solo_desde_forja",
+    "POST /agente/objeto origen:solo_desde_forja",
     "POST /agente/probar token",
     "POST /agente/senal token",
     "POST /cliente/errores oculta",

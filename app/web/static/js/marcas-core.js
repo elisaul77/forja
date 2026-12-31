@@ -38,7 +38,7 @@ export function svgHoja() {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (CODIGOS[m.id] >> (j * N + i) & 1) p.push(`<rect x="${f(x0 + q * (i + 1) - 0.02)}" y="${f(y0 + q * (j + 1) - 0.02)}" width="${f(q + 0.04)}" height="${f(q + 0.04)}" fill="#fff"/>`);
   }
   const [cx, cy] = [ancho / 2, alto / 2];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}mm" height="${alto}mm" viewBox="0 0 ${ancho} ${alto}"><rect width="${ancho}" height="${alto}" fill="#fff"/><g fill="#000">${p.join("")}</g><circle cx="${cx}" cy="${cy}" r="${radio}" fill="none" stroke="#c9c9c9" stroke-width=".35" stroke-dasharray="2 2"/><path d="M${cx - 50} ${alto - 5.2}h100m0-2v4m-100-4v4" stroke="#8a8a8a" stroke-width=".3" fill="none"/><text x="${cx}" y="${alto - 1.6}" font-family="sans-serif" font-size="2.7" fill="#777" text-anchor="middle">Esta raya mide 100 mm. Imprime al 100 %, sin ajustar a la página.</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width="${ancho}mm" height="${alto}mm" viewBox="0 0 ${ancho} ${alto}"><rect width="${ancho}" height="${alto}" fill="#fff"/><g fill="#000">${p.join("")}</g><circle cx="${cx}" cy="${cy}" r="${radio}" fill="none" stroke="#c9c9c9" stroke-width=".35" stroke-dasharray="2 2"/><path d="M${cx - 50} ${alto - 5.2}h100m0-2v4m-100-4v4" stroke="#8a8a8a" stroke-width=".3" fill="none"/><text x="${cx}" y="${alto - 1.6}" font-family="sans-serif" font-size="2.7" fill="#777" text-anchor="middle">Esta raya mide 100 mm. Imprime al 100 %, sin ajustar a la página.</text></svg>`;
 }
 
 // ------------------------------------------------------------------ encontrar las marcas en una foto

@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![build123d](https://img.shields.io/badge/kernel-build123d%20%2F%20OpenCascade-f26b21.svg)](https://github.com/gumyr/build123d)
-[![MCP](https://img.shields.io/badge/MCP-47%20herramientas-6f42c1.svg)](https://modelcontextprotocol.io/)
+[![MCP](https://img.shields.io/badge/MCP-51%20herramientas-6f42c1.svg)](https://modelcontextprotocol.io/)
 [![Docker](https://img.shields.io/badge/runtime-Docker-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 [![three.js](https://img.shields.io/badge/visor-three.js-000000.svg?logo=threedotjs)](https://threejs.org/)
 [![Manual](https://img.shields.io/badge/manual-instalación-f26b21.svg?logo=gnubash&logoColor=white)](https://elisaul77.github.io/forja/)
@@ -57,7 +57,7 @@ docker compose up -d --build && sh scripts/configurar.sh
 
 ## 🧭 Qué es y qué no
 
-- **Es** geometría B-rep exacta, sólidos con nombre, historial de versiones con ramas y verificaciones medibles (colisiones, holguras, imprimibilidad FDM), todo en un solo contenedor Docker, con 47 herramientas MCP de respuestas compactas.
+- **Es** geometría B-rep exacta, sólidos con nombre, historial de versiones con ramas y verificaciones medibles (colisiones, holguras, imprimibilidad FDM), todo en un solo contenedor Docker, con 51 herramientas MCP de respuestas compactas.
 - **No es** un generador de mallas aproximadas ni «text-to-3D»: el agente escribe código y Forja lo comprueba con números del kernel.
 - **No** ejecuta los scripts en el servidor principal: corren en un contenedor sandbox sin red ni secretos.
 

@@ -9,7 +9,7 @@ fuentes: mcp_server/server.py, mcp_server/tools.py, tests/test_mcp_http.py
 
 ## Qué es
 
-El servidor MCP de Forja expone 47 herramientas en `/mcp` (transporte HTTP, ver [ADR 0008](../../decisions/0008-mcp-http-transport.md)). Esta tabla se genera a partir de las firmas y los docstrings de `mcp_server/tools.py`; el conjunto de nombres debe coincidir con el registrado en `mcp_server/server.py` y con el que fija `tests/test_mcp_http.py`, y `tests/web/wiki.test.mjs` lo comprueba.
+El servidor MCP de Forja expone 51 herramientas en `/mcp` (transporte HTTP, ver [ADR 0008](../../decisions/0008-mcp-http-transport.md)). Esta tabla se genera a partir de las firmas y los docstrings de `mcp_server/tools.py`; el conjunto de nombres debe coincidir con el registrado en `mcp_server/server.py` y con el que fija `tests/test_mcp_http.py`, y `tests/web/wiki.test.mjs` lo comprueba.
 
 ## Contrato
 
@@ -64,10 +64,15 @@ La primera columna son los nombres exactos. Los parámetros llevan su valor por 
 | `variantes` | `id`, `opciones`, `prefijo='variante'` | `dict` | Explora 2-4 variantes de un documento parametrico SIN perder la actual: crea una rama por variante, aplica sus `valores`, mide cada una igual (volumen, medidas, problemas FDM) y deja el documento en la rama de partida. |
 | `rasgos_malla` | `id` | `dict` | Que tiene una malla (STL): `medidas`, `caja`, `estanca`, `admite_booleanas` (si se puede editar con unir/restar), `planos` (`mira_a` +x..-z, `en` = coordenada de la cara, `area_mm2`, `centro`, `medidas`) y `cilindros` (`tipo` aguj. |
 | `comparar_con_referencia` | `id`, `referencia_id`, `tolerancia=0.2` | `dict` | Cuanto se aparta el documento `id` de su plantilla `referencia_id` (p. |
+| `cabeza` | — | `dict` | La cabeza de quien está en «A tu medida»: medidas y puntos en mm, y si es de muestra. |
+| `probar_en_cabeza` | `id`, `sitio='puesto'`, `mensaje=None` | `dict` | Le pone la pieza a la persona, en el ordenador y en el teléfono, y dice si aprieta, si entra y si deja ver. |
+| `probar_con_objeto` | `id`, `objeto_id=None`, `uso='mesa'`, `mensaje=None` | `dict` | Pone la pieza junto al objeto escaneado, la enseña y comprueba si choca, si se quita, si sujeta y si vuelca. |
+| `responder_encargo` | `encargo`, `mensaje`, `id=None`, `hecho=True` | `dict` | Contesta a un encargo de `esperar_indicacion` donde la persona lo pidió. |
 
 ## Límites
 
 - Todas las unidades son milímetros.
+- En `ejecutar_script`, `cabeza()` y `objeto()` dan la cabeza medida y el objeto escaneado sin importar nada ([ADR 0054](../../decisions/0054-tu-agente-y-el-mundo-real.md)).
 - Las respuestas son compactas (ids, números y mensajes cortos); `captura` y `referencia_visual` devuelven imagen y las demás, JSON.
 - Esta página no se ha reverificado herramienta a herramienta por ejecución: describe lo que dicen las firmas y los docstrings.
 
