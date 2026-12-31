@@ -116,3 +116,28 @@ def test_rutas_con_un_documento_grande(monkeypatch):
     malla = client.get(f"/documentos/{doc}/comparar/malla", params={"ref": "main"})
     assert malla.status_code in (200, 404)
     json.dumps(grande.json())
+
+
+def test_si_no_da_tiempo_a_medir_exacto_se_acaba_con_la_malla_y_nunca_se_calla():
+    """ADR 0055: las parejas que faltan se miden con sus triangulos; si tampoco, se dice cuales son."""
+    import solids
+    from build123d import Box, Compound, Pos
+    from checks import colisiones
+
+    piezas = {"a": Box(10, 10, 10), "b": Pos(9, 0, 0) * Box(10, 10, 10), "c": Pos(0, 10, 0) * Box(10, 10, 10)}
+    forma = Compound(children=list(piezas.values()))
+    entradas = [{"nombre": n, "indice": k, "volumen": p.volume,
+                 "bbox": [p.bounding_box().min.X, p.bounding_box().max.X, p.bounding_box().min.Y,
+                          p.bounding_box().max.Y, p.bounding_box().min.Z, p.bounding_box().max.Z]}
+                for k, (n, p) in enumerate(piezas.items())]
+    exactas: list[dict] = []
+    colisiones.recorrer(forma, entradas, 0.5, exactas.append)
+    entero = colisiones.resumir(exactas)
+    assert len(entero["choques"]) == 1 and entero["choques"][0]["vol"] == 100.0
+    cortado = colisiones.resumir(exactas[:1])
+    assert cortado["ok"] is False and len(cortado["sin_comprobar"]) == 3 and cortado["flotantes"] == []
+    malla = exactas[:1]
+    colisiones.recorrer_por_malla(forma, entradas, 0.5, exactas[0]["candidatos"], malla.append)
+    acabado = colisiones.resumir(malla)
+    assert [{**c, "aprox": None} for c in acabado["choques"]] == [{**c, "aprox": None} for c in entero["choques"]]
+    assert acabado["aprox"] is True and "sin_comprobar" not in acabado and acabado["flotantes"] == []

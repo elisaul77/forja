@@ -27,7 +27,8 @@ from typing import Any
 
 DESDE_BYTES = 2 * 2**20
 # Uno a la vez de cada clase: dos STEP grandes juntos no caben en la memoria del contenedor.
-_turnos = {"version": threading.Lock(), "medidas": threading.Lock()}
+_turnos = {"version": threading.Lock(), "medidas": threading.Lock(),
+           "colisiones": threading.Lock(), "colisiones_malla": threading.Lock(), "percibir": threading.Lock()}
 
 
 class Agotado(TimeoutError):
@@ -90,6 +91,35 @@ def _medidas(encargo: dict[str, Any], emitir) -> None:
     medidas.recorrer(b123d_kernel.import_from_step(Path(encargo["ruta"])), encargo["entradas"], emitir)
 
 
+def _colisiones(encargo: dict[str, Any], emitir) -> None:
+    from checks import colisiones
+    from kernel import b123d_kernel
+
+    colisiones.recorrer(b123d_kernel.import_from_step(Path(encargo["ruta"])), encargo["entradas"],
+                        encargo["tolerancia_mm3"], emitir)
+
+
+def _colisiones_malla(encargo: dict[str, Any], emitir) -> None:
+    from checks import colisiones
+    from kernel import b123d_kernel
+
+    colisiones.recorrer_por_malla(b123d_kernel.import_from_step(Path(encargo["ruta"])), encargo["entradas"],
+                                  encargo["tolerancia_mm3"], encargo["pares"], emitir)
+
+
+def _percibir(encargo: dict[str, Any], emitir) -> None:
+    import percepcion
+    from kernel import b123d_kernel
+
+    try:
+        texto, inciertos = percepcion.percibir_texto(
+            b123d_kernel.import_from_step(Path(encargo["ruta"])), encargo["entradas"], **encargo["opciones"])
+    except ValueError as exc:
+        emitir({"rechazo": str(exc)})
+        return
+    emitir({"texto": texto, "inciertos": inciertos})
+
+
 def _principal() -> None:
     # El núcleo escribe avisos en la salida estándar: se desvían y la buena queda para los datos.
     salida = os.fdopen(os.dup(1), "w", encoding="utf-8")
@@ -100,7 +130,8 @@ def _principal() -> None:
         salida.write(json.dumps(linea) + "\n")
         salida.flush()
 
-    {"version": _version, "medidas": _medidas}[sys.argv[1]](json.load(sys.stdin), emitir)
+    {"version": _version, "medidas": _medidas, "colisiones": _colisiones,
+     "colisiones_malla": _colisiones_malla, "percibir": _percibir}[sys.argv[1]](json.load(sys.stdin), emitir)
 
 
 if __name__ == "__main__":

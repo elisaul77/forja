@@ -22,6 +22,9 @@ own copy of the shape.
 """
 from __future__ import annotations
 
+import contextlib
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -44,9 +47,52 @@ import render
 import solids
 from checks import colisiones as colisiones_checks
 from checks import fdm as fdm_checks
-from kernel import mesh
+from kernel import b123d_kernel, mesh
 
 router = APIRouter()
+
+# ADR 0055: con piezas muy trabajadas, medir parejas exactas acapara el interprete durante minutos y con el
+# se paran la conversacion, las vistas en vivo y todo lo demas. Lo que pesa se mide en otro proceso (ADR 0049).
+ANALISIS_LIMITE_S = 20.0
+EXACTO_LIMITE_S = 15.0
+ANALISIS_APARTE_BYTES = 300 * 2**10
+
+
+@contextlib.contextmanager
+def _step_en(
+    doc_id: str, ruta: Path, entradas: list[dict[str, Any]], pedida: str | None
+) -> Iterator[tuple[Path, list[dict[str, Any]], str | None]]:
+    """Como `_forma_en`, pero en un archivo STEP que otro proceso pueda leer."""
+    try:
+        principal = disposiciones.resolver(doc_id, ruta, pedida, False) is None
+    except disposiciones.DisposicionDesconocida as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if principal:
+        yield ruta, entradas, None
+        return
+    shape, entradas, elegida = _forma_en(doc_id, ruta, entradas, pedida)
+    with tempfile.TemporaryDirectory(prefix="analisis-") as carpeta:
+        destino = Path(carpeta) / "pieza.step"
+        b123d_kernel.export_to_step(shape, destino)
+        yield destino, entradas, elegida
+
+
+def _por_separado(tarea: str, encargo: dict[str, Any], limite_s: float = ANALISIS_LIMITE_S) -> list[dict[str, Any]]:
+    """Las lineas de la tarea; si se acaba el tiempo, las que diera."""
+    lineas: list[dict[str, Any]] = []
+    try:
+        for linea in aparte.correr(tarea, encargo, limite_s):
+            lineas.append(linea)
+    except aparte.Agotado:
+        pass
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="no se pudo analizar esta pieza; vuelve a intentarlo") from exc
+    if not lineas:
+        raise HTTPException(status_code=503, detail=(
+            "esta pieza es demasiado compleja para medirla entera: pide menos piezas (solidos=[...]) o usa captura"))
+    return lineas
 
 
 def _forma_en(
@@ -143,8 +189,18 @@ def verificar_colisiones_documento(
             detail="este documento no tiene desglose de solidos (solidos.json ausente)",
         )
 
-    shape, entradas, elegida = _forma_en(doc_id, ruta, entradas, disposicion)
-    resultado = colisiones_checks.verificar(shape, entradas, tolerancia_mm3=tolerancia_mm3)
+    if ruta.stat().st_size >= ANALISIS_APARTE_BYTES:
+        with _step_en(doc_id, ruta, entradas, disposicion) as (donde, entradas, elegida):
+            encargo = {"ruta": str(donde), "entradas": entradas, "tolerancia_mm3": tolerancia_mm3}
+            lineas = _por_separado("colisiones", encargo, EXACTO_LIMITE_S)
+            faltan = lineas[0]["candidatos"][len(lineas) - 1:]
+            if faltan:  # lo que no dio tiempo a medir exacto, con sus triangulos
+                with contextlib.suppress(HTTPException):
+                    lineas += _por_separado("colisiones_malla", {**encargo, "pares": faltan})
+            resultado = colisiones_checks.resumir(lineas)
+    else:
+        shape, entradas, elegida = _forma_en(doc_id, ruta, entradas, disposicion)
+        resultado = colisiones_checks.verificar(shape, entradas, tolerancia_mm3=tolerancia_mm3)
     return {**resultado, "disposicion": elegida} if elegida else resultado
 
 
@@ -206,20 +262,22 @@ def percibir_documento(
             detail="este documento no tiene desglose de solidos (solidos.json ausente)",
         )
 
-    shape, entradas, _elegida = _forma_en(doc_id, ruta, entradas, disposicion)
-    try:
-        texto, nombres_inciertos = percepcion.percibir_texto(
-            shape,
-            entradas,
-            capas=capas,
-            cortes_z=cortes_z,
-            eje=eje,
-            resolucion=resolucion,
-            solidos_filtro=solidos,
-            proximidad_mm=proximidad_mm,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    opciones = {
+        "capas": capas, "cortes_z": cortes_z, "eje": eje, "resolucion": resolucion,
+        "solidos_filtro": solidos, "proximidad_mm": proximidad_mm,
+    }
+    if ruta.stat().st_size >= ANALISIS_APARTE_BYTES:
+        with _step_en(doc_id, ruta, entradas, disposicion) as (donde, entradas, _elegida):
+            [linea] = _por_separado("percibir", {"ruta": str(donde), "entradas": entradas, "opciones": opciones})
+        if "rechazo" in linea:
+            raise HTTPException(status_code=400, detail=linea["rechazo"])
+        texto, nombres_inciertos = linea["texto"], linea["inciertos"]
+    else:
+        shape, entradas, _elegida = _forma_en(doc_id, ruta, entradas, disposicion)
+        try:
+            texto, nombres_inciertos = percepcion.percibir_texto(shape, entradas, **opciones)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     salida: dict[str, Any] = {"texto": texto, "tokens_aprox": max(1, round(len(texto) / 4))}
     if nombres_inciertos:
