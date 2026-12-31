@@ -264,7 +264,7 @@ const agente = iniciarAgente({ tabs, abrirDocumento: (id) => abrirDocumentoPorId
 /** De qué se habla: lo que hay delante. */
 function temaDeAhora() {
   const m = medida?.medidaAbierta(); const limpio = (n) => (n ?? "").replace(/\.(stl|step|stp)$/i, "").replaceAll("_", " ");
-  if (m) { const doc = m.estado.diseno.doc ?? null; return { sobre: "cabeza", documento: doc, etiqueta: doc ? `Sobre «${limpio(nombreDe(doc))}», en tu cabeza` : "Para tu cabeza" }; }
+  if (m) { const doc = m.estado.diseno.doc ?? null; const n = limpio(nombreOPedirlo(doc)); return { sobre: "cabeza", documento: doc, etiqueta: !doc ? "Para tu cabeza" : n ? `Sobre «${n}», en tu cabeza` : "Sobre esta pieza, en tu cabeza" }; }
   if (!almacen.abierto && tabs.activeId) return { sobre: "libre", documento: tabs.activeId, etiqueta: `Sobre «${limpio(nombreDe(tabs.activeId))}»` };
   return { sobre: "libre", etiqueta: "Una pieza nueva" };
 }
