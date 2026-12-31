@@ -190,7 +190,9 @@ def mallas_abiertas(objetos: list[tuple[str, trimesh.Trimesh]]) -> list[str]:
     return [nombre for nombre, malla in objetos if malla_abierta(malla)]
 
 
-def solid_indices_by_face(shape: Shape, solids: list[Shape]) -> np.ndarray | None:
+def solid_indices_by_face(
+    shape: Shape, solids: list[Shape], sueltas: list[int] | None = None
+) -> np.ndarray | None:
     """Return the owning solid index for every face in ``shape.faces()``.
 
     Ownership is resolved from OpenCascade topology identity (``IsSame``),
@@ -199,6 +201,12 @@ def solid_indices_by_face(shape: Shape, solids: list[Shape]) -> np.ndarray | Non
     ``IsSame`` because hashes can collide. ``None`` means at least one face
     is unowned or shared by more than one solid, so callers must not assign
     component names to the mesh.
+
+    ``sueltas`` (ADR 0055): a boolean can leave a few faces that belong to no
+    solid at all, and giving up on every piece's name and colour because of
+    them is worse than showing them. With a list, unowned faces go to the
+    solid whose box is nearest and their indices are appended to it; a face
+    shared by two solids still answers ``None``.
 
     This lives beside face tessellation so callers can map triangle face
     indices from :func:`tessellate_to_trimesh_con_caras` without tessellating
@@ -213,14 +221,30 @@ def solid_indices_by_face(shape: Shape, solids: list[Shape]) -> np.ndarray | Non
             topology = face.wrapped
             candidates.setdefault(hash(topology), []).append((solid_index, topology))
 
+    cajas = None
+
+    def cercano(face: Shape) -> int:
+        nonlocal cajas
+        if cajas is None:
+            cajas = [s.bounding_box() for s in solids]
+        c = face.bounding_box().center()
+        def lejos(b) -> tuple[float, float]:
+            d = [max(lo - x, 0.0, x - hi) for x, lo, hi in (
+                (c.X, b.min.X, b.max.X), (c.Y, b.min.Y, b.max.Y), (c.Z, b.min.Z, b.max.Z))]
+            return math.hypot(*d), b.diagonal  # inside several: the tightest box
+        return min(range(len(cajas)), key=lambda k: lejos(cajas[k]))
+
     indices: list[int] = []
-    for face in shape.faces():
+    for numero, face in enumerate(shape.faces()):
         topology = face.wrapped
         owners = {
             index
             for index, candidate in candidates.get(hash(topology), [])
             if topology.IsSame(candidate)
         }
+        if not owners and sueltas is not None:
+            sueltas.append(numero)
+            owners = {cercano(face)}
         if len(owners) != 1:
             return None
         indices.append(next(iter(owners)))

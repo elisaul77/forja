@@ -187,7 +187,10 @@ async function aMedida(doc = null, { nombre = null, sitio = null } = {}) {
 const probarse = (doc, nombre = null) => void aMedida(doc, { nombre: nombre ?? nombreDe(doc) });
 const nombres = new Map();
 const nombreDe = (doc) => tabs.tabs.get(doc)?.ficha?.nombre ?? nombres.get(doc) ?? null;
-const aprenderNombres = () => listarDocumentos({ borradores: true }).then((l) => { for (const d of l) nombres.set(d.id, d.nombre); }).catch(() => {});
+const aprenderNombres = () => listarDocumentos({ borradores: true }).then((l) => { for (const d of l) nombres.set(d.id, d.nombre); charla.renombrar(); }).catch(() => {});
+/** La lista solo se pide si la conversación nombra una pieza que aún no conocemos, y una vez por pieza. */
+const preguntados = new Set();
+const nombreOPedirlo = (doc) => { const n = nombreDe(doc); if (!n && doc && !preguntados.has(doc)) { preguntados.add(doc); void aprenderNombres(); } return n; };
 /** El agente enseña una pieza puesta (ADR 0054): se abre el probador o cambia lo que ya se lleva. */
 async function probar(p) {
   if (p.objeto) { await junto(p); return; }
@@ -274,15 +277,14 @@ async function alLlegarDelAgente(e, tipo) {
   if (tabs.tabs.has(doc)) tabs.activar(doc); else await abrirDocumentoPorId(doc);
 }
 const charla = montarCharla({
-  app: document.querySelector(".fj-app"), lanzador: document.getElementById("fj-btn-charla"), contexto: temaDeAhora, nombreDe,
+  app: document.querySelector(".fj-app"), lanzador: document.getElementById("fj-btn-charla"), contexto: temaDeAhora, nombreDe: nombreOPedirlo,
   abrir: (doc) => { medida?.medidaAbierta()?.cerrar(); void abrirDocumentoPorId(doc); }, probarse, alLlegar: (e, tipo) => void alLlegarDelAgente(e, tipo),
 });
 tabs.hablar = () => charla.mostrar();
-aprenderNombres();
 
 startLive({
   tabs,
-  onDocumentoCambiado: (id, revision) => medida?.medidaAbierta()?.cambiado(id, revision),
+  onDocumentoCambiado: (id, revision) => { medida?.medidaAbierta()?.cambiado(id, revision); charla.refrescar(id, revision); },
   onObjeto: (id) => void objetoTraido(id),
   onSenalAgente: () => { void agente.aplicarSenal(); },
   onCharla: () => void charla.leer(),

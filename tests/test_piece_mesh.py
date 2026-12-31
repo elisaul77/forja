@@ -212,3 +212,21 @@ def test_invalid_step_preview_reports_omitted_faces(monkeypatch):
     assert manifest["malla_incompleta"] is True
     assert "1 cara" in manifest["aviso"]
     assert "CAD original se conserva" in manifest["aviso"]
+
+
+def test_unas_caras_sueltas_no_dejan_al_modelo_sin_nombres_ni_colores():
+    """ADR 0055: un booleano puede dejar caras que no son de ningun solido."""
+    from build123d import Compound, Face, Pos
+
+    a, b = Box(4, 4, 4), Pos(20, 0, 0) * Box(4, 4, 4)
+    suelta = Pos(20, 0, 3) * Face.make_rect(2, 2)
+    forma = Compound(children=[a, b, suelta])
+    entradas = solids.construir_entradas(forma)
+    entradas[0]["nombre"], entradas[1]["nombre"] = "casco", "luna"
+    manifest, _stl = _read_fjp1(piece_mesh.from_step(
+        forma, entradas, metadata_available=True, bbox=[-2, 22, -2, 2, -2, 3], volume=128))
+    assert [p["nombre"] for p in manifest["piezas"]] == ["casco", "luna"]
+    assert manifest["identificadas"] is True and manifest["aviso"].startswith("1 cara suelta")
+    triangulos = {p["nombre"]: sum(n for _, n in p["rangos"]) for p in manifest["piezas"]}
+    assert triangulos == {"casco": 12, "luna": 14}
+    _assert_ranges_cover_mesh(manifest)

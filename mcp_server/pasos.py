@@ -74,10 +74,12 @@ PASOS: dict[str, tuple[str | Callable[[dict[str, Any]], str], Callable[[dict[str
     "probar_con_objeto": ("La prueba con tu objeto", _puesta),
     "resistencia": ("Calcula si aguanta", None),
     "montaje": ("Ensaya el montaje", None),
-    "parametros": (lambda a: "Ajusta las medidas" if a.get("valores") else "Lee las medidas", None),
+    "parametros": (lambda a: "Ajusta las medidas" if a.get("valores") else "Cambia los colores" if a.get("materiales")
+                   else "Lee las medidas", None),
     "ensamble": ("Prepara el movimiento", None),
     "variantes": ("Prueba variantes", None),
     "preparar_candidato": ("Prepara un cambio", None),
+    "cupon": ("Prepara una prueba de encaje", None),
     "exportar": ("Exporta la pieza", None),
     "exportar_diseno": ("Exporta la pieza", None),
     "conservar_documento": ("Guarda la pieza en el almacén", None),

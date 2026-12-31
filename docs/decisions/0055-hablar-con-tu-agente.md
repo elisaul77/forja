@@ -39,6 +39,8 @@ Con el ADR 0054 se podía pedir un diseño, pero el encargo «se iba»: no se sa
 - El atendedor usa la cuenta de Claude de quien lo lanza y gasta con cada mensaje.
 - Un choque medido con triángulos solo cuenta si pasa del 1 % de la pieza menor: dos caras curvas que se tocan se solapan un poco al facetarlas.
 - `percibir` sobre una pieza muy compleja puede contestar que se pidan menos sólidos.
+- Las caras que no son de ningún sólido se pintan con la pieza más cercana y se avisa. Antes, una sola dejaba al modelo entero sin nombres ni colores.
+- «Rehacerla a mi medida» vuelve a ejecutar el guion guardado: tarda lo que tarde el guion (unos 40 s en un casco de 21 piezas).
 
 ## Alternativas descartadas
 

@@ -60,10 +60,16 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
     if (p.estado === "en_marcha") li.append(el("span", "fj-paso__t", reloj(ahora() - p.t), { "data-desde": p.t })); else if (p.detalle || p.estado === "cortado") li.append(el("span", "fj-paso__sale", p.detalle ?? "Se cortó"));
     return li;
   };
+  const revisiones = new Map(); let espera = null;
+  /** La pieza cambió por otro lado (se rehízo a tu medida, la editaste): la última foto suya se repite. */
+  function refrescar(doc, revision) {
+    if (revisiones.get(doc) === revision) return; revisiones.set(doc, revision); clearTimeout(espera);
+    espera = setTimeout(() => { if (!raiz.hidden) [...hilo.querySelectorAll("[data-doc]")].findLast((n) => n.dataset.doc === doc)?.closest("figure")?.fotografiar(); }, 700);
+  }
   function tarjeta(u) {
     const puesta = u.sobre === "cabeza"; const nombre = limpio(nombreDe(u.documento)) || "Tu pieza"; const c = el("figure", "fj-charla__pieza"); const img = el("img", "", null, { alt: puesta ? `${nombre}, en la cabeza` : nombre, width: 640, height: 460 }); const ver = boton("", "fj-charla__foto", () => (puesta ? probarse(u.documento) : abrir(u.documento)), { "aria-label": puesta ? `Ver ${nombre} en la cabeza` : `Abrir ${nombre}` });
-    ver.append(img); void retrato(u.documento, String(u.version), { puesta, nombre }).then((url) => { img.src = url; c.classList.add("es-lista"); }).catch(() => c.classList.add("sin-foto"));
-    const pie = el("figcaption"); pie.append(el("strong", "", nombre), boton(puesta ? "Verla puesta" : "Abrirla", "fj-btn", () => (puesta ? probarse(u.documento) : abrir(u.documento))), boton(puesta ? "Al banco" : "Ponérmela", "fj-btn", () => (puesta ? abrir(u.documento) : probarse(u.documento)))); c.append(ver, pie); return c;
+    ver.append(img); c.fotografiar = () => void retrato(u.documento, `${u.version}·${revisiones.get(u.documento) ?? ""}`, { puesta, nombre }).then((url) => { img.src = url; c.classList.add("es-lista"); }).catch(() => c.classList.add("sin-foto")); c.fotografiar();
+    const pie = el("figcaption"); pie.append(el("strong", "", nombre, { "data-doc": u.documento }), boton(puesta ? "Verla puesta" : "Abrirla", "fj-btn", () => (puesta ? probarse(u.documento) : abrir(u.documento))), boton(puesta ? "Al banco" : "Ponérmela", "fj-btn", () => (puesta ? abrir(u.documento) : probarse(u.documento)))); c.append(ver, pie); return c;
   }
   function pintarTurno(u) {
     if (u.tipo === "pasos") {
@@ -131,5 +137,7 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
   setInterval(() => { pintarEstado(); if (document.hidden) return; vuelta++; if (vuelta % (!raiz.hidden || pendientes() || agente.estado === "trabajando" || agente.estado === "pensando" ? 3 : 15) === 0) { void leer(); if (!raiz.hidden && document.activeElement !== campo) pintarTema(); } }, 1000);
   void leer(); let recordada = null; try { recordada = localStorage.getItem(ABIERTA); } catch { /* sin sitio */ }
   if (recordada && innerWidth > 1100) mostrar({ enfocar: false });
-  return { mostrar, cerrar, enviar, leer, get abierta() { return !raiz.hidden; }, retema: pintarTema };
+  /** Los nombres llegan después que la conversación. */
+  const renombrar = () => { for (const n of hilo.querySelectorAll("[data-doc]")) n.textContent = limpio(nombreDe(n.dataset.doc)) || n.textContent; pintarTema(); };
+  return { mostrar, cerrar, enviar, leer, renombrar, refrescar, get abierta() { return !raiz.hidden; }, retema: pintarTema };
 }

@@ -115,7 +115,8 @@ def from_step(
         )
 
     solid_indices = [item[2] for item in indexed_solids]
-    face_owners = kernel_mesh.solid_indices_by_face(shape, solid_indices)
+    sueltas: list[int] = []
+    face_owners = kernel_mesh.solid_indices_by_face(shape, solid_indices, sueltas)
     if (
         face_owners is None
         or len(face_owners) != len(shape.faces())
@@ -124,7 +125,7 @@ def from_step(
     ):
         return _whole_model(
             stl_bytes, triangle_count, bbox, volume, fallback_fragments,
-            "Hay caras compartidas o sin una pieza propietaria inequívoca; se muestra el modelo completo.",
+            "Hay caras compartidas entre piezas; se muestra el modelo completo.",
             omitted_faces=len(omitted),
         )
 
@@ -216,6 +217,10 @@ def from_step(
         manifest["aviso"] = (
             "Los nombres originales no se pudieron confirmar; las piezas se muestran con identificadores genéricos."
         )
+    if sueltas and len(sueltas) < len(face_owners):
+        aviso = (f"{len(sueltas)} {'cara suelta' if len(sueltas) == 1 else 'caras sueltas'} que no forman parte de ninguna "
+                 "pieza: se ven junto a la más cercana, pero no se imprimen.")
+        manifest["aviso"] = aviso + (" " + manifest["aviso"] if "aviso" in manifest else "")
     if omitted:
         warning = _omitted_notice(len(omitted))
         manifest["aviso"] = warning + (" " + manifest["aviso"] if "aviso" in manifest else "")

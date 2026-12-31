@@ -1421,7 +1421,8 @@ def _aplicar_parametros_bloqueado(
         raise HTTPException(status_code=409, detail="no se regenera: " + editada.split(": ", 1)[1])
     try:
         esquema = parametros.esquema_desde_codigo(codigo)
-        valores = parametros.aplicar_valores(esquema, datos["valores"], nuevos)
+        # ADR 0055: a otra cabeza se rehace cualquier guion que la use, declare PARAMETROS o no.
+        valores = {} if a_mi_cabeza and not esquema and not nuevos else parametros.aplicar_valores(esquema, datos["valores"], nuevos)
         declarados = materiales.desde_codigo(codigo)
     except (parametros.ParametrosInvalidos, materiales.MaterialesInvalidos) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1439,7 +1440,8 @@ def _aplicar_parametros_bloqueado(
             codigo,
             datos["timeout"] or scripts_runner.DEFAULT_TIMEOUT,
             parametros.variables_efectivas(variables, valores),
-            mensaje_snapshot=(f"{motivo} · {parametros.resumen_valores(valores)}"[:240] if motivo
+            mensaje_snapshot=(f"{motivo} · {parametros.resumen_valores(valores)}"[:240] if motivo and valores
+                              else motivo if motivo
                               else parametros.resumen_valores(valores)),
             verificar=verificar_staged if verificar is not None else None,
             exigir_origen=True,
@@ -1948,8 +1950,9 @@ def obtener_malla(
     revision = _revisiones.get(doc_id, "")
     if revision:
         cache = _ruta_cache_malla(doc_id, revision, components, disposicion)
-        if cache.is_file():
-            return Response(content=cache.read_bytes(), media_type=tipo_mime, headers={"X-Forja-Revision": revision, "X-Forja-Cache": "hit", "Cache-Control": "no-store"})
+        # ADR 0055: las guardadas sin colores por unas caras sueltas se rehacen, una vez, con ellos.
+        if cache.is_file() and "o sin una pieza propietaria".encode() not in (guardada := cache.read_bytes())[:2048]:
+            return Response(content=guardada, media_type=tipo_mime, headers={"X-Forja-Revision": revision, "X-Forja-Cache": "hit", "Cache-Control": "no-store"})
     contenido = _calcular_malla(doc_id, components, disposicion)
     revision_final = _revisiones.get(doc_id, "")
     if revision and revision_final == revision:

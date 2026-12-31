@@ -36,6 +36,7 @@ function encajar(camara, mallas, direccion, desde) {
 }
 
 const lectura = document.createElement("canvas"); lectura.width = ANCHO; lectura.height = ALTO; const papel = lectura.getContext("2d", { willReadFrequently: true });
+const buena = document.createElement("canvas"); buena.width = ANCHO; buena.height = ALTO;
 /** Cuántos puntos hay pintados. */
 function pintado(lienzo) {
   papel.clearRect(0, 0, ANCHO, ALTO); papel.drawImage(lienzo, 0, 0); const d = papel.getImageData(0, 0, ANCHO, ALTO).data; let n = 0;
@@ -51,11 +52,11 @@ async function hacer(doc, rev, puesta, nombre) {
     desde = Math.min(desde, c.cabeza.s.menton[2]) - 25; mallas.push(new THREE.Mesh(c.geometria, new THREE.MeshStandardMaterial({ color: 0xb39a86, roughness: 0.66 }))); direccion = new THREE.Vector3(0.55, -1, 0.1).normalize();
   } else for (const p of partes) mallas.push(new THREE.Mesh(p.geometria, materialDe(acabadoDe(p.material, "brasa"))));
   const { renderer, escena, camara } = abrir(); for (const m of mallas) m.frustumCulled = false; escena.add(...mallas); encajar(camara, mallas, direccion, desde);
-  // Hay controladores gráficos que se tragan órdenes mientras preparan un material nuevo. Leer el lienzo los obliga a
-  // acabar: se repite hasta que dos pasadas seguidas pintan lo mismo.
-  await renderer.compileAsync(escena, camara); let antes = -1;
-  for (let i = 0; i < 6; i++) { renderer.render(escena, camara); const n = pintado(renderer.domElement); if (n && n === antes) break; antes = n; }
-  const url = renderer.domElement.toDataURL("image/webp", 0.86);
+  // Hay controladores gráficos que, fuera de pantalla, se dejan piezas en algunas pasadas. Nunca pintan de más:
+  // de ocho, vale la más completa.
+  await renderer.compileAsync(escena, camara); let mejor = -1;
+  for (let i = 0; i < 8; i++) { renderer.render(escena, camara); const n = pintado(renderer.domElement); if (n > mejor) { mejor = n; buena.getContext("2d").putImageData(papel.getImageData(0, 0, ANCHO, ALTO), 0, 0); } }
+  const url = buena.toDataURL("image/webp", 0.86);
   for (const m of mallas) { escena.remove(m); m.material.dispose(); if (puesta) m.geometry.dispose(); }
   return url;
 }

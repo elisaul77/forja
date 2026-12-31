@@ -135,6 +135,7 @@ def test_contar_un_paso_nunca_estropea_la_herramienta(monkeypatch):
 
 
 def test_como_acaba_un_paso():
+    assert pasos.PASOS["parametros"][0]({"materiales": {"luna": {"color": "#fff"}}}) == "Cambia los colores"
     assert pasos.cierre("ejecutar_script", {}, {"id": "d", "solidos": 3, "bbox": [0, 10, 0, 20, 0, 30]}) == {
         "estado": "hecho", "detalle": "3 piezas · 10 × 20 × 30 mm", "documento_id": "d"}
     assert pasos.cierre("ejecutar_script", {}, {"error": True, "mensaje": "x"})["estado"] == "fallo"

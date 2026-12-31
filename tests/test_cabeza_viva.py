@@ -131,3 +131,30 @@ def test_los_encargos_piden_clave_al_agente_y_no_crecen_sin_fin():
     for i in range(30):
         client.post("/agente/encargo", json={"texto": f"cosa {i}"})
     assert len(client.post("/agente/encargos/recoger", headers=_cab()).json()) == 20
+
+
+@pytest.mark.sandbox
+@pytest.mark.parametrize("cabecera", ["", "PARAMETROS = {'aire': {'valor': 8, 'min': 2, 'max': 20}}\n"])
+def test_una_pieza_se_rehace_a_la_medida_de_quien_esta_delante(cabecera):
+    """ADR 0055: el mismo guion, con otra cabeza, da otra talla; y se queda guardada con ella. Declare
+    PARAMETROS o no: los cascos del agente muchas veces no los llevan."""
+    codigo = cabecera + "from build123d import *\nresultado = {'casco': cabeza().cascara(8, 3)}\n"
+    r = client.post("/documentos/script", json={"codigo": codigo, "nombre": "casco"}, headers=_cab())
+    assert r.status_code == 200, r.text
+    doc = r.json()["id"]
+    def ancho(d):
+        return d["bbox"][1] - d["bbox"][0]
+    try:
+        ruta = f"/documentos/{doc}/parametros"
+        assert client.post("/agente/cabeza", json={"forma": FORMA, "escala": 1.12}).status_code == 200
+        mio = client.post(ruta, json={"valores": {}, "a_mi_cabeza": True}, headers=_cab())
+        assert mio.status_code == 200, mio.text
+        assert ancho(mio.json()) > ancho(r.json()) + 8
+        client.post("/agente/cabeza/olvidar")
+        sin_pedirlo = client.post(ruta, json={"valores": {}}, headers=_cab())
+        if cabecera:
+            assert abs(ancho(sin_pedirlo.json()) - ancho(mio.json())) < 0.01
+        else:
+            assert sin_pedirlo.status_code == 422
+    finally:
+        client.delete(f"/documentos/{doc}", headers=_cab())

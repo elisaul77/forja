@@ -3,7 +3,7 @@
 :root.con-charla { --charla: clamp(330px, 26vw, 420px); }
 .con-charla .fj-app { width: calc(100% - var(--charla)); }
 .con-charla :is(.fj-medida, .fj-hoja) { right: var(--charla); }
-.fj-charla { position: fixed; z-index: 45; inset: 0 0 0 auto; width: var(--charla); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--fj-bg); border-left: 1px solid var(--fj-line); }
+.fj-charla { position: fixed; z-index: 45; inset: 0 0 0 auto; width: var(--charla); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: var(--fj-bg); border-left: 1px solid var(--fj-line); }
 .fj-charla[hidden] { display: none; }
 
 .fj-charla__cabeza { display: flex; align-items: start; gap: var(--fj-space-2); padding: var(--fj-space-4) var(--fj-space-3) var(--fj-space-3) var(--fj-space-5); }
@@ -52,10 +52,11 @@
 .fj-charla__ayuda dd:has(code) { display: flex; align-items: center; gap: var(--fj-space-2); margin-top: var(--fj-space-1); }
 .fj-charla__ayuda code { flex: 1; min-width: 0; padding: var(--fj-space-2) var(--fj-space-3); border-radius: var(--fj-r-md); background: var(--fj-sunk); color: var(--fj-ink-1); overflow-wrap: anywhere; }
 
-.fj-charla__form { display: grid; gap: var(--fj-space-2); margin: 0 var(--fj-space-4) var(--fj-space-4); padding: var(--fj-space-3); border: 1px solid var(--fj-line); border-radius: var(--fj-r-lg); background: var(--fj-sunk); }
+.fj-charla__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--fj-space-2); margin: 0 var(--fj-space-4) var(--fj-space-4); padding: var(--fj-space-3); border: 1px solid var(--fj-line); border-radius: var(--fj-r-lg); background: var(--fj-sunk); }
 .fj-charla__form:focus-within { border-color: var(--fj-line-strong); }
 .fj-charla__form textarea { width: 100%; padding: 0 var(--fj-space-1); border: 0; outline: 0; background: none; color: var(--fj-ink-1); font: inherit; line-height: 1.45; resize: none; caret-color: var(--fj-accent); }
 .fj-charla__form textarea::placeholder { color: var(--fj-ink-4); }
+.fj-charla__pie > .fj-btn { flex: none; }
 .fj-charla__pie { display: flex; align-items: center; justify-content: space-between; gap: var(--fj-space-3); }
 .fj-charla__tema { display: flex; align-items: center; gap: var(--fj-space-1); min-width: 0; padding-left: var(--fj-space-1); color: var(--fj-ink-4); font-size: var(--fj-text-sm); }
 .fj-charla__tema span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

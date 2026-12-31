@@ -1127,12 +1127,13 @@ def cabeza() -> dict[str, Any]:
 
 
 def probar_en_cabeza(doc_id: str, sitio: str, mensaje: str | None) -> dict[str, Any]:
-    return _pedir("POST", "/agente/probar", cuerpo={"documento_id": doc_id, "probar": sitio, "mensaje": mensaje})
+    return _pedir("POST", "/agente/probar", pesado=True, cuerpo={"documento_id": doc_id, "probar": sitio, "mensaje": mensaje})
 
 
 def probar_con_objeto(doc_id: str, objeto_id: str | None, uso: str, mensaje: str | None) -> dict[str, Any]:
-    return _pedir("POST", "/agente/probar", cuerpo={"documento_id": doc_id, "probar": "objeto", "objeto_id": objeto_id,
-                                                    "uso": uso, "mensaje": mensaje})
+    return _pedir("POST", "/agente/probar", pesado=True,
+                  cuerpo={"documento_id": doc_id, "probar": "objeto", "objeto_id": objeto_id,
+                          "uso": uso, "mensaje": mensaje})
 
 
 def responder_encargo(encargo: str, mensaje: str, doc_id: str | None, hecho: bool) -> dict[str, Any]:

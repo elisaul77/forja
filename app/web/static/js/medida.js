@@ -119,7 +119,8 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
           hechaPara = { de: `${d.doc}·${d.rev}`, cabeza: r.cabeza }; if (d.sitio === "auto") { d.sitio = r.sitio; enlace?.decir({ tipo: "diseno", d }); } pintarMesa();
         }
         l = await vestir(cabeza, d);
-      } catch (error) { decir(`No pude traer esa pieza: ${error.message}`); return; }
+        if (d === diseno && rehaciendo && hechaPara?.de !== rehaciendo) { rehaciendo = null; decir("Hecha a tu medida."); pintarMesa(); }
+      } catch (error) { rehaciendo = null; decir(`No pude traer esa pieza: ${error.message}`); return; }
       if (d !== diseno || cerrada) return;
     } else { pieza = hacer(cabeza, d); if (pieza) l = [{ geometria: geometria(pieza.malla()), acabado: colorDe(d.color) }]; }
     for (const h of [...puesto.children]) { puesto.remove(h); h.geometry.dispose(); h.material.dispose(); }
@@ -282,19 +283,20 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
   // ---------------------------------------------------------------- cualquiera de tus piezas
   /** Otra cabeza que la suya: el guion se puede rehacer con esta. */
   const esDeOtra = () => { const c = hechaPara?.cabeza; return Boolean(c && !deMuestra && (c.de_muestra || Math.abs((c.medidas?.pupilas ?? 0) - cabeza.medidas.pupilas) > 0.4)); };
-  let rehaciendo = false;
+  /** Mientras se rehace, lo que se llevaba: el botón vuelve cuando llega otra cosa, no antes. */
+  let rehaciendo = null;
   function mesaPieza() {
     const l = [];
-    if (esDeOtra()) {
-      const caja = el("section", "fj-medida__ajuste"); const b = boton(rehaciendo ? "Rehaciéndola…" : "Rehacerla a mi medida", "fj-btn fj-btn--primary fj-medida__forjar", () => void aMiMedida()); b.disabled = rehaciendo;
-      caja.append(el("p", "", hechaPara.cabeza.de_muestra ? "Está hecha para una cabeza media. Forja puede repetirla con la tuya." : "Está hecha para otra cabeza. Forja puede repetirla con esta."), b); l.push(caja);
+    if (rehaciendo || esDeOtra()) {
+      const caja = el("section", "fj-medida__ajuste"); const b = boton(rehaciendo ? "Rehaciéndola…" : "Rehacerla a mi medida", "fj-btn fj-btn--primary fj-medida__forjar", () => void aMiMedida()); b.disabled = Boolean(rehaciendo);
+      caja.append(el("p", "", hechaPara?.cabeza?.de_muestra ? "Está hecha para una cabeza media. Forja puede repetirla con la tuya." : "Está hecha para otra cabeza. Forja puede repetirla con esta."), b); l.push(caja);
     }
     const pie = el("div", "fj-medida__pie"); pie.append(boton("Probarme otra", "fj-btn", () => { ropero = true; pintarMesa(); }), boton("Abrirla en el banco", "fj-btn", () => { cerrar(); void alCrear(doc); })); l.push(pie); return l;
   }
   async function aMiMedida() {
-    rehaciendo = true; pintarMesa(); decir("Repitiendo la pieza sobre tu cabeza…");
-    try { const f = await aplicarParametros(diseno.doc, {}, { a_mi_cabeza: true, motivo: "A mi medida" }); rehaciendo = false; decir("Hecha a tu medida."); cambiado(f.id ?? doc, f.revision); }
-    catch (error) { rehaciendo = false; decir(esCancelacion(error) ? error.message : `No se pudo: ${error.message}`); } if (!cerrada) pintarMesa();
+    rehaciendo = hechaPara.de; pintarMesa(); decir("Repitiendo la pieza sobre tu cabeza…");
+    try { const f = await aplicarParametros(diseno.doc, {}, { a_mi_cabeza: true, motivo: "A mi medida" }); if (rehaciendo) { rehaciendo = "·"; hechaPara = null; } cambiado(f.id ?? doc, f.revision); }
+    catch (error) { rehaciendo = null; decir(esCancelacion(error) ? error.message : `No se pudo: ${error.message}`); } if (!cerrada) pintarMesa();
   }
   let piezas = null; let filtro = "";
   function mesaRopero() {
