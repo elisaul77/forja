@@ -27,10 +27,10 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fj-space-4) var(--fj-space-6);
   padding: clamp(20px, 4.4vh, 48px) clamp(16px, 4vw, 72px) 0;
 }
-.fj-almacen__buscar { flex: 1 1 20rem; max-width: 44rem; }
+.fj-almacen__buscar { flex: 1 0 min(23.5rem, 100%); max-width: 44rem; }
 .fj-almacen__buscar input {
   width: 100%; padding: 0; border: 0; background: transparent; outline: none; caret-color: var(--fj-accent);
-  color: var(--fj-ink-1); font: inherit; font-size: clamp(1.75rem, 3.4vw, 3.25rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+  color: var(--fj-ink-1); font: inherit; font-size: clamp(2rem, 3.1vw, 3.25rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
 }
 .fj-almacen__buscar input::placeholder { color: var(--fj-ink-4); opacity: .62; }
 .fj-almacen__buscar input::-webkit-search-cancel-button { display: none; }
