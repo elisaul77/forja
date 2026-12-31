@@ -10,6 +10,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 ### Fixed
 
 - Lo que el agente enseña aparece siempre: la conexión en vivo se rehace sola cuando la red cambia (en Linux, basta con que Docker arranque algo) y el agente sabe si de verdad se ha visto (ADR 0055).
+- Abrir varias veces a la vez una pieza muy grande la calcula una sola vez.
 - Un modelo con alguna cara suelta conserva los nombres y los colores de sus piezas.
 - Medir choques en piezas muy trabajadas ya no deja a Forja sin contestar.
 - «A mano» ya no borra el trazo anterior: los trazos se suman, se pueden quitar y deshacer.

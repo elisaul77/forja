@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import unicodedata
 import time
 import uuid
@@ -1932,6 +1933,25 @@ def _borrar_cache_malla(doc_id: str) -> None:
             shutil.rmtree(destino, ignore_errors=True)
 
 
+_TURNOS_MALLA: dict[str, threading.Lock] = {}
+_TURNOS_MALLA_LOCK = threading.Lock()
+
+
+def _turno_de_malla(doc_id: str) -> threading.Lock:
+    with _TURNOS_MALLA_LOCK:
+        return _TURNOS_MALLA.setdefault(doc_id, threading.Lock())
+
+
+def _malla_guardada(doc_id: str, revision: str, components: bool, disposicion: str | None, tipo_mime: str) -> Response | None:
+    if not revision:
+        return None
+    cache = _ruta_cache_malla(doc_id, revision, components, disposicion)
+    # ADR 0055: las guardadas sin colores por unas caras sueltas se rehacen, una vez, con ellos.
+    if not cache.is_file() or "o sin una pieza propietaria".encode() in (guardada := cache.read_bytes())[:2048]:
+        return None
+    return Response(content=guardada, media_type=tipo_mime, headers={"X-Forja-Revision": revision, "X-Forja-Cache": "hit", "Cache-Control": "no-store"})
+
+
 @router.get("/documentos/{doc_id}/malla")
 def obtener_malla(
     doc_id: str,
@@ -1948,16 +1968,20 @@ def obtener_malla(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     tipo_mime = "application/vnd.forja.piezas" if components else "model/stl"
     revision = _revisiones.get(doc_id, "")
-    if revision:
-        cache = _ruta_cache_malla(doc_id, revision, components, disposicion)
-        # ADR 0055: las guardadas sin colores por unas caras sueltas se rehacen, una vez, con ellos.
-        if cache.is_file() and "o sin una pieza propietaria".encode() not in (guardada := cache.read_bytes())[:2048]:
-            return Response(content=guardada, media_type=tipo_mime, headers={"X-Forja-Revision": revision, "X-Forja-Cache": "hit", "Cache-Control": "no-store"})
-    contenido = _calcular_malla(doc_id, components, disposicion)
-    revision_final = _revisiones.get(doc_id, "")
-    if revision and revision_final == revision:
-        _guardar_cache_malla(doc_id, revision, components, contenido, disposicion)
-    return Response(content=contenido, media_type=tipo_mime, headers={"X-Forja-Revision": revision_final, "X-Forja-Cache": "miss", "Cache-Control": "no-store"})
+    respuesta = _malla_guardada(doc_id, revision, components, disposicion, tipo_mime)
+    if respuesta is not None:
+        return respuesta
+    # Varias visitas a la vez de una pieza grande comparten un solo cálculo: las que esperan leen lo guardado.
+    with _turno_de_malla(doc_id):
+        revision = _revisiones.get(doc_id, "")
+        respuesta = _malla_guardada(doc_id, revision, components, disposicion, tipo_mime)
+        if respuesta is not None:
+            return respuesta
+        contenido = _calcular_malla(doc_id, components, disposicion)
+        revision_final = _revisiones.get(doc_id, "")
+        if revision and revision_final == revision:
+            _guardar_cache_malla(doc_id, revision, components, contenido, disposicion)
+        return Response(content=contenido, media_type=tipo_mime, headers={"X-Forja-Revision": revision_final, "X-Forja-Cache": "miss", "Cache-Control": "no-store"})
 
 
 def _malla_en_disposicion(doc_id: str, ruta: Path, components: bool, disposicion: str) -> bytes:

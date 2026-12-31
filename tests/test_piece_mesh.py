@@ -230,3 +230,29 @@ def test_unas_caras_sueltas_no_dejan_al_modelo_sin_nombres_ni_colores():
     triangulos = {p["nombre"]: sum(n for _, n in p["rangos"]) for p in manifest["piezas"]}
     assert triangulos == {"casco": 12, "luna": 14}
     _assert_ranges_cover_mesh(manifest)
+
+
+def test_varias_visitas_a_la_vez_comparten_un_solo_calculo(monkeypatch):
+    """Una pieza grande tarda minutos: abrir la página cuatro veces no la calcula cuatro."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    import documents
+
+    source = mesh.to_stl_bytes(mesh.tessellate_to_trimesh(Box(8, 8, 8)))
+    doc_id = client.post("/documentos", files={"file": ("una.stl", io.BytesIO(source), "application/sla")}).json()["id"]
+    documents._borrar_cache_malla(doc_id)
+    calculos, de_verdad = [], documents._calcular_malla
+
+    def lento(*args):
+        calculos.append(args)
+        time.sleep(0.3)
+        return de_verdad(*args)
+
+    monkeypatch.setattr(documents, "_calcular_malla", lento)
+    with ThreadPoolExecutor(4) as varias:
+        respuestas = list(varias.map(lambda _: client.get(f"/documentos/{doc_id}/malla?componentes=true"), range(4)))
+    assert [r.status_code for r in respuestas] == [200] * 4
+    assert len({r.content for r in respuestas}) == 1
+    assert len(calculos) == 1
+    assert sorted(r.headers["X-Forja-Cache"] for r in respuestas) == ["hit", "hit", "hit", "miss"]
