@@ -7,6 +7,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
 ### Destacado
 
 - **El aviso llega también con VPN.** Si tu equipo sale a internet por una VPN, Forja ya puede preguntar si hay versión nueva.
