@@ -10,6 +10,9 @@ it without touching `FORJA_DATA_DIR`.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 import auth
@@ -346,6 +349,7 @@ def test_error_sin_linea_atribuible_sigue_siendo_string():
     assert isinstance(resp.json()["detail"], str)
 
 
+@pytest.mark.skipif(not Path(_RUTA_CASA_V1).is_file(), reason="sin la carpeta de modelos del autor")
 def test_ruta_dentro_de_fuentes_permitida():
     resp = client.post("/documentos/script", json={"ruta": _RUTA_CASA_V1}, headers=_headers())
     assert resp.status_code == 200, resp.text

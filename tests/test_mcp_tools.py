@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -281,6 +282,8 @@ def test_ejecutar_script_documento_id_actualiza_en_su_sitio_via_mcp():
     assert actualizado["volumen"] < creado["volumen"]
 
 
+@pytest.mark.skipif(not Path("/data/fuentes/forja/casa-munecas/casa_v1.py").is_file(),
+                    reason="sin la carpeta de modelos del autor")
 def test_ejecutar_script_con_ruta_y_variables_via_mcp():
     creado = tools.ejecutar_script(
         ruta="/data/fuentes/forja/casa-munecas/casa_v1.py", nombre="casa_v1_mcp"
