@@ -133,7 +133,7 @@ flowchart LR
 | Pruebas de interfaz y wiki | 534 pasan | `scripts/test.sh web` |
 | Escenarios completos en Chrome | 33 pasan | `sh scripts/e2e-ui.sh` |
 | Ejecutar un guion, con el sandbox caliente | 0,07 s | [ADR 0037](docs/decisions/0037-sandbox-precalentado.md) |
-| Actualizar a una versión nueva | 14 s | instalación de prueba con las dependencias ya descargadas |
+| Actualizar a una versión nueva | 41 s | de la 0.3.0 a la 0.3.1 desde GitHub, con las dependencias ya descargadas |
 | Espacio de la imagen | 2,6 GB | `docker images` |
 
 ## 🔒 Seguridad
