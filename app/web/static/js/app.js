@@ -207,7 +207,7 @@ async function junto({ doc, objeto, mensaje }) {
 }
 /** Pídeselo a tu agente: una pieza suelta, algo para tu cabeza o para algo de verdad. */
 let pedir = null;
-async function pedirDiseno(opciones = {}) { pedir ??= await import("./pedir.js?v=20261208"); return pedir.pedirDiseno({ hablar: (texto, tema) => charla.enviar(texto, tema), aMedida: () => void aMedida(), ...opciones }); }
+async function pedirDiseno(opciones = {}) { pedir ??= await import("./pedir.js?v=20261208"); return pedir.pedirDiseno({ hablar: (texto, tema, mas) => charla.enviar(texto, tema, mas), tresIdeas: charla.conClaude(), aMedida: () => void aMedida(), ...opciones }); }
 /** El teléfono acaba de traer un objeto: aparece en el banco y se pregunta qué hacerle. */
 async function objetoTraido(id) {
   await withLoading("Trayendo el objeto…", () => abrirDocumentoPorId(id)); const nombre = tabs.tabs.get(id)?.ficha?.nombre; if (!nombre) return;
@@ -288,8 +288,10 @@ startLive({
   onObjeto: (id) => void objetoTraido(id),
   onSenalAgente: () => { void agente.aplicarSenal(); },
   onCharla: () => void charla.leer(),
+  onClaude: () => void charla.leerClaude(),
+  onVivo: () => void charla.leerVivo(),
   // Al volver de un corte se recupera lo que se perdió.
-  onConectado: () => { void agente.aplicarSenal({ soloSinVer: true }); void charla.leer(); },
+  onConectado: () => { void agente.aplicarSenal({ soloSinVer: true }); void charla.leer(); void charla.leerClaude(); },
   onLibraryChanged: (name, id) => {
     if (name === "documento_eliminado") deletedDocuments.add(id);
     document.dispatchEvent(new CustomEvent("forja:library-changed", { detail: { name, id } }));

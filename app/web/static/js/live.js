@@ -1,9 +1,9 @@
-import { parseLiveEvent } from "./live-core.js?v=20261208";
+import { AVISOS, parseLiveEvent } from "./live-core.js?v=20261208";
 import { corriente } from "./corriente.js?v=20261208";
 import { listarDocumentos } from "./api.js?v=20261208";
 
 /** Owns the one SSE connection for this page and reconciles after every hello. */
-export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = () => {}, onObjeto = () => {}, onDocumentoCambiado = () => {}, onCharla = () => {}, onConectado = () => {} }) {
+export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = () => {}, onObjeto = () => {}, onDocumentoCambiado = () => {}, onCharla = () => {}, onClaude = () => {}, onVivo = () => {}, onConectado = () => {} }) {
   const indicator = document.getElementById("fj-live-status");
   let hideTimer;
   let dropTimer;
@@ -51,12 +51,15 @@ export function startLive({ tabs, onLibraryChanged = () => {}, onSenalAgente = (
       onSenalAgente(data.id);
     } else if (name === "charla") {
       onCharla();
+    } else if (name === "agente_claude") {
+      onClaude();
+    } else if (name === "agente_vivo") {
+      onVivo();
     } else if (name === "ensamble_actualizado") {
       tabs.aplicarCambioExterno(data.id, Array.isArray(data.cambios) ? data.cambios : ["ensamble", "historial"], data.revision);
     }
   }
-  const nombres = ["hola", "resincronizar", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista", "senal_agente", "objeto_escaneado", "charla"];
-  const viva = corriente("/eventos", Object.fromEntries(nombres.map(name => [name, event => handle(name, event)])), {
+  const viva = corriente("/eventos", Object.fromEntries(AVISOS.map(name => [name, event => handle(name, event)])), {
     duerme: true,
     alEstado(si) {
       clearTimeout(dropTimer);

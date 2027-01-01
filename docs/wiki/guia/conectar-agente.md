@@ -2,8 +2,8 @@
 tipo: guia
 titulo: Conectar un agente a Forja por MCP
 estado: vigente
-revisado: 2026-12-14
-fuentes: mcp_server/server.py, mcp_server/client.py, app/auth.py, app/entrypoint.sh, docker-compose.yml
+revisado: 2026-12-31
+fuentes: mcp_server/server.py, mcp_server/client.py, app/auth.py, app/entrypoint.sh, docker-compose.yml, app/claude_dentro.py, app/claude_motor/motor.py, app/modelo_auto.py
 ---
 # Conectar un agente a Forja
 
@@ -62,15 +62,41 @@ sequenceDiagram
 
 ## Hablar con tu agente
 
-El botón **Tu agente**, arriba, abre la conversación. Pide una pieza o un cambio y verás cada paso mientras lo da, y la pieza dibujada según cambia. Puedes escribirle a mitad de trabajo. Para que haya alguien al otro lado, elige una:
+El botón **Tu agente**, arriba, abre la conversación. Pide una pieza o un cambio y verás qué piensa, el guion según lo escribe y la pieza dibujada según cambia. Puedes escribirle a mitad de trabajo, o pulsar **Parar**.
 
-- **Que atienda solo.** En una terminal, dentro de la carpeta de Forja: `sh scripts/agente.sh`. Espera sin gastar nada y despierta a Claude con cada mensaje, que sí cuenta en tu cuenta de Claude. Solo puede usar las herramientas de Forja, no tu consola ni tus archivos. Ctrl+C lo para.
-- **Desde un Claude abierto.** Dile «quédate a la escucha en Forja».
+### El Claude que trae Forja
+
+Forja tiene su propio Claude Code ([ADR 0056](../../decisions/0056-forja-con-su-propio-claude.md)): se instala solo, se pone al día solo y no carga nada de tu configuración. Solo necesita una cuenta. Elige una forma:
+
+- **Prestarle la sesión de este equipo.** Una vez, en la carpeta de Forja, y vuelve a levantarla:
+
+  ```bash
+  echo "FORJA_CLAUDE_DIR=$HOME/.claude" >> .env
+  docker compose up -d
+  ```
+
+- **Darle la suya.** En la conversación, abre el botón del modelo y pulsa **Conectar otra**. Se abre Claude, das permiso y pegas el código. No hace falta terminal.
+
+El botón del modelo, junto a **Enviar**, decide quién piensa:
+
+- **Automático** elige según lo que pidas: rápido para un retoque, a fondo para una pieza nueva. Cada respuesta dice con qué se hizo.
+- También puedes fijar un modelo y cuánto lo piensa. Ahí mismo ves cuánto llevas gastado de tu límite.
+
+**3 ideas** hace tres diseños distintos a la vez para que elijas uno. Gasta como tres encargos.
+
+La primera vez que pides algo desde un navegador te pide la clave de Forja, porque gasta tu cuenta.
+
+### Otras formas de que alguien escuche
+
+- En una terminal, dentro de la carpeta de Forja: `sh scripts/agente.sh`. Usa el Claude de tu equipo.
+- Desde un Claude abierto: «quédate a la escucha en Forja».
 
 Si nadie escucha, la conversación lo dice y guarda tu mensaje hasta que alguien lo recoja ([ADR 0055](../../decisions/0055-hablar-con-tu-agente.md)).
 
 ## Qué puede salir mal
 
+- «La sesión de este equipo ha caducado»: dura unas horas y solo la renueva el Claude de tu equipo. Úsalo una vez y vuelve sola, o conecta otra cuenta para Forja.
+- «El Claude de Forja está apagado»: `docker compose up -d forja-agente forja-portero`. Qué le pasa: `docker compose logs forja-agente`; nunca imprime permisos ni llaves.
 - El MCP deja de responder tras reiniciar el contenedor: el HTTP no guarda sesión, así que una llamada durante el reinicio falla una vez (conexión rechazada o 502) y la siguiente funciona sin reconectar. Comprueba `GET /salud`, espera al arranque y reintenta; el agente nunca te pide la clave. Si sigue caído, vuelve a registrarlo tú.
 - Si registraste Forja por `docker exec`: ese registro ya no funciona; consulta la nota de abajo.
 - El token lo escribes tú, una sola vez, a mano, en el comando de registro de tu propia terminal. Un agente nunca lo lee, lo imprime, lo copia ni lo pone en un comando que ejecuta. Nadie lo pega en un chat ni lo deja en un log o en el repositorio (ADR [0013](../../decisions/0013-sandbox-y-secretos.md)).

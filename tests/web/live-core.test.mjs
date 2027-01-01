@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRefreshScheduler, parseLiveEvent } from "../../app/web/static/js/live-core.js";
+import { readFileSync } from "node:fs";
+import { AVISOS, createRefreshScheduler, parseLiveEvent } from "../../app/web/static/js/live-core.js";
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
@@ -86,4 +87,9 @@ test("unknown or malformed SSE messages are ignored", () => {
   assert.equal(parseLiveEvent("hola", '{}'), null);
   assert.deepEqual(parseLiveEvent("hola", '{"documentos":[]}'), { documentos: [] });
   assert.deepEqual(parseLiveEvent("documento_actualizado", '{"id":"x","revision":"ab"}'), { id: "x", revision: "ab" });
+});
+
+test("todo lo que avisa el servidor lo entiende la página", () => {
+  const py = readFileSync(new URL("../../app/eventos.py", import.meta.url), "utf8"); const tipos = [.../TIPOS = frozenset\(\{([^}]*)\}/.exec(py)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  assert.ok(tipos.length > 10); assert.deepEqual(tipos.filter((t) => !AVISOS.includes(t)), []);
 });

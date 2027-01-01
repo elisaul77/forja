@@ -91,9 +91,11 @@ export function createRefreshScheduler({ fetchMesh, applyMesh, canRun, onPending
   };
 }
 
+/** Los avisos que entiende la página: los mismos que manda `app/eventos.py`. */
+export const AVISOS = ["hola", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista", "resincronizar", "senal_agente", "objeto_escaneado", "charla", "agente_claude", "agente_vivo"];
+
 export function parseLiveEvent(name, raw) {
-  const names = new Set(["hola", "documento_creado", "documento_actualizado", "documento_eliminado", "construyendo", "construccion_terminada", "construccion_fallida", "anotaciones_actualizadas", "ensamble_actualizado", "miniatura_lista", "resincronizar", "senal_agente", "objeto_escaneado", "charla"]);
-  if (!names.has(name)) return null;
+  if (!AVISOS.includes(name)) return null;
   try {
     const data = JSON.parse(raw);
     if (!data || typeof data !== "object" || Array.isArray(data)) return null;

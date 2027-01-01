@@ -18,6 +18,7 @@ import math
 import re
 import time
 import urllib.parse
+from contextvars import ContextVar
 from functools import wraps
 from typing import Any
 
@@ -1102,8 +1103,13 @@ def _indicaciones_pendientes(contexto: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+# El encargo de quien llama, si lo dice (ADR 0056): con tres Claudes a la vez, cada paso va con el suyo.
+ENCARGO: ContextVar[str | None] = ContextVar("encargo", default=None)
+
+
 def anotar_paso(cuerpo: dict[str, Any]) -> dict[str, Any]:
     """Cuenta un paso en la conversacion. Si no se puede, no pasa nada: devuelve ``{}``."""
+    cuerpo = {**cuerpo, "encargo": ENCARGO.get()}
     try:
         with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=3.0) as c:
             r = c.post("/agente/paso", json={k: v for k, v in cuerpo.items() if v is not None}, headers=_headers_con_token())

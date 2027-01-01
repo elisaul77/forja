@@ -7,6 +7,10 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Security
+
+- Pedir un diseño al Claude de Forja, pararlo o cambiar su modelo exige la clave de Forja, una vez por navegador: gasta la cuenta de alguien (ADR 0056).
+
 ### Fixed
 
 - Lo que el agente enseña aparece siempre: la conexión en vivo se rehace sola cuando la red cambia (en Linux, basta con que Docker arranque algo) y el agente sabe si de verdad se ha visto (ADR 0055).
@@ -30,6 +34,9 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- **Forja trae su propio Claude**: se instala y se actualiza solo, no carga nada de la configuración de nadie y usa la sesión de Claude del equipo o una propia, que se conecta desde la página. Se ve lo que piensa y el guion según lo escribe, y se puede parar (ADR 0056).
+- **Automático**: cada encargo lleva el modelo y el esfuerzo que necesita, y la respuesta dice cuál. También se eligen a mano, con el gasto del límite a la vista.
+- **3 ideas**: tres diseños distintos a la vez, para quedarse con uno y seguir con él.
 - **Tu agente** (botón de arriba): una conversación al lado de todo. Se ve cada paso mientras lo da, la pieza dibujada según cambia, y se le puede escribir a mitad de trabajo (ADR 0055).
 - **Ponérmela**: cualquier pieza se ve en la cabeza con un clic, desde el almacén, el banco, la conversación o «Tus piezas». Si se hizo para otra cabeza, Forja la rehace con la tuya.
 - `scripts/agente.sh`: despierta a Claude con cada mensaje, para no tener que dejarlo a la escucha.

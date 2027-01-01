@@ -23,6 +23,7 @@ import assembly_routes
 import bridges
 import cabeza_viva
 import charla
+import claude_dentro
 import clave
 import cupon
 import documents
@@ -74,6 +75,7 @@ async def _ciclo_de_vida(_app: FastAPI) -> AsyncIterator[None]:
     documents.recargar_documentos()
     papelera_routes.barrer_borradores()
     clave.preparar_arranque()
+    claude_dentro.preparar_llave()
     tarea_barrido = asyncio.create_task(_barrido_periodico())
     tarea_recordatorio = asyncio.create_task(clave.recordatorio_periodico())
     try:
@@ -105,6 +107,7 @@ app.include_router(galeria_ejemplos.router)
 app.include_router(agente.router)
 app.include_router(cabeza_viva.router)
 app.include_router(charla.router)
+app.include_router(claude_dentro.router)
 app.include_router(objeto_real.router)
 app.include_router(errores_cliente.router)
 app.include_router(enlace.router)

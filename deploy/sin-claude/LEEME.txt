@@ -1,0 +1,1 @@
+Carpeta vacía a propósito (ADR 0056): es lo que ve el portero si no defines FORJA_CLAUDE_DIR.

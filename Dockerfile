@@ -23,8 +23,10 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 # volumes start right. `/staging` is shared with forja-sandbox (layout in
 # app/sandbox/protocolo.py); `/run/secrets` holds the token, `forja` only.
 # Placed after the pip layer so it does not invalidate it.
-RUN mkdir -p /staging/trabajos /staging/ejecutor /run/secrets \
-    && chown 1000:1000 /staging /staging/trabajos /run/secrets \
+# ADR 0056: /run/agente (su llave), /prestada (el permiso) y /motor (sus versiones), del Claude de Forja.
+RUN mkdir -p /staging/trabajos /staging/ejecutor /run/secrets /run/agente /prestada /motor \
+    && chown 1000:1000 /staging /staging/trabajos /run/secrets /run/agente /prestada /motor \
+    && chmod 0700 /run/agente /prestada /motor \
     && chmod 0711 /staging /staging/trabajos \
     && chmod 0700 /run/secrets \
     && chown 65534:65534 /staging/ejecutor \

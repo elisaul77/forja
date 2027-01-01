@@ -16,6 +16,8 @@ Las variables de entorno, los servicios de `docker-compose.yml` y las reglas de 
 | Nombre | Dónde | Valor por defecto | Para qué |
 |---|---|---|---|
 | `FORJA_FUENTES` | `.env` | `./fuentes` | Carpeta del anfitrión que Forja puede abrir en solo lectura (`/data/fuentes`) |
+| `FORJA_CLAUDE_DIR` | `.env` | `./deploy/sin-claude` (vacía) | Carpeta de Claude del anfitrión (`~/.claude`), para prestar su sesión al Claude de Forja. Solo la ve `forja-portero`, en solo lectura ([ADR 0056](../../decisions/0056-forja-con-su-propio-claude.md)) |
+| `FORJA_LLAVE_MOTOR` | servicio `forja` | `/run/agente/llave` | Dónde guarda Forja la llave de su Claude; se crea sola. Sin la variable no hay Claude dentro |
 | `FORJA_MAX_UPLOAD_MB` | servicio `forja` | `100` | Tamaño máximo de `POST /documentos`; por encima responde 413 |
 | `FORJA_PUBLIC_URL` | servicio `forja` | `http://localhost:8710` | Base con la que se componen `url_descarga` y `enlace_orca`; solo `http\|https://host[:puerto]`, cualquier otro valor vuelve al predeterminado sin fallar |
 | `FORJA_NOMBRES` | servicio `forja` | vacío | Nombres de equipo (separados por comas) con los que se entra a Forja además de IP, `localhost`, `forja.lan` y el de `FORJA_PUBLIC_URL`; las rutas que modifican sin clave rechazan cualquier otro `Host` ([ADR 0040](../../decisions/0040-mismo-origen-rutas-abiertas.md)) |
@@ -37,7 +39,7 @@ Las variables de entorno, los servicios de `docker-compose.yml` y las reglas de 
 | `FORJA_<SERVICIO>_URL` | servicio `forja` | `http://host.docker.internal:8683` (`suspension`), `http://host.docker.internal:8100` (`kybercore`) | URL base del puente a ese servicio |
 | `FORJA_BLENDER_HOST`, `FORJA_BLENDER_PORT` | servicio `forja` | `host.docker.internal`, `9877` | Dónde está el puente a Blender |
 
-Servicios de compose: `forja` (puerto 8710, FastAPI con uid 1000), `forja-sandbox` (ejecuta los scripts sin red, sin secretos y con la raíz de solo lectura, comunicado solo por el volumen `staging`), `forja-https` (Caddy en el puerto 8711, para la [realidad aumentada](../guia/realidad-aumentada.md)) y `test` (perfil `test`, solo para la suite).
+Servicios de compose: `forja` (puerto 8710, FastAPI con uid 1000), `forja-sandbox` (ejecuta los scripts sin red, sin secretos y con la raíz de solo lectura, comunicado solo por el volumen `staging`), `forja-agente` (Claude Code, sin puertos, sin documentos y sin la clave de Forja), `forja-portero` (le presta la sesión de Claude del anfitrión; sin red), `forja-https` (Caddy en el puerto 8711, para la [realidad aumentada](../guia/realidad-aumentada.md)) y `test` (perfil `test`, solo para la suite).
 
 ## Límites
 

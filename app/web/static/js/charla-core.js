@@ -2,9 +2,17 @@
 
 /** Junta las entradas del servidor en turnos: lo que dices, los pasos que da y lo que contesta. */
 export function turnos(entradas) {
-  const l = [];
+  const l = []; const ideas = new Map(entradas.filter((e) => e.de === "idea").map((e) => [e.id, { ...e, documento: e.documento_id, version: e.fin ?? e.t, pasos: [] }]));
   for (const e of entradas) {
-    if (e.de === "paso") {
+    const suya = ideas.get(e.de === "idea" ? e.id : e.de === "paso" ? e.encargo : null);
+    if (e.de === "idea") {
+      let u = l.at(-1);
+      if (u?.tipo !== "ideas" || u.padre !== e.padre) l.push(u = { tipo: "ideas", id: `i-${e.padre}`, padre: e.padre, ideas: [], documento: null });
+      u.ideas.push(suya);
+    } else if (suya) { // «Tres ideas»: cada paso va con la suya, no al hilo
+      suya.pasos.push(e);
+      if (e.documento_id && HACE.has(e.herramienta) && e.estado === "hecho") { suya.documento = e.documento_id; suya.version = e.fin ?? e.t; }
+    } else if (e.de === "paso") {
       let u = l.at(-1);
       if (u?.tipo !== "pasos") l.push(u = { tipo: "pasos", id: `p-${e.id}`, pasos: [], documento: null, version: 0, sobre: null });
       u.pasos.push(e);
@@ -14,7 +22,7 @@ export function turnos(entradas) {
   // La misma pieza no se enseña dos veces seguidas: la tarjeta va con lo último que se dijo de ella.
   let visto = null;
   for (let i = l.length - 1; i >= 0; i--) {
-    if (l[i].tipo === "persona") { visto = null; continue; }
+    if (l[i].tipo === "persona" || l[i].tipo === "ideas") { visto = null; continue; }
     if (l[i].documento && l[i].documento === visto) l[i].documento = null; else if (l[i].documento) visto = l[i].documento;
   }
   return l;
@@ -37,10 +45,10 @@ export function resumen(u) {
 }
 
 /** Lo que se dice del agente. `pendientes`: hay algo tuyo que nadie ha recogido. */
-export function decirEstado({ estado, desde }, { ahora, paso = null, pendientes = false } = {}) {
+export function decirEstado({ estado, desde }, { ahora, paso = null, pendientes = false, dibuja = false } = {}) {
   const t = desde ? ahora - desde : 0;
   if (estado === "trabajando") return { texto: paso ?? "Trabajando", tono: "vivo", t };
-  if (estado === "pensando") return { texto: "Pensando", tono: "vivo", t };
+  if (estado === "pensando") return { texto: dibuja ? "Dibujando" : "Pensando", tono: "vivo", t };
   if (estado === "escuchando") return { texto: "A la escucha", tono: "listo", t: null };
   if (estado === "callado") return { texto: `Sin noticias desde hace ${duracion(t)}`, tono: "aviso", t: null };
   return { texto: pendientes ? "No hay nadie a la escucha" : "Sin conectar", tono: pendientes ? "aviso" : "apagado", t: null };
@@ -49,9 +57,20 @@ export function decirEstado({ estado, desde }, { ahora, paso = null, pendientes 
 /** Lo que ha pasado desde la última vez: `{ respuestas, versiones }`. La primera vez no hay novedades. */
 export function novedades(antes, entradas) {
   if (!antes) return { respuestas: [], versiones: [] };
+  const ideas = new Set(entradas.filter((e) => e.de === "idea").map((e) => e.id)); // se eligen, no se abren solas
   return {
     respuestas: entradas.filter((e) => e.de === "agente" && !antes.has(e.id)),
-    versiones: entradas.filter((e) => e.de === "paso" && e.estado === "hecho" && e.documento_id && HACE.has(e.herramienta) && antes.get(e.id) !== "hecho"),
+    versiones: entradas.filter((e) => e.de === "paso" && e.estado === "hecho" && e.documento_id && HACE.has(e.herramienta) && !ideas.has(e.encargo) && antes.get(e.id) !== "hecho"),
   };
 }
 export const huella = (entradas) => new Map(entradas.map((e) => [e.id, e.estado ?? "dicho"]));
+
+/** El encargo que lleva ahora el Claude de Forja (ADR 0056), o null. */
+export const enManos = (entradas) => entradas.findLast((e) => e.motor && e.estado === "en_ello" && !e.con_otro && (e.de === "persona" || e.de === "idea")) ?? null;
+/** Lo que se dice de una idea mientras se hace y al acabar. */
+export function decirIdea(idea, vivo) {
+  if (idea.estado === "fallo") return idea.mensaje ?? "No salió"; if (idea.estado === "parado") return "Parada";
+  if (idea.estado === "hecho") return idea.documento ? "" : (idea.mensaje ?? "No hizo ninguna pieza");
+  const paso = idea.pasos.findLast((p) => p.estado === "en_marcha"); if (paso) return paso.texto;
+  return vivo?.fase === "escribiendo" ? `Dibujando, ${vivo.lineas ?? 0} ${vivo.lineas === 1 ? "línea" : "líneas"}` : idea.documento ? "Mejorándola" : "Pensando";
+}

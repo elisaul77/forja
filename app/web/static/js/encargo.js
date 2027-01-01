@@ -1,11 +1,15 @@
 // Forja — pedirle algo al agente desde un formulario y contar cómo va (ADR 0054). El encargo espera en
 // Forja a que el agente lo recoja con `esperar_indicacion`; lo que conteste sale donde se pidió.
+import { cabecerasConClave } from "./api.js?v=20261208";
+
 export const ESPERA_DEL_AGENTE = "Esperando a tu agente. Si no está a la escucha, dile en Claude: «quédate a la escucha en Forja».";
 const pausa = (ms) => new Promise((si) => setTimeout(si, ms));
 
 /** Deja el encargo y va contando: `alCambiar({ dice, hecho, documento })`. Devuelve cómo dejar de mirar. */
 export async function pedirAlAgente({ texto, sobre, documento = null, pieza = null }, alCambiar) {
-  const r = await fetch("/agente/encargo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto, sobre, documento_id: documento, pieza_id: pieza }) });
+  const json = { "Content-Type": "application/json" }; const manda = (headers) => fetch("/agente/encargo", { method: "POST", headers, body: JSON.stringify({ texto, sobre, documento_id: documento, pieza_id: pieza }) });
+  let r = await manda(json);
+  if (r.status === 401) r = await manda(await cabecerasConClave("Vas a usar tu cuenta de Claude desde este navegador", json)); // ADR 0056
   if (!r.ok) throw new Error(`el servidor respondió ${r.status}`);
   const { id } = await r.json(); let sigue = true;
   void (async () => {

@@ -21,7 +21,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 import auth
@@ -89,6 +89,66 @@ def _en_ello() -> dict[str, Any] | None:
     return next((e for e in reversed(_todas()) if e["de"] == "persona" and e["estado"] == "en_ello"), None)
 
 
+# ------------------------------------------------------------ el Claude de Forja (ADR 0056)
+def sigue_vivo() -> None:
+    global _actividad_t
+    _actividad_t = time.monotonic()
+
+
+def escuchado() -> None:
+    global _escucha_t
+    _escucha_t = time.monotonic()
+
+
+def de_motor(clave: str) -> dict[str, Any]:
+    """Con el cerrojo cogido: el encargo, o la idea, que lleva el motor."""
+    e = next((x for x in reversed(_todas()) if x["id"] == clave and x["de"] in ("persona", "idea")), None)
+    if e is None:
+        raise HTTPException(404, "ese encargo ya no existe")
+    return e
+
+
+CAMBIAN = frozenset({"ejecutar_script", "parametros", "restaurar", "abrir_archivo"})
+
+
+def ultima_pieza(clave: str) -> str | None:
+    """La pieza que dejó ese encargo, o lo que tocó al responderlo."""
+    return next((p["documento_id"] for p in reversed(_todas()) if p["de"] == "paso" and p.get("encargo") == clave and p["estado"] == "hecho"
+                 and p["herramienta"] in CAMBIAN and p.get("documento_id")), None)
+
+
+def por_elegir(doc: str) -> bool:
+    """¿Es de una de las ideas que se están haciendo a la vez? Esas no se abren solas."""
+    with _lock:
+        ideas = {e["id"] for e in _todas() if e["de"] == "idea" and e["estado"] == "en_ello"}
+        return bool(ideas) and any(p["de"] == "paso" and p.get("encargo") in ideas and p.get("documento_id") == doc for p in _todas())
+
+
+def cerrar_pasos(clave: str) -> None:
+    for p in _todas():
+        if p["de"] == "paso" and p.get("encargo") == clave and p["estado"] == "en_marcha":
+            p |= {"estado": "cortado", "fin": time.time()}
+
+
+def hablar(e: dict[str, Any], texto: str, *, hecho: bool, documento_id: str | None = None, con: dict[str, Any] | None = None,
+           fallo: str | None = None, parado: bool = False) -> None:
+    """Con el cerrojo cogido: lo que dice el agente, a la conversación."""
+    sigue_vivo()
+    e |= {"estado": "hecho" if hecho else "en_ello", "mensaje": texto}
+    if documento_id:
+        e["hecho_id"] = documento_id
+    if hecho:
+        # Lo que se le dijo a mitad del trabajo («los cuernos más largos») queda contestado con esto mismo.
+        for otro in _todas():
+            if otro["de"] == "persona" and otro["estado"] == "en_ello" and otro is not e:
+                otro |= {"estado": "hecho", "mensaje": texto}
+                if documento_id:
+                    otro["hecho_id"] = documento_id
+    entrada = {"id": uuid.uuid4().hex[:12], "de": "agente", "texto": texto, "encargo": e["id"], "sobre": e["sobre"],
+               "documento_id": documento_id, "hecho": hecho, "t": time.time()}
+    _todas().append(entrada | {k: v for k, v in (("con", con), ("fallo", fallo), ("parado", parado)) if v})
+
+
 def olvidar_todo() -> None:
     """Para las pruebas y para «Vaciar»."""
     global _entradas, _escucha_t, _actividad_t
@@ -105,9 +165,19 @@ class _EncargoBody(BaseModel):
     documento_id: str | None = Field(default=None, max_length=128, pattern=_ID)
     # Lo que ya se diseñó para él, si se pide un cambio.
     pieza_id: str | None = Field(default=None, max_length=128, pattern=_ID)
+    # Tres diseños a la vez para elegir uno (ADR 0056).
+    ideas: Literal[3] | None = None
 
 
-@router.post("/agente/encargo", dependencies=[Depends(origen.solo_desde_forja)])
+def quien_puede_pedir(request: Request) -> None:
+    """Con el Claude de Forja (ADR 0056) un encargo gasta la cuenta de alguien: hace falta la clave."""
+    import claude_dentro  # importa este módulo
+
+    if claude_dentro.instalado():
+        auth.requiere_token(request, request.headers.get("x-forja-token"))
+
+
+@router.post("/agente/encargo", dependencies=[Depends(origen.solo_desde_forja), Depends(quien_puede_pedir)])
 def dejar_encargo(body: _EncargoBody) -> dict[str, str]:
     texto = "\n".join(" ".join(linea.split()) for linea in body.texto.strip().splitlines()).strip()
     if not texto:
@@ -119,7 +189,8 @@ def dejar_encargo(body: _EncargoBody) -> dict[str, str]:
             entradas.remove(viejo)
         clave = uuid.uuid4().hex[:12]
         entradas.append({"id": clave, "de": "persona", "texto": texto, "sobre": body.sobre, "documento_id": body.documento_id,
-                         "pieza_id": body.pieza_id, "estado": "pendiente", "mensaje": None, "t": time.time()})
+                         "pieza_id": body.pieza_id, "estado": "pendiente", "mensaje": None, "t": time.time(),
+                         **({"ideas": body.ideas} if body.ideas else {})})
         _cambio()
     return {"id": clave}
 
@@ -138,7 +209,7 @@ def recoger() -> list[dict[str, Any]]:
     """Los que nadie ha recogido todavía. Leerlos los da por recogidos."""
     global _actividad_t
     with _lock:
-        nuevos = [e for e in _todas() if e["de"] == "persona" and e["estado"] == "pendiente"]
+        nuevos = [e for e in _todas() if e["de"] == "persona" and e["estado"] == "pendiente" and not e.get("ideas")]
         for e in nuevos:
             e["estado"] = "en_ello"
         if nuevos:
@@ -163,7 +234,7 @@ async def escuchar(espera: float = Query(default=50.0, ge=0, le=55)) -> dict[str
     while True:
         _escucha_t = time.monotonic()
         with _lock:
-            n = sum(e["de"] == "persona" and e["estado"] == "pendiente" for e in _todas())
+            n = sum(e["de"] == "persona" and e["estado"] == "pendiente" and not e.get("ideas") for e in _todas())
         if n or time.monotonic() >= limite:
             return {"pendientes": n}
         await asyncio.sleep(0.5)
@@ -177,22 +248,8 @@ class _RespuestaBody(BaseModel):
 
 @router.post("/agente/encargo/{clave}/respuesta", dependencies=[Depends(auth.requiere_token)])
 def responder_encargo(clave: str, body: _RespuestaBody) -> dict[str, bool]:
-    global _actividad_t
     with _lock:
-        e = _buscar(clave)
-        _actividad_t = time.monotonic()
-        e |= {"estado": "hecho" if body.hecho else "en_ello", "mensaje": body.mensaje.strip()}
-        if body.documento_id:
-            e["hecho_id"] = body.documento_id
-        if body.hecho:
-            # Lo que se le dijo a mitad del trabajo («los cuernos más largos») queda contestado con esto mismo.
-            for otro in _todas():
-                if otro["de"] == "persona" and otro["estado"] == "en_ello" and otro is not e:
-                    otro |= {"estado": "hecho", "mensaje": e["mensaje"]}
-                    if body.documento_id:
-                        otro["hecho_id"] = body.documento_id
-        _todas().append({"id": uuid.uuid4().hex[:12], "de": "agente", "texto": body.mensaje.strip(), "encargo": clave,
-                         "sobre": e["sobre"], "documento_id": body.documento_id, "hecho": body.hecho, "t": time.time()})
+        hablar(_buscar(clave), body.mensaje.strip(), hecho=body.hecho, documento_id=body.documento_id)
         _cambio()
     return {"ok": True}
 
@@ -206,6 +263,8 @@ class _PasoBody(BaseModel):
     documento_id: str | None = Field(default=None, max_length=128)
     # Si la persona ha escrito algo mientras tanto, se lo lleva quien cierra el paso.
     recoger: bool = False
+    # Quién lo da, si se sabe: con tres Claudes a la vez no vale «el último encargo».
+    encargo: str | None = Field(default=None, max_length=12, pattern=r"^[0-9a-f]{12}$")
 
 
 @router.post("/agente/paso", dependencies=[Depends(auth.requiere_token)])
@@ -217,7 +276,7 @@ def anotar_paso(body: _PasoBody) -> dict[str, Any]:
         _actividad_t = time.monotonic()
         if body.herramienta == "esperar_indicacion":
             _escucha_t = _actividad_t
-        encargo = _en_ello()
+        encargo = next((e for e in reversed(_todas()) if e["id"] == body.encargo and e["de"] in ("persona", "idea")), None) if body.encargo else _en_ello()
         clave = body.id
         paso = next((p for p in reversed(_todas()) if p["id"] == clave and p["de"] == "paso"), None) if clave else None
         if paso is not None:
@@ -234,7 +293,7 @@ def anotar_paso(body: _PasoBody) -> dict[str, Any]:
             _cambio()
         respuesta: dict[str, Any] = {"id": clave}
         # Solo a quien ya está en una conversación: otra sesión que use Forja para lo suyo no se los lleva.
-        if body.recoger and encargo is not None:
+        if body.recoger and encargo is not None and encargo["de"] == "persona":
             nuevos = recoger()
             if nuevos:
                 respuesta["encargos"] = nuevos
@@ -273,5 +332,9 @@ def leer_charla(rev: int | None = Query(default=None)) -> dict[str, Any]:
 
 @router.post("/agente/charla/vaciar", dependencies=[Depends(origen.solo_desde_forja)])
 def vaciar_charla() -> dict[str, bool]:
+    import claude_dentro  # importa este módulo
+
+    claude_dentro.parar(claude_dentro._PararBody())
+    claude_dentro.olvidar_sesion()
     olvidar_todo()
     return {"ok": True}

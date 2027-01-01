@@ -39,9 +39,14 @@ TIPOS = frozenset({
     "ensamble_actualizado",
     "senal_agente",
     "charla",
+    "agente_claude",
+    "agente_vivo",
     "objeto_escaneado",
     "resincronizar",
 })
+
+# Varios por segundo mientras Claude escribe (ADR 0056): solo importa el último.
+EFIMEROS = frozenset({"agente_vivo"})
 
 # Un evento con nombre, no un comentario: la página lo ve y sabe que la conexión sigue viva (ADR 0055).
 LATIDO = "event: latido\ndata: {}\n\n"
@@ -61,6 +66,8 @@ class _Suscriptor:
 
     def poner(self, evento: dict[str, Any]) -> None:
         """Runs on the subscriber's own loop: last-wins on overflow."""
+        if evento["tipo"] in EFIMEROS and self.cola.qsize() >= 4:
+            return  # quien va lento se salta fotogramas, no avisos
         if self.cola.full():
             while not self.cola.empty():
                 self.cola.get_nowait()

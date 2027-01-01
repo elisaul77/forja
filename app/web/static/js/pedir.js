@@ -12,7 +12,7 @@ const IDEAS = {
 let dialogo = null; let ahora = null;
 
 /** `objeto`: `{ id, nombre }` de algo ya escaneado (o de cualquier pieza abierta) al que hacerle algo. */
-export function pedirDiseno({ para = "libre", objeto = null, aMedida, hablar }) {
+export function pedirDiseno({ para = "libre", objeto = null, aMedida, hablar, tresIdeas = false }) {
   dialogo ??= document.body.appendChild(el("dialog", "fj-dialogo fj-pedir", null, { "aria-label": "Pedir un diseño" }));
   let texto = "";
   const cerrar = () => dialogo.close(); dialogo.onclose = () => { ahora = null; }; dialogo.onclick = (e) => { if (e.target === dialogo) cerrar(); };
@@ -43,10 +43,10 @@ export function pedirDiseno({ para = "libre", objeto = null, aMedida, hablar }) 
   function formulario() {
     const f = el("form", "fj-pedir__form"); const campo = el("textarea", "fj-input", null, { rows: "3", maxlength: "600", "aria-label": "Qué quieres", placeholder: IDEAS[para][0] }); campo.value = texto; campo.addEventListener("input", () => { texto = campo.value; });
     const ideas = el("div", "fj-pedir__ideas"); ideas.append(...IDEAS[para].map((x) => boton(x, "fj-btn", () => { texto = campo.value = x; campo.focus(); })));
-    const nota = el("p", "fj-medida__nota", "Se abre la conversación con tu agente: ves cada paso y la pieza según la hace."); const pie = el("div", "fj-dialogo__acciones"); const enviar = el("button", "fj-btn fj-btn--primary", "Pedir", { type: "submit" }); pie.append(boton("Cerrar", "fj-btn", cerrar), enviar); f.append(campo, ideas, nota, pie);
+    const nota = el("p", "fj-medida__nota", "Se abre la conversación con tu agente: ves cada paso y la pieza según la hace."); const pie = el("div", "fj-dialogo__acciones"); const enviar = el("button", "fj-btn fj-btn--primary", "Pedir", { type: "submit" }); pie.append(boton("Cerrar", "fj-btn", cerrar)); let ideasDe = 1; if (tresIdeas) { const tres = el("button", "fj-btn", "Ver tres ideas", { type: "submit", title: "Tres diseños a la vez, para que elijas. Gasta como tres encargos." }); tres.addEventListener("click", () => { ideasDe = 3; }); pie.append(tres); } enviar.addEventListener("click", () => { ideasDe = 1; }); pie.append(enviar); f.append(campo, ideas, nota, pie);
     f.addEventListener("submit", (e) => {
       e.preventDefault(); const dicho = campo.value.trim(); if (!dicho) { campo.focus(); return; } cerrar();
-      void hablar(dicho, para === "objeto" ? { sobre: "objeto", documento: objeto.id, etiqueta: `Para «${objeto.nombre.replace(/\.(stl|step|stp)$/i, "")}»` } : { sobre: "libre", etiqueta: "Una pieza nueva" });
+      void hablar(dicho, para === "objeto" ? { sobre: "objeto", documento: objeto.id, etiqueta: `Para «${objeto.nombre.replace(/\.(stl|step|stp)$/i, "")}»` } : { sobre: "libre", etiqueta: "Una pieza nueva" }, { ideas: ideasDe === 3 });
     });
     queueMicrotask(() => campo.focus()); return f;
   }

@@ -94,3 +94,14 @@ body:not([data-paso="inicio"]) #cabeza strong { display: none; }
   #mandos { left: auto; width: min(430px, 62vw); }
 }
 @media (prefers-reduced-motion: reduce) { #aro, #aro line, #espejo { transition: none; } [data-paso="midiendo"] #aro { animation: none; } .destello { display: none; } }
+
+/* La clave de Forja (ADR 0056: pedir un diseño gasta la cuenta de alguien) */
+dialog.fj-dialogo { width: min(26rem, calc(100vw - 32px)); padding: 22px; color: var(--tinta); background: #1c1917; border: 1px solid var(--borde); border-radius: 18px; }
+dialog.fj-dialogo::backdrop { background: rgba(0, 0, 0, .6); }
+.fj-dialogo__form { display: grid; gap: 14px; }
+.fj-dialogo__form h3 { margin: 0; font-size: 22px; letter-spacing: -.015em; }
+.fj-dialogo__form p { margin: 0; color: var(--tenue); font-size: 15px; }
+.fj-dialogo__form input { width: 100%; min-height: 50px; padding: 0 14px; color: var(--tinta); background: var(--fondo); border: 1px solid var(--borde); border-radius: 12px; font: inherit; }
+.fj-dialogo__acciones { display: flex; gap: 10px; }
+.fj-dialogo__acciones button { flex: 1; }
+.fj-dialogo__acciones .fj-btn--primary { background: var(--brasa); border-color: transparent; color: #1a0d00; }

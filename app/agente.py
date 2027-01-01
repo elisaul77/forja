@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 import assemblies
 import auth
 import cabeza_viva
+import charla
 import objeto_real
 import origen
 import design_geometry as geo
@@ -167,6 +168,9 @@ def enviar_senal(body: _SenalBody) -> dict[str, Any]:
         raise HTTPException(422, f"pieza desconocida: {body.pieza}")
     if body.pieza is None and body.vista is None and body.probar is None and not (body.mensaje or "").strip():
         raise HTTPException(422, "indica al menos una pieza, una vista o un mensaje")
+    if charla.por_elegir(body.documento_id):
+        return {"enviada": False, "visor_abierto": True, "vista": False,
+                "aviso": "es una de varias ideas entre las que la persona va a elegir: ya ve su foto, no hace falta enseñársela"}
     with _lock:
         _senal = {
             "n": uuid.uuid4().hex[:12],

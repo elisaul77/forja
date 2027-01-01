@@ -71,3 +71,93 @@
 
 @media (max-width: 900px) { :root.con-charla { --charla: 0px; } .fj-charla { width: min(100vw, 460px); z-index: 60; box-shadow: var(--fj-shadow-lg); } }
 @media (prefers-reduced-motion: reduce) { .fj-turno, .fj-paso::before, .fj-charla__punto { animation: none !important; } }
+
+/* ---------------- El Claude de Forja (ADR 0056) ---------------- */
+.fj-charla__form { position: relative; }
+.fj-charla__pie { justify-content: flex-start; gap: var(--fj-space-1); }
+.fj-charla__pie > .fj-btn { margin-left: auto; min-width: 5.5rem; justify-content: center; }
+:is(.fj-quien__abre, .fj-charla__tres) { min-height: 32px; padding: 0 var(--fj-space-2); border: 0; border-radius: var(--fj-r-md); background: none; color: var(--fj-ink-3); font: inherit; font-size: var(--fj-text-sm); cursor: pointer; white-space: nowrap; }
+.fj-quien__abre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fj-quien__abre::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 2px 3px 7px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg) translate(-1px, 2px); }
+:is(.fj-quien__abre, .fj-charla__tres):hover, .fj-quien__abre[aria-expanded="true"] { background: var(--fj-surface); color: var(--fj-ink-1); }
+.fj-charla__tres[aria-pressed="true"] { background: var(--fj-accent-soft); color: var(--fj-accent); }
+:is(.fj-quien__abre, .fj-charla__tres)[hidden] { display: none; }
+
+.fj-quien { position: absolute; z-index: 2; inset: auto -1px calc(100% + var(--fj-space-2)); display: grid; gap: var(--fj-space-4); max-height: min(70vh, 560px); padding: var(--fj-space-3); overflow-y: auto; border: 1px solid var(--fj-line-strong); border-radius: var(--fj-r-lg); background: var(--fj-surface); box-shadow: var(--fj-shadow-lg); font-size: var(--fj-text-sm); animation: fj-sube 160ms var(--fj-ease); }
+.fj-quien[hidden] { display: none; }
+@keyframes fj-sube { from { opacity: 0; transform: translateY(6px); } }
+.fj-quien__lista { display: grid; gap: 1px; }
+.fj-quien__fila { position: relative; display: grid; gap: 1px; padding: var(--fj-space-2) var(--fj-space-3) var(--fj-space-2) 34px; border: 0; border-radius: var(--fj-r-md); background: none; color: var(--fj-ink-2); font: inherit; text-align: left; cursor: pointer; }
+.fj-quien__fila::before { content: ""; position: absolute; left: 11px; top: calc(var(--fj-space-2) + .28em); width: 12px; height: 12px; border: 1.5px solid var(--fj-ink-4); border-radius: 50%; }
+.fj-quien__fila:hover { background: var(--fj-toque); }
+.fj-quien__fila[aria-checked="true"] { color: var(--fj-ink-1); }
+.fj-quien__fila[aria-checked="true"]::before { border-color: var(--fj-accent); background: radial-gradient(circle, var(--fj-accent) 0 3px, transparent 3.6px); }
+.fj-quien__nota { color: var(--fj-ink-3); text-wrap: pretty; }
+.fj-quien__mas { justify-self: start; min-height: 30px; margin-left: 34px; padding: 0; border: 0; background: none; color: var(--fj-ink-3); font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--fj-line-strong); text-underline-offset: 3px; }
+.fj-quien__mas:hover { color: var(--fj-ink-1); }
+.fj-quien__esfuerzo { display: grid; gap: var(--fj-space-2); padding: 0 var(--fj-space-3); }
+.fj-quien__esfuerzo > span:first-child { display: flex; justify-content: space-between; color: var(--fj-ink-3); }
+.fj-quien__esfuerzo output { color: var(--fj-ink-1); font-weight: 600; }
+.fj-quien__esfuerzo input { width: 100%; margin: 0; accent-color: var(--fj-accent); }
+.fj-quien__puntos { display: flex; justify-content: space-between; margin-top: -4px; padding: 0 7px; }
+.fj-quien__puntos i { width: 2px; height: 5px; background: var(--fj-line-strong); }
+.fj-quien__uso { display: grid; gap: var(--fj-space-1); margin: 0; padding: var(--fj-space-3) var(--fj-space-3) 0; border-top: 1px solid var(--fj-line); }
+.fj-quien__uso dt { display: flex; justify-content: space-between; color: var(--fj-ink-2); }
+.fj-quien__uso dt span:last-child { font-variant-numeric: tabular-nums; }
+.fj-quien__uso dd { display: grid; gap: 3px; margin: 0 0 var(--fj-space-2); color: var(--fj-ink-4); font-size: var(--fj-text-xs); }
+.fj-quien__barra { height: 3px; border-radius: 2px; background: linear-gradient(var(--fj-ink-2) 0 0) 0 / calc(var(--parte) * 100%) 100% no-repeat var(--fj-line); }
+.es-justo .fj-quien__barra { background-image: linear-gradient(var(--fj-warn) 0 0); }
+.fj-quien footer { display: flex; align-items: center; justify-content: space-between; gap: var(--fj-space-3); padding: var(--fj-space-2) 0 0 var(--fj-space-3); border-top: 1px solid var(--fj-line); }
+.fj-quien footer > div { display: grid; min-width: 0; color: var(--fj-ink-3); }
+.fj-quien footer > div span:last-child { color: var(--fj-ink-4); font-size: var(--fj-text-xs); }
+.fj-quien footer .fj-btn { flex: none; font-size: var(--fj-text-sm); }
+
+/* Lo que hace en este instante */
+.fj-vivo { display: grid; gap: var(--fj-space-2); }
+.fj-vivo [hidden] { display: none; }
+.fj-vivo__habla { margin: 0; color: var(--fj-ink-2); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fj-vivo__habla::after { content: ""; display: inline-block; width: .5em; height: 1em; margin-left: 2px; vertical-align: -.12em; background: var(--fj-accent); animation: fj-cursor 1s steps(2, jump-none) infinite; }
+@keyframes fj-cursor { to { opacity: 0; } }
+.fj-vivo__piensa { margin: 0 0 0 20px; color: var(--fj-ink-4); font-size: var(--fj-text-sm); font-style: italic; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; transition: opacity 200ms var(--fj-ease); }
+:is(.fj-vivo__codigo, .fj-idea__trazo) { margin: 0; overflow: hidden; color: var(--fj-ink-3); font: 12px/1.55 var(--fj-mono); white-space: pre; -webkit-mask: linear-gradient(transparent, #000 62%); mask: linear-gradient(transparent, #000 62%); }
+.fj-vivo__codigo { display: flex; flex-direction: column; justify-content: flex-end; height: calc(9 * 1.55 * 12px); margin-left: 20px; }
+.fj-turno__con { margin: var(--fj-space-2) 0 0 !important; color: var(--fj-ink-4); font-size: var(--fj-text-xs); }
+.fj-vivo .fj-turno__con { margin-left: 20px !important; }
+.fj-turno__arreglo { display: flex; flex-wrap: wrap; gap: var(--fj-space-2); margin-top: var(--fj-space-3); }
+.fj-charla__avance { width: 100%; height: 4px; margin-top: var(--fj-space-4); border: 0; border-radius: 2px; overflow: hidden; appearance: none; background: var(--fj-line); }
+.fj-charla__avance::-webkit-progress-bar { background: var(--fj-line); }
+.fj-charla__avance::-webkit-progress-value { background: var(--fj-accent); transition: width 600ms linear; }
+.fj-charla__avance::-moz-progress-bar { background: var(--fj-accent); }
+.fj-charla__ayuda > .fj-btn { margin-top: var(--fj-space-4); }
+.fj-charla__orden { display: flex; align-items: center; gap: var(--fj-space-2); margin-top: var(--fj-space-3); font-size: var(--fj-text-sm); }
+
+/* Tres ideas */
+.fj-turno--ideas { display: grid; gap: var(--fj-space-5); }
+.fj-idea { display: grid; gap: var(--fj-space-2); transition: opacity 240ms var(--fj-ease); }
+.fj-idea__foto { position: relative; width: 100%; aspect-ratio: 640 / 460; padding: 0; border: 0; border-radius: var(--fj-r-lg); overflow: hidden; background: var(--fj-sunk); cursor: pointer; }
+.fj-idea__foto:disabled { cursor: default; }
+.fj-idea__foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 320ms var(--fj-ease); }
+.fj-idea.es-lista .fj-idea__foto img { opacity: 1; }
+.fj-idea__trazo { position: absolute; inset: auto var(--fj-space-4) var(--fj-space-3); text-align: left; }
+.fj-idea__trazo[hidden] { display: none; }
+.fj-idea__pie { display: flex; align-items: center; justify-content: space-between; gap: var(--fj-space-3); }
+.fj-idea__pie > div { min-width: 0; }
+.fj-idea__pie .fj-btn { flex: none; }
+.fj-idea h3 { margin: 0; font-size: var(--fj-text-base); font-weight: 600; }
+.fj-idea .fj-idea__dice { color: var(--fj-ink-3); font-size: var(--fj-text-sm); }
+.fj-idea[data-estado="en_ello"] .fj-idea__dice { color: var(--fj-accent); }
+.fj-idea[data-estado="fallo"] .fj-idea__dice { color: var(--fj-warn); }
+.fj-idea.es-elegida .fj-idea__foto { outline: 2px solid var(--fj-accent); outline-offset: 2px; }
+.fj-idea.es-otra:not(:hover, :focus-within) { opacity: .5; }
+
+/* La cuenta */
+.fj-cuenta { width: min(30rem, calc(100vw - 32px)); }
+.fj-cuenta__form { display: grid; gap: var(--fj-space-4); }
+.fj-cuenta h2 { margin: 0; font-size: var(--fj-text-lg); font-weight: 620; letter-spacing: -.015em; }
+.fj-cuenta p { margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-sm); text-wrap: pretty; }
+.fj-cuenta__pasos { display: grid; gap: var(--fj-space-4); margin: 0; padding-left: 1.3em; }
+.fj-cuenta__pasos li > span { display: block; margin-bottom: var(--fj-space-2); }
+.fj-cuenta__pasos .fj-input { width: 100%; }
+.fj-cuenta [aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.fj-cuenta .fj-cuenta__aviso.es-mal { color: var(--fj-warn); }
+@media (prefers-reduced-motion: reduce) { .fj-quien, .fj-vivo__habla::after { animation: none; } }

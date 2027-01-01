@@ -41,6 +41,8 @@ from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
 import auth
+import claude_dentro
+from mcp_server import client
 from mcp_server.server import crear_servidor
 
 
@@ -85,8 +87,11 @@ class AppMcpHttp:
             return
         # Headers only: the browser-session cookie is never a credential here (ADR 0039).
         cliente = scope.get("client")
-        veredicto = auth.verificar_clave(
-            _token_de_cabeceras(Headers(scope=scope)), cliente[0] if cliente else "?", auth.limitador_agente
+        cabeceras = Headers(scope=scope)
+        llave = _token_de_cabeceras(cabeceras)
+        # ADR 0056: el Claude de Forja trae su propia llave y dice qué encargo lleva.
+        veredicto = auth.Veredicto(ok=True) if claude_dentro.es_su_llave(llave) else auth.verificar_clave(
+            llave, cliente[0] if cliente else "?", auth.limitador_agente
         )
         if veredicto.espera is not None:
             respuesta = JSONResponse(
@@ -107,7 +112,12 @@ class AppMcpHttp:
         if self._servidor is None:
             await JSONResponse({"detail": "MCP no iniciado"}, status_code=503)(scope, receive, send)
             return
-        await self._servidor.session_manager.handle_request(scope, receive, send)
+        encargo = cabeceras.get("x-forja-encargo")
+        marca = client.ENCARGO.set(encargo if encargo and claude_dentro._ENCARGO.match(encargo) else None)
+        try:
+            await self._servidor.session_manager.handle_request(scope, receive, send)
+        finally:
+            client.ENCARGO.reset(marca)
 
 
 app_mcp_http = AppMcpHttp()

@@ -14,6 +14,17 @@ x-sandbox: &sandbox
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
 
+# El Claude de Forja y su portero (ADR 0056): la misma imagen, sin privilegios.
+x-del-agente: &del-agente
+  image: forja-forja:latest
+  pull_policy: never
+  working_dir: /app
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
 services:
   forja:
     build:
@@ -27,6 +38,8 @@ services:
       FORJA_MAX_UPLOAD_MB: "100"
       # Base URL the host's OrcaSlicer uses to download exports (MCP `exportar` links).
       FORJA_PUBLIC_URL: "http://localhost:8710"
+      # ADR 0056: dónde se guarda la llave del Claude de Forja (se crea sola).
+      FORJA_LLAVE_MOTOR: "/run/agente/llave"
     # The read-only local-service bridges dial the host under this name
     # (suspension-sim :8683, Blender :9877, kybercore :8100); without the
     # mapping it does not resolve inside the container. User scripts never
@@ -51,6 +64,8 @@ services:
       # server-only secret (0400, uid 1000), moved there once by entrypoint.sh.
       - staging:/staging
       - secretos:/run/secrets
+      # ADR 0056: la llave del Claude de Forja (otra que la de Forja; solo abre /mcp y /motor).
+      - llave_agente:/run/agente
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/salud', timeout=4)"]
       interval: 30s
@@ -171,6 +186,47 @@ services:
     environment:
       FORJA_SANDBOX_SOCKET: /staging/ejecutor-t4/ejecutor.sock
 
+  # El Claude de Forja (ADR 0056): Claude Code limpio y siempre al día. No ve los
+  # documentos, ni la clave de Forja, ni la carpeta de Claude del anfitrión, y no
+  # abre puertos: pregunta a Forja y solo puede usar sus herramientas.
+  forja-agente:
+    <<: *del-agente
+    container_name: forja-agente
+    entrypoint: ["python", "-P", "-m", "claude_motor.motor"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      FORJA_URL: "http://forja:8000"
+    volumes:
+      - agente:/motor
+      - llave_agente:/run/agente:ro
+      - permiso_prestado:/prestada:ro
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    # Tres Claudes a la vez («Tres ideas») caben de sobra.
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: 2.0
+    pids_limit: 512
+    depends_on: [forja]
+
+  # Presta al Claude de Forja la sesión de Claude de este equipo: solo el permiso de
+  # unas horas, nunca la llave que la renueva. Sin red. Sin FORJA_CLAUDE_DIR no hay
+  # nada que prestar y la cuenta se conecta desde la página.
+  forja-portero:
+    <<: *del-agente
+    container_name: forja-portero
+    entrypoint: ["python", "-P", "-m", "claude_motor.portero"]
+    network_mode: none
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ${FORJA_CLAUDE_DIR:-./deploy/sin-claude}:/anfitrion:ro
+      - permiso_prestado:/prestada
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
+    pids_limit: 16
+
   # HTTPS para la realidad aumentada del teléfono («En mi espacio»): WebXR
   # solo funciona en contexto seguro. Proxy puro hacia forja, sin datos.
   forja-https:
@@ -188,4 +244,7 @@ volumes:
   staging:
   staging_pruebas:
   secretos:
+  llave_agente:
+  permiso_prestado:
+  agente:
   caddy_data:
