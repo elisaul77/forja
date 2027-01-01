@@ -7,6 +7,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+## [0.3.3] - 2027-01-01
+
 ### Destacado
 
 - **Tus diseños cobran vida solos.** Si una pieza tiene posturas, como el T‑Rex que se cierra en un huevo, «Dar vida» va de una a otra, la hace caminar y te deja cogerla en cualquier momento.
