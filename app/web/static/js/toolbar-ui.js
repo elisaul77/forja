@@ -4,7 +4,6 @@
 // toolbar.js. Los textos se escriben solo con textContent.
 import { costumbres } from "./costumbres.js?v=20261208";
 import { abrirDialogoEspacio } from "./ar-qr.js?v=20261208";
-import { dejarEncargo } from "./agente.js?v=20261208";
 import { PESTANAS, ACCIONES } from "./toolbar-actions.js?v=20261208";
 import {
   estadoAccion, tooltipLineas, filtrarPaleta, claveDesdeEvento, debeIgnorarAtajo, buscarPorAtajo,
@@ -305,14 +304,9 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       pedirCambioPieza(entrada, entrada.viewer.selectedPiece);
       mostrar("Describe el cambio en Indicaciones; quedará ligado a la pieza seleccionada.");
     },
-    // Encargo ya redactado para el agente: una indicación más, que él recoge
-    // con `esperar_indicacion` (o cuando se le pida revisar Forja).
-    async encargo(texto, lugar = null) {
-      const entrada = requerirEntrada();
-      await dejarEncargo(entrada.ficha.id, texto, lugar);
-      tabs.abrirPanel("design");
-      mostrar("Encargo guardado en Indicaciones. Claude lo recoge si está a la escucha, o cuando le pidas revisar Forja.");
-    },
+    // Encargo ya redactado para el agente: va a la conversación de esta pieza, que es donde lee y contesta.
+    async encargo(texto) { requerirEntrada(); await tabs.encargar(texto); },
+    conversar() { requerirEntrada(); tabs.hablar(); },
     elegirCara: (fn) => armarCara(fn),
     // Cancela por el estado de la pestaña: picking, modo de nota y de pizarra, y selección.
     cancelar() {
@@ -664,7 +658,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       item.addEventListener("click", () => {
         paleta.close();
         if (pedible) {
-          contexto.encargo(`${accion.etiqueta}: ${accion.tooltip}`).catch((error) => mostrar(`No se pudo guardar el encargo: ${error.message}`, true));
+          contexto.encargo(`${accion.etiqueta}: ${accion.tooltip}`).catch((error) => mostrar(`No se pudo enviar a Claude: ${error.message}`, true));
           return;
         }
         ejecutarAccion(accion);

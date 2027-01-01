@@ -2,6 +2,7 @@
 // medida no se ve: tapa lo que queda detrás (las patillas, el aro) y recoge la sombra de la pieza.
 import * as THREE from "three";
 import { vertices } from "./cabeza-core.js?v=20261208";
+import { normalesSuaves } from "./mezcla-malla.js?v=20261208";
 
 /** Un cuarto con ventanas para que el metal tenga algo que reflejar. */
 export function reflejos(renderer, zArriba = false) {
@@ -81,21 +82,5 @@ export class Espejo {
 /** Geometría a partir de triángulos sueltos, con cantos vivos y curvas suaves. */
 export function geometria(posiciones, limite = 0.72) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
-  const n = posiciones.length / 3; const caras = new Float32Array(posiciones.length); const grupos = new Map(); const P = posiciones;
-  for (let i = 0; i < n; i += 3) {
-    const [a, b, c] = [i * 3, i * 3 + 3, i * 3 + 6];
-    const [ux, uy, uz, wx, wy, wz] = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2], P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
-    const [x, y, z] = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx]; const l = Math.hypot(x, y, z) || 1;
-    for (const o of [a, b, c]) { caras[o] = x / l; caras[o + 1] = y / l; caras[o + 2] = z / l; }
-  }
-  const clave = (i) => (Math.round(P[i * 3] * 50) * 73856093) ^ (Math.round(P[i * 3 + 1] * 50) * 19349663) ^ (Math.round(P[i * 3 + 2] * 50) * 83492791);
-  for (let i = 0; i < n; i++) { const k = clave(i); const q = grupos.get(k); if (q) q.push(i); else grupos.set(k, [i]); }
-  const N = new Float32Array(P.length);
-  for (const q of grupos.values()) for (const i of q) {
-    let [x, y, z] = [0, 0, 0]; const o = i * 3;
-    for (const j of q) { const w = j * 3; if (caras[o] * caras[w] + caras[o + 1] * caras[w + 1] + caras[o + 2] * caras[w + 2] > limite) { x += caras[w]; y += caras[w + 1]; z += caras[w + 2]; } }
-    const l = Math.hypot(x, y, z) || 1; N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l;
-  }
-  g.setAttribute("normal", new THREE.BufferAttribute(N, 3));
-  return g;
+  g.setAttribute("normal", new THREE.BufferAttribute(normalesSuaves(posiciones, limite), 3)); return g;
 }

@@ -8,12 +8,12 @@ import { colocar, sitioAuto } from "./medida-core.js?v=20261208";
 
 const traidas = new Map();
 /** Las partes de un documento. `rev` cambia con cada edición: así se vuelve a pedir solo lo que cambió. */
-export async function traerPieza(doc, rev = "") {
-  const clave = `${doc}·${rev}`;
+export async function traerPieza(doc, rev = "", rama = null) {
+  const clave = `${doc}·${rev}·${rama ?? ""}`;
   if (!traidas.has(clave)) {
     const ruta = `/documentos/${encodeURIComponent(doc)}`;
     traidas.set(clave, Promise.all([
-      cargarPaquete(`${ruta}/malla?componentes=true`),
+      cargarPaquete(rama ? `${ruta}/comparar/malla?ref=${encodeURIComponent(rama)}` : `${ruta}/malla?componentes=true`),
       fetch(`${ruta}/materiales`).then((r) => (r.ok ? r.json() : { materiales: {} })).catch(() => ({ materiales: {} })),
     ]).then(([{ piezas }, { materiales }]) => {
       const partes = piezas.map(({ nombre, geometria: g }) => ({ nombre, geometria: geometria(g.getAttribute("position").array), material: materiales?.[nombre] ?? null }));

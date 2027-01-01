@@ -1194,10 +1194,12 @@ def revisar_impresion(id: str, boquilla: float = 0.4, cama: str = "220x220x250")
 
 
 def variantes(id: str, opciones: list[dict[str, Any]], prefijo: str = "variante") -> dict[str, Any]:
-    """Explora 2-4 variantes de un documento parametrico SIN perder la
-    actual: crea una rama por variante, aplica sus `valores`, mide cada una
-    igual (volumen, medidas, problemas FDM) y deja el documento en la rama
-    de partida. `opciones`: `[{nombre, valores: {param: numero}, porque}]`.
-    Devuelve la tabla comparativa; el usuario las ve en Inspeccionar > Ramas
-    y elige. No fusiones ninguna sin que lo pida."""
+    """Explora 2-4 variantes de un documento SIN perder la actual: crea una
+    rama por variante, mide cada una igual (volumen, medidas, problemas FDM)
+    y deja el documento en la rama de partida. `opciones`: `[{nombre, porque,
+    valores: {param: numero}}]` para otras medidas, o `codigo` (script
+    entero) en vez de `valores` para otra forma. Nombres cortos que digan en
+    que destaca («ligera», «alas-grandes») y un `porque` de una frase para el
+    usuario: las ve en la conversacion con su foto y elige una, o mezcla las
+    que solo cambian medidas. No fusiones ninguna sin que lo pida."""
     return client.variantes(id, opciones, prefijo)

@@ -56,6 +56,21 @@ def _impresion(r: dict[str, Any]) -> str | None:
     return None if not isinstance(n, int) else _plural(n, "cosa por mirar", "cosas por mirar") if n else "Lista para imprimir"
 
 
+RAMAS = {"crear": "Abre otra versión", "cambiar": "Cambia de versión", "comparar": "Compara dos versiones",
+         "fusionar": "Junta dos versiones", "traer_pieza": "Trae una pieza de otra versión"}
+
+
+def _variantes(r: dict[str, Any]) -> str | None:
+    n = len(salidas(r))
+    return f"{_plural(n, 'lista', 'listas')} para elegir" if n else "No salió ninguna"
+
+
+def salidas(r: dict[str, Any]) -> list[dict[str, Any]]:
+    """Las variantes que salieron, con lo que la conversación enseña de cada una."""
+    return [{"rama": str(v["rama"])[:64], "porque": str(v.get("porque") or "")[:200] or None, "medidas": v.get("medidas"), "volumen": v.get("volumen")}
+            for v in (r.get("variantes") or []) if isinstance(v, dict) and v.get("rama") and not v.get("error")][:4]
+
+
 # herramienta -> (qué hace, qué salió). Lo que no está aquí solo cuenta como señal de vida.
 PASOS: dict[str, tuple[str | Callable[[dict[str, Any]], str], Callable[[dict[str, Any]], str | None] | None]] = {
     "cabeza": ("Mira las medidas de tu cabeza", lambda r: "Es una cabeza media: aún no te has medido" if r.get("de_muestra") else "Las tuyas"),
@@ -77,7 +92,8 @@ PASOS: dict[str, tuple[str | Callable[[dict[str, Any]], str], Callable[[dict[str
     "parametros": (lambda a: "Ajusta las medidas" if a.get("valores") else "Cambia los colores" if a.get("materiales")
                    else "Lee las medidas", None),
     "ensamble": ("Prepara el movimiento", None),
-    "variantes": ("Prueba variantes", None),
+    "variantes": (lambda a: f"Hace {_plural(len(a.get('opciones') or []), 'variante', 'variantes')}", _variantes),
+    "rama": (lambda a: RAMAS.get(a.get("accion")), None),
     "preparar_candidato": ("Prepara un cambio", None),
     "cupon": ("Prepara una prueba de encaje", None),
     "exportar": ("Exporta la pieza", None),
@@ -107,7 +123,8 @@ def cierre(nombre: str, argumentos: dict[str, Any], r: Any) -> dict[str, Any]:
             detalle = contar(r)
         except Exception:  # noqa: BLE001 - un resultado raro no estropea nada
             detalle = None
-    return {"estado": "hecho", "detalle": detalle[:300] if detalle else None, "documento_id": doc}
+    return {"estado": "hecho", "detalle": detalle[:300] if detalle else None, "documento_id": doc,
+            **({"variantes": salidas(r)} if nombre == "variantes" and isinstance(r, dict) else {})}
 
 
 def contada(nombre: str, f: Callable[..., Any]) -> Callable[..., Any]:

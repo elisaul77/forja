@@ -50,6 +50,10 @@ En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejill
 
 Si el conjunto tiene articulaciones definidas (las tuyas o las que puso el agente), además se despliega solo: Forja busca en qué orden se abre sin que nada choque. Con **Recoger** y la barra lo llevas a cualquier punto, y si algo no llega a su tope te dice con qué tropieza.
 
+**Mezclar** (en la barra de abajo o tecla K) pone tu pieza en el centro de un mapa y sus versiones alrededor. Arrastra el punto y la pieza se transforma; cuando lo sueltas, Forja la fabrica con esas medidas exactas. El color del mapa dice cuánto material lleva cada zona y dónde la pieza no sale. **Quedarme con esta** la guarda como versión nueva sin tocar la tuya. Si aún no tienes versiones, usa las medidas de la pieza llevadas al extremo ([ADR 0062](../../decisions/0062-mezclar-versiones.md)).
+
+¿Quieres versiones de verdad? Pulsa **3 variantes** o pídeselas al agente: salen en la conversación con su foto, y ahí eliges una o pulsas **Mezclarlas**.
+
 **Tu agente** tiene una conversación por diseño: ves la de la pieza que tienes abierta y cambia con ella. Con **+** empiezas otra pieza. Mientras trabaja en una puedes seguir con otra; un punto en su pestaña y en el Almacén te dice si sigue o si ya está ([ADR 0061](../../decisions/0061-una-conversacion-por-diseno.md)).
 
 El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)). Lo que cambió se pone al rojo y se enfría, y un aviso nombra las piezas; **Ver otra vez** lo repite ([ADR 0044](../../decisions/0044-metal-vivo.md)).

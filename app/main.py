@@ -32,6 +32,7 @@ import design_routes
 import enlace
 import eventos
 import notes
+import mezcla
 import novedades
 import objeto_real
 import papelera
@@ -114,6 +115,7 @@ app.include_router(errores_cliente.router)
 app.include_router(enlace.router)
 app.include_router(acceso.router)
 app.include_router(novedades.router)
+app.include_router(mezcla.router)
 
 
 class _OrigenDelCambio:

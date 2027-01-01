@@ -428,11 +428,10 @@ export function montarCintaViva({ tabs, barra }) {
     const claude = tarjetaSimple("fj-futuro--claude", "claude", frase ? "Pedírselo a Claude" : "Otra cosa…",
       frase ? `«${frase}»` : "Dilo con tus palabras", () => {
         if (!frase) { entradaTexto.focus(); return; }
-        const lugar = sel?.punto ? { pieza: sel.pieza, punto: sel.punto } : null;
         const texto = textoEncargo(frase, sel?.punto ? sel : null);
         olvidarFrase();
         cerrar();
-        barra.contexto.encargo(texto, lugar).catch((error) => barra.contexto.mostrar(`No se pudo guardar el encargo: ${error.message}`, true));
+        barra.contexto.encargo(texto).catch((error) => barra.contexto.mostrar(`No se pudo enviar a Claude: ${error.message}`, true));
       });
     if (lectura?.tipo === "encargo") cajas.unshift(claude);
     else if (sel || frase) cajas.push(claude);

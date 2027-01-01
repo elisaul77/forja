@@ -11,7 +11,12 @@ import { decodePieceBundle } from "./piece-data.js?v=20261208";
 export async function cargarPaquete(url) {
   const respuesta = await fetch(url);
   if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-  const { stl, manifest } = decodePieceBundle(await respuesta.arrayBuffer());
+  return { ...leerPaquete(await respuesta.arrayBuffer()), revision: respuesta.headers.get("X-Forja-Revision") };
+}
+
+/** Lo mismo, con el paquete ya en la mano. */
+export function leerPaquete(buffer) {
+  const { stl, manifest } = decodePieceBundle(buffer);
   const completa = new STLLoader().parse(stl);
   const posiciones = completa.getAttribute("position").array;
   const normales = completa.getAttribute("normal").array;
@@ -39,7 +44,7 @@ export async function cargarPaquete(url) {
     };
   });
   completa.dispose();
-  return { piezas, identificadas: manifest?.identificadas === true, revision: respuesta.headers.get("X-Forja-Revision") };
+  return { piezas, identificadas: manifest?.identificadas === true };
 }
 
 /** Caja que envuelve a todas las piezas dadas. */

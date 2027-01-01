@@ -43,29 +43,41 @@ function pintado(lienzo) {
   for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n;
 }
 
-async function hacer(doc, rev, puesta, nombre) {
-  const mallas = []; let direccion = new THREE.Vector3(0.75, -1, 0.42).normalize(); let desde = -Infinity; const { partes } = await traerPieza(doc, rev);
+async function hacer(doc, rev, puesta, nombre, rama) {
+  const mallas = []; let direccion = new THREE.Vector3(0.75, -1, 0.42).normalize(); let desde = -Infinity; const { partes } = await traerPieza(doc, rev, rama);
   if (puesta) {
     const c = await cabezaDeAhora(); const { sitio } = await sitioPara(c.cabeza, doc, rev, nombre);
     for (const { geometria: g, acabado } of await vestir(c.cabeza, { doc, rev, sitio, color: "brasa" })) mallas.push(new THREE.Mesh(g, materialDe(acabado)));
     for (const { geometry: g } of mallas) { g.computeBoundingBox(); desde = Math.min(desde === -Infinity ? Infinity : desde, g.boundingBox.min.z); }
     desde = Math.min(desde, c.cabeza.s.menton[2]) - 25; mallas.push(new THREE.Mesh(c.geometria, new THREE.MeshStandardMaterial({ color: 0xb39a86, roughness: 0.66 }))); direccion = new THREE.Vector3(0.55, -1, 0.1).normalize();
   } else for (const p of partes) mallas.push(new THREE.Mesh(p.geometria, materialDe(acabadoDe(p.material, "brasa"))));
+  const url = await posar(mallas, direccion, desde);
+  for (const m of mallas) { m.material.dispose(); if (puesta) m.geometry.dispose(); }
+  return url;
+}
+async function posar(mallas, direccion, desde = -Infinity) {
   const { renderer, escena, camara } = abrir(); for (const m of mallas) m.frustumCulled = false; escena.add(...mallas); encajar(camara, mallas, direccion, desde);
   // Hay controladores gráficos que, fuera de pantalla, se dejan piezas en algunas pasadas. Nunca pintan de más:
   // de ocho, vale la más completa.
   await renderer.compileAsync(escena, camara); let mejor = -1;
   for (let i = 0; i < 8; i++) { renderer.render(escena, camara); const n = pintado(renderer.domElement); if (n > mejor) { mejor = n; buena.getContext("2d").putImageData(papel.getImageData(0, 0, ANCHO, ALTO), 0, 0); } }
-  const url = buena.toDataURL("image/webp", 0.86);
-  for (const m of mallas) { escena.remove(m); m.material.dispose(); if (puesta) m.geometry.dispose(); }
-  return url;
+  const url = buena.toDataURL("image/webp", 0.86); escena.remove(...mallas); return url;
+}
+
+/** La de unas piezas que aún no son un documento: `[{ geometria, color }]`. */
+export function retratoDe(piezas) {
+  const turno = cola.then(async () => {
+    const mallas = piezas.map((p) => new THREE.Mesh(p.geometria, materialDe({ color: p.color, metal: 0, brillo: 0.38 })));
+    try { return await posar(mallas, new THREE.Vector3(0.75, -1, 0.42).normalize()); } finally { for (const m of mallas) m.material.dispose(); }
+  });
+  cola = turno.catch(() => {}); return turno;
 }
 
 /** La foto, como dirección de imagen. `puesta`: sobre la cabeza que haya medida en este navegador. */
-export function retrato(doc, rev = "", { puesta = false, nombre = "" } = {}) {
-  const clave = `${doc}·${rev}·${puesta}`;
+export function retrato(doc, rev = "", { puesta = false, nombre = "", rama = null } = {}) {
+  const clave = `${doc}·${rev}·${puesta}·${rama ?? ""}`;
   if (!hechos.has(clave)) {
-    const turno = cola.then(() => hacer(doc, rev, puesta, nombre)); cola = turno.catch(() => {}); turno.catch(() => hechos.delete(clave)); hechos.set(clave, turno);
+    const turno = cola.then(() => hacer(doc, rev, puesta, nombre, rama)); cola = turno.catch(() => {}); turno.catch(() => hechos.delete(clave)); hechos.set(clave, turno);
     while (hechos.size > 90) hechos.delete(hechos.keys().next().value);
   }
   return hechos.get(clave);

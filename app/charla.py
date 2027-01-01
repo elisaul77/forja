@@ -479,6 +479,13 @@ def _nace(paso: dict[str, Any]) -> None:
         pasar(hilo, doc)
 
 
+class _Variante(BaseModel):
+    rama: str = Field(max_length=64)
+    porque: str | None = Field(default=None, max_length=200)
+    medidas: list[float] | None = Field(default=None, max_length=3)
+    volumen: float | None = None
+
+
 class _PasoBody(BaseModel):
     id: str | None = Field(default=None, max_length=12, pattern=r"^[0-9a-f]{12}$")
     herramienta: str = Field(max_length=40)
@@ -490,6 +497,8 @@ class _PasoBody(BaseModel):
     recoger: bool = False
     # Quién lo da, si se sabe: con tres Claudes a la vez no vale «el último encargo».
     encargo: str | None = Field(default=None, max_length=12, pattern=r"^[0-9a-f]{12}$")
+    # Las versiones que acaba de hacer, para elegir una o mezclarlas (ADR 0062).
+    variantes: list[_Variante] | None = Field(default=None, max_length=4)
 
 
 @router.post("/agente/paso", dependencies=[Depends(auth.requiere_token)])
@@ -508,6 +517,8 @@ def anotar_paso(body: _PasoBody) -> dict[str, Any]:
             paso |= {"estado": body.estado, "detalle": body.detalle, "fin": time.time()}
             if body.documento_id:
                 paso["documento_id"] = body.documento_id
+            if body.variantes:
+                paso["variantes"] = [v.model_dump() for v in body.variantes]
             _cambio(paso["hilo"])
             _nace(paso)
         elif clave is None and body.texto:

@@ -17,6 +17,7 @@ export function turnos(entradas) {
       if (u?.tipo !== "pasos") l.push(u = { tipo: "pasos", id: `p-${e.id}`, pasos: [], documento: null, version: 0, sobre: null });
       u.pasos.push(e);
       if (e.documento_id && HACE.has(e.herramienta) && e.estado === "hecho") { u.documento = e.documento_id; u.version = e.fin ?? e.t; u.sobre = e.sobre ?? u.sobre; }
+      if (e.variantes?.length && e.documento_id) l.push({ tipo: "variantes", id: `v-${e.id}`, de: e.documento_id, version: e.fin ?? e.t, variantes: e.variantes, documento: null }); // ADR 0062
     } else if (e.de === "enlace") l.push({ tipo: "enlace", id: e.id, sentido: e.sentido, documento: null, lleva: e.documento_id });
     else l.push({ tipo: e.de === "agente" ? "agente" : "persona", id: e.id, ...e, documento: e.de === "agente" ? e.documento_id : null, version: e.t });
   }
@@ -27,6 +28,11 @@ export function turnos(entradas) {
     if (l[i].documento && l[i].documento === visto) l[i].documento = null; else if (l[i].documento) visto = l[i].documento;
   }
   return l;
+}
+/** «variante-alas-grandes» → «Alas grandes». */
+export function tituloRama(rama) {
+  const t = rama.replace(/^(variante|idea|versi[oó]n)[-_ ]+/i, "").replace(/[-_]/g, " ").trim() || rama;
+  return rama === "main" ? "La principal" : t.charAt(0).toUpperCase() + t.slice(1);
 }
 /** Las herramientas que cambian la pieza. */
 export const HACE = new Set(["ejecutar_script", "parametros", "restaurar", "abrir_archivo"]);

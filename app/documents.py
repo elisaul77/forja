@@ -1387,14 +1387,8 @@ def aplicar_parametros(doc_id: str, body: _ParametrosBody) -> dict[str, Any]:
                                              motivo=_motivo_limpio(body.motivo), a_mi_cabeza=body.a_mi_cabeza)
 
 
-def _aplicar_parametros_bloqueado(
-    doc_id: str, nuevos: dict[str, Any], confirmar_script: bool,
-    verificar: Callable[[dict[str, Any], Any, list[str]], None] | None = None,
-    motivo: str | None = None, a_mi_cabeza: bool = False,
-) -> dict[str, Any]:
-    """Body of `aplicar_parametros` (F23a). The caller holds `parametros.bloqueo(doc_id)`;
-    the cotas route holds it across its revision check, its listing and this write.
-    ``verificar(valores, forma, nombres)`` runs on the staged build (see `_actualizar_documento_desde_script`)."""
+def guion_vigente(doc_id: str, confirmar_script: bool = False) -> tuple[dict[str, Any], str]:
+    """``(estado paramétrico, texto del guion)`` con el que se rehace el documento, o el error de por qué no."""
     if doc_id not in _registry:
         raise HTTPException(status_code=404, detail="documento no encontrado")
     datos = parametros.cargar(doc_id)
@@ -1420,6 +1414,18 @@ def _aplicar_parametros_bloqueado(
     editada = aviso_geometria_editada(doc_id)
     if editada and not confirmar_script:
         raise HTTPException(status_code=409, detail="no se regenera: " + editada.split(": ", 1)[1])
+    return datos, codigo
+
+
+def _aplicar_parametros_bloqueado(
+    doc_id: str, nuevos: dict[str, Any], confirmar_script: bool,
+    verificar: Callable[[dict[str, Any], Any, list[str]], None] | None = None,
+    motivo: str | None = None, a_mi_cabeza: bool = False,
+) -> dict[str, Any]:
+    """Body of `aplicar_parametros` (F23a). The caller holds `parametros.bloqueo(doc_id)`;
+    the cotas route holds it across its revision check, its listing and this write.
+    ``verificar(valores, forma, nombres)`` runs on the staged build (see `_actualizar_documento_desde_script`)."""
+    datos, codigo = guion_vigente(doc_id, confirmar_script)
     try:
         esquema = parametros.esquema_desde_codigo(codigo)
         # ADR 0055: a otra cabeza se rehace cualquier guion que la use, declare PARAMETROS o no.
@@ -1450,7 +1456,7 @@ def _aplicar_parametros_bloqueado(
         ms = round((time.perf_counter() - inicio) * 1000)
         parametros.guardar_valores(doc_id, esquema, valores, variables if a_mi_cabeza else None)
         materiales.aplicar_declaracion(doc_id, declarados, _nombres_piezas(doc_id))
-        if "ruta" in script:  # confirmed (or matching) file: mark resolved
+        if "ruta" in datos["script"]:  # confirmed (or matching) file: mark resolved
             git_store.fijar_script_divergente(doc_id, None, None)
         parametros.quitar_geometria_editada(doc_id)  # G4: script rebuilt everything
         confirmar_revision(doc_id)

@@ -119,6 +119,7 @@ def verificar_fdm_documento(
     cama: str = Query(default="220x220x250"),
     angulo_max: float = Query(default=fdm_checks.ANGULO_MAX_POR_DEFECTO, ge=0.0, le=89.0),
     disposicion: str | None = Query(default=None, max_length=solids.NOMBRE_MAX_LEN),
+    muestras: int = Query(default=1500, ge=50, le=1500),
 ) -> dict[str, Any]:
     """FDM printability check (Phase 5C) per named solid: bed fit,
     overhangs, thin walls, first-layer contact, sub-nozzle features — only
@@ -149,7 +150,7 @@ def verificar_fdm_documento(
     shape, entradas, elegida = _forma_en(doc_id, ruta, entradas, disposicion, para_imprimir=True)
     try:
         resultado = fdm_checks.verificar(
-            shape, entradas, boquilla=boquilla, cama=dims_cama, angulo_max=angulo_max
+            shape, entradas, boquilla=boquilla, cama=dims_cama, angulo_max=angulo_max, muestras=muestras
         )
         return {**resultado, "disposicion": elegida} if elegida else resultado
     except ValueError as exc:

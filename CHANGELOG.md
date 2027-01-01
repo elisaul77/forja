@@ -7,6 +7,27 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Destacado
+
+- **Mezcla las versiones de un diseño.** Tu pieza en el centro, sus versiones alrededor: arrastra el punto y se transforma delante de ti. Al soltar, Forja fabrica esa mezcla exacta y la guardas como versión nueva. Tecla K.
+- **Las variantes del agente salen en la conversación**, con su foto y en qué destaca cada una. Quédate con una o mézclalas.
+
+### Added
+
+- El mapa de «Mezclar» se colorea solo: cuánto material lleva cada zona y dónde la pieza no sale, se parte o choca (ADR 0062).
+- «Pasear» recorre las versiones sin parar y «Grabar vídeo» lo guarda.
+- El agente puede dar variantes de otra forma, no solo de otras medidas, y abre una versión aparte cuando un cambio es arriesgado.
+
+### Changed
+
+- En la rueda del dedo, «Mezclar» ocupa el sitio de «Simular impresión», que sigue en la barra y en la cinta.
+- Comparar variantes tarda menos: la revisión de impresión usa menos muestras hasta que eliges una.
+
+### Fixed
+
+- «3 variantes» y «Revisar» ya llegan al agente de Forja: escriben en la conversación de la pieza.
+- Una variante que no sale ya no deja una versión vacía.
+
 ## [0.3.2] - 2027-01-01
 
 ### Destacado

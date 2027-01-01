@@ -5,16 +5,6 @@ import { presenciaDe, tocaInformar, planDeSenal } from "./agente-core.js?v=20261
 
 const CADA_MS = 3000;
 
-/** Deja una indicación ya escrita para el agente (ruta sin token, como las notas).
- * `lugar` (opcional): `{ pieza, punto }`, a lo que se refiere «esto». */
-export async function dejarEncargo(documentoId, texto, lugar = null) {
-  const cuerpo = { text: texto, ...(lugar?.pieza ? { piece: lugar.pieza, points: lugar.punto ? [lugar.punto] : [] } : {}) };
-  const respuesta = await fetch(`/documentos/${encodeURIComponent(documentoId)}/design/intents`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo),
-  });
-  if (!respuesta.ok) throw new Error(`el servidor respondió ${respuesta.status}`);
-}
-
 export function iniciarAgente({ tabs, abrirDocumento, probar = null, esDeOtra = () => false }) {
   let anterior = null;
   let ultimoEnvio = 0;

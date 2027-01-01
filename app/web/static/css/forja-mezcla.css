@@ -1,0 +1,54 @@
+/* ---------------- Mezclar versiones (ADR 0062) ---------------- */
+.fj-mezcla .fj-impresion__pie { right: auto; max-width: min(760px, calc(100% - 25vw - 300px)); }
+.fj-mezcla.is-quieta :is(.fj-impresion__fila, .fj-impresion__fila > :not(:disabled), .fj-vitrina__mandos):not(#fj-nunca) { opacity: 1; }
+.fj-mezcla .fj-impresion__fila > .fj-btn:disabled:not(#fj-nunca) { opacity: .4; }
+.fj-viewport:has(> .fj-mezcla.is-quieta) { cursor: auto; }
+.fj-mezcla dd { min-width: 5.6em; }
+.fj-mezcla__cambios { display: flex; flex-wrap: wrap; gap: 4px var(--fj-space-5); min-height: 1.5em; margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-sm); font-variant-numeric: tabular-nums; }
+.fj-mezcla__cambios s { margin-right: 6px; opacity: .6; text-decoration: none; }
+.fj-mezcla__cambios s::after { content: " →"; }
+.fj-mezcla__cambios b { color: var(--fj-ink-1); font-weight: 500; }
+.fj-mezcla .fj-vitrina__estado[data-tono="listo"] { color: var(--fj-run); }
+.fj-mezcla .fj-vitrina__estado[data-tono="vivo"] { color: var(--fj-accent); }
+.fj-mezcla .fj-vitrina__estado[data-tono="aviso"] { color: var(--fj-warn); }
+
+.fj-mezcla__panel { --lado: clamp(210px, min(25vw, 42vh), 400px); --ficha: clamp(76px, 7.4vw, 112px); position: absolute; right: clamp(16px, 3vw, 48px); bottom: clamp(14px, 3.4vh, 40px); display: grid; justify-items: center; gap: var(--fj-space-3); pointer-events: auto; }
+.fj-mezcla__campo { position: relative; width: var(--lado); aspect-ratio: 1; margin: calc(var(--ficha) + 30px) calc(var(--ficha) + 30px) calc(var(--ficha) + 12px); }
+.fj-mezcla__mapa { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.fj-mezcla__panel.is-tirando :is(.fj-mezcla__mapa, .fj-mezcla__punto) { cursor: grabbing; }
+.fj-mezcla__punto { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; }
+.fj-mezcla__punto::before { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: var(--fj-ink-1); box-shadow: 0 0 0 3px var(--fj-accent), 0 4px 18px rgb(0 0 0 / .55); transition: inset 160ms var(--fj-ease), background 160ms var(--fj-ease); }
+.fj-mezcla__panel.is-tirando .fj-mezcla__punto::before { inset: 8px; }
+.fj-mezcla__panel.is-imposible .fj-mezcla__punto::before { background: #5b4640; box-shadow: 0 0 0 3px var(--fj-warn), 0 4px 18px rgb(0 0 0 / .55); }
+.fj-mezcla__punto:focus-visible { outline: 2px solid var(--fj-ink-1); outline-offset: -2px; }
+
+.fj-mezcla__ficha { position: absolute; left: calc(50% + var(--x) * (50% + var(--ficha) * .62)); top: calc(50% + var(--y) * (50% + var(--ficha) * .62)); display: grid; justify-items: center; gap: 3px; width: calc(var(--ficha) + 34px); padding: 0; border: 0; background: none; color: var(--fj-ink-2); font: 500 var(--fj-text-xs)/1.2 var(--fj-sans); text-align: center; transform: translate(-50%, -50%); cursor: pointer; }
+.fj-mezcla__foto { display: block; width: var(--ficha); aspect-ratio: 64 / 50; border-radius: var(--fj-r-md); overflow: hidden; background: var(--fj-vidrio); box-shadow: 0 0 0 calc(1px + var(--peso, 0) * 2px) color-mix(in oklab, var(--fj-accent) calc(var(--peso, 0) * 100%), var(--fj-vidrio-borde)); transform: scale(calc(1 + var(--peso, 0) * .12)); transition: transform 160ms var(--fj-ease); }
+.fj-mezcla__foto img { width: 100%; height: 100%; object-fit: cover; scale: 1.08; opacity: 0; transition: opacity 320ms var(--fj-ease); }
+.fj-mezcla__ficha.es-lista .fj-mezcla__foto img { opacity: 1; }
+.fj-mezcla__ficha:not(.es-lista, .es-imposible) .fj-mezcla__foto { animation: fj-mezcla-espera 1.4s ease-in-out infinite; }
+@keyframes fj-mezcla-espera { 50% { background: var(--fj-accent-soft); } }
+.fj-mezcla__ficha.es-imposible { opacity: .5; }
+.fj-mezcla__titulo { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-wrap: balance; text-shadow: 0 1px 6px var(--fj-taller-borde); }
+.fj-mezcla__ficha b { position: absolute; top: 4px; right: 21px; color: var(--fj-ink-1); font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 0 6px #000, 0 0 2px #000; }
+.fj-mezcla__ficha:hover .fj-mezcla__foto { transform: scale(1.06); }
+.fj-mezcla__ficha:focus-visible { outline: 2px solid var(--fj-accent); outline-offset: 4px; border-radius: var(--fj-r-md); }
+.fj-mezcla__leyenda { display: flex; align-items: center; gap: var(--fj-space-3); margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-xs); font-variant-numeric: tabular-nums; }
+.fj-mezcla__leyenda i { width: 110px; height: 6px; border-radius: 3px; background: linear-gradient(to right, rgb(58 74 96), rgb(150 84 62), rgb(240 119 43), rgb(255 205 140)); }
+.fj-mezcla__pista { max-width: 340px; margin: 0; color: var(--fj-ink-3); font-size: var(--fj-text-xs); text-align: center; }
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .fj-mezcla .fj-impresion__pie { left: 14px; right: 14px; max-width: none; gap: var(--fj-space-2); }
+  .fj-mezcla .fj-impresion__pie dl { display: grid; grid-template-columns: repeat(4, auto); gap: 0 var(--fj-space-3); }
+  .fj-mezcla dd { min-width: 0; font-size: var(--fj-text-sm); } .fj-mezcla dt { font-size: var(--fj-text-xs); }
+  .fj-mezcla .fj-impresion__fila { display: grid; grid-template-columns: repeat(3, 1fr); } .fj-mezcla .fj-impresion__fila > .fj-btn:first-child { grid-column: 1 / -1; } .fj-mezcla .fj-impresion__fila > .fj-btn { justify-content: center; padding-inline: 6px; text-align: center; }
+  .fj-mezcla .fj-vitrina__estado { padding-left: 14px; font-size: var(--fj-text-sm); line-height: 1.3; text-wrap: balance; }
+  .fj-mezcla__panel { --lado: min(42vw, 22vh); --ficha: 54px; right: 0; left: 0; bottom: 232px; gap: var(--fj-space-2); }
+  .fj-mezcla__campo { margin: calc(var(--ficha) + 8px) auto calc(var(--ficha) + 18px); } .fj-mezcla__pista { display: none; }
+}
+@media (max-height: 560px) and (orientation: landscape) { .fj-mezcla__panel { --lado: 34vh; --ficha: 48px; } .fj-mezcla__campo { margin-block: calc(var(--ficha) + 2px) var(--ficha); } .fj-mezcla__pista { display: none; } .fj-mezcla .fj-impresion__pie { max-width: calc(100% - 360px); } .fj-mezcla__cambios { display: none; } }
+@media (prefers-reduced-motion: reduce) { .fj-mezcla__ficha .fj-mezcla__foto { animation: none !important; } }
+
+/* Las versiones que hizo el agente, en la conversación */
+.fj-variantes { display: grid; gap: var(--fj-space-4); }
+.fj-variantes__mezclar { justify-self: start; }

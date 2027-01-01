@@ -31,6 +31,7 @@ import { simularImpresion } from "./impresion.js?v=20261208";
 import { ponerAPrueba } from "./prueba.js?v=20261208";
 import { Esbozo } from "./esbozo.js?v=20261208";
 import { darVida } from "./vida.js?v=20261208";
+import { mezclar } from "./mezcla.js?v=20261208";
 import { viajar } from "./tiempo.js?v=20261208";
 import { tituloDe } from "./vitrina-core.js?v=20261208";
 import { Mover } from "./mover.js?v=20261208";
@@ -486,6 +487,15 @@ export class TabManager {
       this._salirComparacion(ficha.id);
       ponerAPrueba(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto), aligerar: true, alGuardar: (id) => this.abrirDocumento?.(id) });
     });
+    // ADR 0062: un mapa entre esta pieza y sus versiones.
+    const mezcla = document.createElement("button");
+    mezcla.type = "button"; mezcla.className = "fj-btn fj-riel__mezcla"; mezcla.textContent = "Mezclar";
+    mezcla.title = "Mezclar versiones: la pieza se transforma bajo tu mano (tecla K)";
+    mezcla.addEventListener("click", () => {
+      if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de mezclar versiones."); return; }
+      this._salirComparacion(ficha.id); mezcla.disabled = true;
+      void mezclar(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto), ocupado: () => this.agenteOcupado?.() === true }).finally(() => { mezcla.disabled = false; });
+    });
     // ADR 0051: encontrar los ejes y mover el conjunto por contacto.
     const vida = document.createElement("button");
     vida.type = "button"; vida.className = "fj-btn fj-riel__vida"; vida.textContent = "Dar vida";
@@ -528,7 +538,7 @@ export class TabManager {
     toolbar.append(
       grupo("Crear", mando(esbozo, "stroke"), mando(ysi, "spark")),
       grupo("Marcar", mando(btnNota, "pin"), mando(btnPizarra, "sketch", "Dibujar")),
-      grupo("Probar", mando(btnEspacio, "phone"), mando(impresion, "layers"), mando(prueba, "force"), mando(aligerar, "lighten"), mando(vida, "gears"), mando(tiempo, "history"), mando(vitrina, "eye")),
+      grupo("Probar", mando(btnEspacio, "phone"), mando(impresion, "layers"), mando(prueba, "force"), mando(aligerar, "lighten"), mando(vida, "gears"), mando(mezcla, "blend"), mando(tiempo, "history"), mando(vitrina, "eye")),
       grupo("Sacar", ...anclasOrca.slice(0, 2).map((a, i) => mando(a, i ? "export" : "orca")), desplegable("Más", "library", [btnCupon, ...anclasOrca.slice(2)])),
     );
     contenedor.append(viewControls);
@@ -612,7 +622,7 @@ export class TabManager {
     const entry = { fallos: new Map(), cargadores: new Map(), reintentos: new Map(), boton, contenedor, viewer, ficha, notas, historial, ramas, h2, divisor, banda, parametros, ensamble, animation, cubo,
       medidas, selector, disposicion: null, revision, pendingPanels: new Set(), panelLoading: false, localRefresh: false, notice };
     // Controles que la barra de herramientas reutiliza (no se duplican).
-    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba, aligerar, vida, tiempo, esbozo, ysi };
+    entry.acciones = { nota: btnNota, pizarra: btnPizarra, cupon: btnCupon, explosion, vitrina, impresion, prueba, aligerar, vida, mezcla, tiempo, esbozo, ysi };
     // ADR 0048: con el panel Ensamble abierto, las piezas se mueven con la mano.
     entry.mover = ensamble.mover = new Mover(entry);
     // Acciones del panel Indicaciones: mismos modos que los botones del visor.

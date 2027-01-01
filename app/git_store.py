@@ -346,6 +346,12 @@ def leer(doc_id: str, commit_sha: str) -> dict[str, bytes]:
     return archivos
 
 
+def leer_archivo(doc_id: str, commit_sha: str, nombre: str) -> bytes | None:
+    """Un solo archivo de un estado, sin traerse la geometría."""
+    validar_sha(commit_sha)
+    return _git(ruta_repo(doc_id), "cat-file", "blob", "--end-of-options", f"{commit_sha}:{validar_nombre(nombre)}", permitir_fallo=True) or None
+
+
 def leer_fuente(doc_id: str, commit_sha: str) -> dict[str, bytes]:
     validar_sha(commit_sha)
     repo = ruta_repo(doc_id)

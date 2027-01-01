@@ -395,6 +395,7 @@ const ATAJOS = [
   ['crear-esbozar', /\besboz|mano alzada|(quiero|dejame) dibujar/],
   ['vista-probarmela', /prob(ar|a)(me|mela)|me queda|puesta en mi/],
   ['crear-medida', /\bgafas|antifaz|mascara|\bcorona|diadema|mi (cara|cabeza|medida)|a (tu|mi) medida|disfraz/],
+  ['crear-mezclar', /\bmezcl|\bcombina(r|lo|la)?\b.*version|\bversiones\b|a medio camino|\bvariantes\b/],
   ['ens-vida', /(que|como|si) (se )?(muev|gir|funcion)|\bmueve(lo|la)\b|dar(le)? vida|cobr.*vida|\bmotor\b|engran|\bcuelga|mecanism|se (traba|atasca)/],
   ['insp-aligerar', /aliger|quita(r|le)? (peso|material)|menos (peso|material|filamento)|mas liger|ahorra.*(material|filamento)|(lo que|material).*sobr/],
   ['insp-prueba', /romp|resist|aguant|fuerte|\bpeso\b.*soport|soporta/],

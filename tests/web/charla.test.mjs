@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 const V = "?v=20261208"; const J = "../../app/web/static/js/";
-const { EN_BLANCO, decirEstado, hiloDe, huella, marcaDe, novedades, otras, reloj, resumen, turnos, ultimo } = await import(`${J}charla-core.js${V}`);
+const { EN_BLANCO, decirEstado, hiloDe, huella, marcaDe, novedades, otras, reloj, resumen, tituloRama, turnos, ultimo } = await import(`${J}charla-core.js${V}`);
 const { corriente } = await import(`${J}corriente.js${V}`);
 
 const persona = (id, texto) => ({ id, de: "persona", texto, estado: "en_ello", t: 0 });
@@ -72,4 +72,11 @@ test("una pestaña oculta suelta la conexión y la retoma al volver", () => {
   const m = mundo(); corriente("/eventos", {}, { duerme: true, deps: m.deps }); m.fuentes[0].readyState = 1; m.fuentes[0].da("latido");
   m.doc.hidden = true; m.oyentes.visibilitychange(); for (let i = 0; i < 5; i++) { m.pasar(12000); m.fuentes[0].da("latido"); } m.pasar(240000); assert.equal(m.fuentes.length, 1); assert.equal(m.fuentes[0].readyState, 2);
   m.doc.hidden = false; m.oyentes.visibilitychange(); assert.equal(m.fuentes.length, 2);
+});
+
+test("las variantes del agente salen en la conversación para elegir una (ADR 0062)", () => {
+  const variantes = [{ rama: "variante-alas-grandes", porque: "Vuela más", medidas: [1, 2, 3], volumen: 4 }, { rama: "variante-ligera", porque: null, medidas: null, volumen: null }];
+  const l = turnos([persona("a", "tres variantes"), paso("b", "variantes", { documento_id: "d", variantes }), { id: "c", de: "agente", texto: "Elige", t: 20 }]);
+  assert.deepEqual(l.map((u) => u.tipo), ["persona", "pasos", "variantes", "agente"]); assert.equal(l[2].de, "d"); assert.equal(l[2].variantes.length, 2);
+  assert.deepEqual(["variante-alas-grandes", "main", "idea-2"].map(tituloRama), ["Alas grandes", "La principal", "2"]);
 });

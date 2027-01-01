@@ -57,6 +57,9 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `GET .../ramas/{rama}/pasos?limite=` | no | Pasos: `sha_corto`, fecha, autor, mensaje, revisión |
 | `GET .../comparar?a=&b=` | no | Diferencias por pieza, Δvolumen, Δbbox, parámetros y materiales |
 | `GET .../comparar/malla?ref=` | no | Malla de un paso para la vista superpuesta |
+| `GET .../mezcla` | no | Qué versiones se pueden mezclar: `{sirve, porque}` o `{activa, valores, esquinas, distintas, medidas}` ([ADR 0062](../../decisions/0062-mezclar-versiones.md)) |
+| `POST .../mezcla/ensayo` | sí | `{valores, malla?}` → sobre `FJM1`: lo que mide la pieza y su malla, con los mismos triángulos que la de ahora donde las caras casan; no cambia el documento |
+| `POST .../mezcla` | sí | `{valores, porque?}` → rama nueva `mezcla-N`, activa |
 | `POST .../ramas/fusionar` | sí | `{desde, piezas?, estrategia?, forzar?, simular?}` |
 | `GET\|POST .../hitos`; `DELETE .../hitos/{nombre}` | POST y DELETE sí | Hitos con nombre sobre pasos |
 | `GET .../ramas/{rama}/pasos_curados?vista=hitos\|visibles\|todos`; `POST .../pasos/ocultar` | POST sí | Vista curada sin reescribir la historia |

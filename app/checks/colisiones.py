@@ -113,11 +113,13 @@ def recorrer_por_malla(
     tolerancia_mm3: float,
     pares: list[tuple[int, int]],
     emitir: Callable[[dict[str, Any]], None],
+    hechas: dict[int, Any] | None = None,
 ) -> None:
     """The pairs the exact kernel had no time for, on their triangles: seconds
     instead of minutes on organic shapes (ADR 0055). Two curved faces that
     only touch overlap a little once faceted, so a choque here has to be
-    worth at least `PARTE_MINIMA_MALLA` of the smaller piece."""
+    worth at least `PARTE_MINIMA_MALLA` of the smaller piece. ``hechas``: triangles
+    ``(n, 3, 3)`` some solids already have; an open one is meshed again."""
     import manifold3d
     import numpy as np
 
@@ -125,6 +127,13 @@ def recorrer_por_malla(
     mallas: dict[int, Any] = {}
 
     def malla(k: int) -> Any:
+        if k not in mallas and hechas and k in hechas:
+            puntos = np.asarray(hechas[k], dtype=np.float32).reshape(-1, 3)
+            m = manifold3d.Mesh(puntos, np.arange(len(puntos), dtype=np.uint32).reshape(-1, 3))
+            m.merge()
+            solido = manifold3d.Manifold(m)
+            if solido.status() == manifold3d.Error.NoError and not solido.is_empty():
+                mallas[k] = solido
         if k not in mallas:
             vertices, triangulos = grupos[k][2].tessellate(0.1, 0.3)
             m = manifold3d.Mesh(np.array([tuple(v) for v in vertices], dtype=np.float32),

@@ -16,7 +16,7 @@ export const PETALOS = {
     { id: "crear-ysi", texto: "¿Y si…?", icono: "spark" },
     { id: "insp-prueba", texto: "Poner a prueba", icono: "force" },
     { id: "ens-vida", texto: "Dar vida", icono: "gears" },
-    { id: "imp-simular", texto: "Simular impresión", icono: "layers" },
+    { id: "crear-mezclar", texto: "Mezclar", icono: "blend" },
     { id: "vista-espacio", texto: "En mi mesa", icono: "phone" },
     { id: "vista-repeticion", texto: "Viajar en el tiempo", icono: "history" },
   ],

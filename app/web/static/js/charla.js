@@ -2,8 +2,9 @@
 // «A tu medida». Lo que pides, cada paso que da mientras lo da, lo que contesta y la pieza, ya dibujada.
 // Cada diseño tiene su conversación (ADR 0061): se ve la de lo que hay delante, y cambia con ello.
 import { esMano } from "./en-mano-core.js?v=20261208";
-import { DICE_MARCA, EN_BLANCO, decirEstado, decirIdea, enManos, enMarcha, hiloDe, huella, marcaDe, novedades, otras, reloj, turnos, ultimo } from "./charla-core.js?v=20261208";
+import { DICE_MARCA, EN_BLANCO, decirEstado, decirIdea, enManos, enMarcha, hiloDe, huella, marcaDe, novedades, otras, reloj, tituloRama, turnos, ultimo } from "./charla-core.js?v=20261208";
 import { retrato } from "./retrato.js?v=20261208";
+import { activarRama, listarRamas } from "./ramas.js?v=20261208";
 import { NIVELES, conQue, nombreModelo, queFalta } from "./claude-core.js?v=20261208";
 import { cabecerasConClave } from "./api.js?v=20261208";
 import { haceCuanto } from "./almacen-core.js?v=20261208";
@@ -23,7 +24,7 @@ async function copiar(texto, b) {
  * llega una respuesta («respuesta») o una versión nueva («version») a la conversación que se está viendo.
  * `alMarcar(Map documento → { marca, ultimo, t })`: cómo van todas, para las pestañas y el almacén.
  */
-export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probarse, alLlegar, alMarcar }) {
+export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probarse, alLlegar, alMarcar, mezclar = null }) {
   const raiz = el("aside", "fj-charla", null, { "aria-label": "Tu agente" }); raiz.hidden = true;
   const titulo = el("h2", "", "Una pieza nueva"); const estado = el("p", "fj-charla__estado", null, { role: "status" });
   const vaciar = boton("Vaciar", "fj-btn fj-btn--ghost", () => void olvidar(), { title: "Borra esta conversación. Tus piezas no se tocan." });
@@ -117,8 +118,9 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
   /** La pieza cambió por otro lado (se rehízo a tu medida, la editaste): la última foto suya se repite. */
   function refrescar(doc, revision) {
     if (revisiones.get(doc) === revision) return; revisiones.set(doc, revision); clearTimeout(espera);
-    espera = setTimeout(() => { if (!raiz.hidden) [...hilo.querySelectorAll("[data-doc]")].findLast((n) => n.dataset.doc === doc)?.closest("figure")?.fotografiar(); }, 700);
+    void mirarRamaSi(doc); espera = setTimeout(() => { if (!raiz.hidden) [...hilo.querySelectorAll("[data-doc]")].findLast((n) => n.dataset.doc === doc)?.closest("figure")?.fotografiar(); }, 700);
   }
+  const mirarRamaSi = (doc) => { if (puestas.has(doc)) return mirarRama(doc); };
   function tarjeta(u) {
     const puesta = u.sobre === "cabeza"; const nombre = limpio(nombreDe(u.documento)) || "Tu pieza"; const c = el("figure", "fj-charla__pieza"); const img = el("img", "", null, { alt: puesta ? `${nombre}, en la cabeza` : nombre, width: 640, height: 460 }); const ver = boton("", "fj-charla__foto", () => (puesta ? probarse(u.documento) : abrir(u.documento)), { "aria-label": puesta ? `Ver ${nombre} en la cabeza` : `Abrir ${nombre}` });
     ver.append(img); c.fotografiar = () => void retrato(u.documento, `${u.version}·${revisiones.get(u.documento) ?? ""}`, { puesta, nombre }).then((url) => { img.src = url; c.classList.add("es-lista"); }).catch(() => c.classList.add("sin-foto")); c.fotografiar();
@@ -146,12 +148,30 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
     const v = vivos[t.i.id]; const dice = decirIdea(t.i, v) || (t.i.elegida ? "La elegida" : limpio(nombreDe(t.i.documento))); if (t.dice.textContent !== dice) t.dice.textContent = dice;
     if (v?.fase === "escribiendo" && v.codigo) t.trazo.textContent = v.codigo; t.trazo.hidden = t.i.estado !== "en_ello" || !t.trazo.textContent || t.n.classList.contains("es-lista");
   }
+  // ---- las versiones que hizo de una pieza (ADR 0062): quedarse con una, o mezclarlas
+  const puestas = new Map(); // documento -> rama que tiene puesta
+  async function mirarRama(doc) { const r = await listarRamas(doc).catch(() => null); if (r && puestas.get(doc) !== r.activa) { puestas.set(doc, r.activa); for (const n of hilo.querySelectorAll(".fj-variante")) if (n.dataset.de === doc) n.marcar(); } }
+  function variante(u, v) {
+    const n = el("article", "fj-idea fj-variante", null, { "data-de": u.de }); const t = tituloRama(v.rama); const foto = boton("", "fj-idea__foto", () => void ponerla(u.de, v.rama), { "aria-label": `Ponerte «${t}»` }); const img = el("img", "", null, { alt: "", width: 640, height: 460 }); foto.append(img);
+    const pie = el("div", "fj-idea__pie"); const cab = el("div"); cab.append(el("h3", "", t), el("p", "fj-idea__dice", [v.porque, v.medidas?.length === 3 && `${v.medidas.map((m) => Math.round(m)).join(" × ")} mm`].filter(Boolean).join(". "))); const quedar = boton("Quedarme con esta", "fj-btn", () => void ponerla(u.de, v.rama)); pie.append(cab, quedar); n.append(foto, pie);
+    n.marcar = () => { const si = puestas.get(u.de) === v.rama; n.classList.toggle("es-elegida", si); quedar.hidden = si; }; n.marcar();
+    void retrato(u.de, String(u.version), { rama: v.rama, nombre: t }).then((url) => { img.src = url; n.classList.add("es-lista"); }).catch(() => {}); return n;
+  }
+  async function ponerla(doc, rama) {
+    try { if (puestas.get(doc) !== rama) await activarRama(doc, rama); puestas.set(doc, rama); } catch (error) { estado.textContent = error.cancelado ? "No se cambió" : `No se cambió: ${error.message}`; return; }
+    await mirarRama(doc); for (const n of hilo.querySelectorAll(".fj-variante")) if (n.dataset.de === doc) n.marcar(); abrir(doc);
+  }
+
   async function elegir(i) {
     const r = await cabecerasConClave("Vas a elegir un diseño de tu agente").then((headers) => fetch(`/agente/idea/${i.id}/elegir`, { method: "POST", headers })).catch(() => null); if (!r?.ok) { void leer(); return; }
     await leer(); (i.sobre === "cabeza" ? probarse : abrir)(i.documento);
   }
 
   function pintarTurno(u) {
+    if (u.tipo === "variantes") {
+      const n = el("section", "fj-turno fj-turno--ideas fj-variantes"); n.append(...u.variantes.map((v) => variante(u, v))); void mirarRama(u.de);
+      if (mezclar && u.variantes.length > 1) n.append(boton("Mezclarlas", "fj-btn fj-variantes__mezclar", () => void mezclar(u.de), { title: "Un mapa entre todas: mueve el punto y la pieza se transforma" })); return n;
+    }
     if (u.tipo === "ideas") { const n = el("section", "fj-turno fj-turno--ideas"); n.append(...u.ideas.map(idea)); return n; }
     if (u.tipo === "pasos") {
       const n = el("section", "fj-turno fj-turno--pasos"); const vivo = enMarcha(u); const l = el("ol", "fj-pasos"); const todos = abiertos.has(u.id); const muestra = todos || u.pasos.length <= 4 ? u.pasos : u.pasos.slice(-3);
@@ -171,7 +191,7 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
     for (const [id, x] of nodos) if (!vivos.has(id)) { x.nodo.remove(); nodos.delete(id); }
     let previo = null;
     for (const u of l) {
-      const firma = JSON.stringify(u.tipo === "pasos" ? [u.pasos.map((p) => [p.id, p.estado]), u.documento, u.version] : u.tipo === "ideas" ? u.ideas.map((i) => [i.estado, i.documento, i.version, i.elegida, i.pasos.length, i.pasos.at(-1)?.estado]) : [u.texto, u.documento]); let x = nodos.get(u.id);
+      const firma = JSON.stringify(u.tipo === "pasos" ? [u.pasos.map((p) => [p.id, p.estado]), u.documento, u.version] : u.tipo === "variantes" ? [u.version, u.variantes.length] : u.tipo === "ideas" ? u.ideas.map((i) => [i.estado, i.documento, i.version, i.elegida, i.pasos.length, i.pasos.at(-1)?.estado]) : [u.texto, u.documento]); let x = nodos.get(u.id);
       if (x?.firma !== firma) { const nodo = pintarTurno(u); if (x) { nodo.style.animation = "none"; x.nodo.replaceWith(nodo); } x = { nodo, firma }; nodos.set(u.id, x); }
       const sitio = previo ? previo.nextSibling : hilo.firstChild; if (sitio !== x.nodo) hilo.insertBefore(x.nodo, sitio); previo = x.nodo;
     }
@@ -261,7 +281,7 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
   if (recordada && innerWidth > 1100) mostrar({ enfocar: false });
   /** Los nombres llegan después que la conversación. */
   const renombrar = () => { for (const n of hilo.querySelectorAll("[data-doc]")) n.textContent = limpio(nombreDe(n.dataset.doc)) || n.textContent; pintarTema(); pintarVecinas(); };
-  return { mostrar, cerrar, enviar, leer, leerVivo, leerClaude: mandos.leer, renombrar, refrescar, conClaude: () => claude?.instalado === true, get abierta() { return !raiz.hidden; }, retema: situar,
+  return { mostrar, cerrar, enviar, leer, leerVivo, leerClaude: mandos.leer, renombrar, refrescar, conClaude: () => claude?.instalado === true, trabaja: () => agente.estado === "trabajando" || agente.estado === "pensando", get abierta() { return !raiz.hidden; }, retema: situar,
     /** ¿Es cosa de otra conversación en la que está trabajando? Lo suyo no aparta a la persona de lo que mira. */
     esDeOtra: (doc) => agente.hilo === doc && doc !== actual && ["trabajando", "pensando"].includes(agente.estado) };
 }

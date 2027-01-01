@@ -210,6 +210,7 @@ def verificar(
     boquilla: float = BOQUILLA_POR_DEFECTO,
     cama: tuple[float, float, float] = CAMA_POR_DEFECTO,
     angulo_max: float = ANGULO_MAX_POR_DEFECTO,
+    muestras: int = _MUESTRAS_POR_SOLIDO_MAX,
 ) -> dict[str, Any]:
     """``{ok, problemas: {pieza: {cama?, voladizo?, pared_fina?, base?,
     diminuto?}}[, problemas_mas][, nombres_inciertos]}`` — plus the
@@ -227,7 +228,7 @@ def verificar(
         mallas[nombre] = malla
 
     area_total = sum(float(m.area) for m in mallas.values()) or 1.0
-    presupuesto = min(_MUESTRAS_TOTAL_MAX, _MUESTRAS_POR_SOLIDO_MAX * len(mallas))
+    presupuesto = min(_MUESTRAS_TOTAL_MAX, muestras * len(mallas))
 
     problemas: dict[str, dict[str, Any]] = {}
     sugerencias: list[dict[str, str]] = []
@@ -251,7 +252,7 @@ def verificar(
             propios["base"] = {"contacto_mm2": _r(contacto)}
 
         n = int(round(presupuesto * float(malla.area) / area_total))
-        n = max(200, min(_MUESTRAS_POR_SOLIDO_MAX, n))
+        n = max(min(200, muestras), min(muestras, n))
         fina = _check_pared_fina(malla, 2.0 * boquilla, n)
         if fina:
             propios["pared_fina"] = fina

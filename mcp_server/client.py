@@ -484,12 +484,12 @@ def _aplicar_cotas(doc_id: str, cotas: dict[str, Any], revision: str | None,
 @_heavy_operation
 def check_fdm(
     doc_id: str, boquilla: float = 0.4, cama: str = "220x220x250", angulo_max: float = 45.0,
-    disposicion: str | None = None,
+    disposicion: str | None = None, muestras: int | None = None,
 ) -> dict[str, Any]:
     with httpx.Client(base_url=BASE_URL, headers=_ORIGEN, timeout=_heavy_timeout()) as c:
         resp = c.get(
             f"/documentos/{doc_id}/fdm",
-            params={"boquilla": boquilla, "cama": cama, "angulo_max": angulo_max, **_en(disposicion)},
+            params={"boquilla": boquilla, "cama": cama, "angulo_max": angulo_max, **_en(disposicion), **({"muestras": muestras} if muestras else {})},
         )
     if resp.status_code >= 400:
         return {"error": True, "mensaje": _detalle(resp)}
@@ -1368,7 +1368,7 @@ def revisar_impresion(doc_id: str, boquilla: float, cama: str) -> dict[str, Any]
 
 
 def variantes(doc_id: str, opciones: list[dict[str, Any]], prefijo: str) -> dict[str, Any]:
-    """Una rama por variante (mismos parámetros salvo los indicados), medida igual, y vuelta a la rama de partida."""
+    """Una rama por variante (otros números o, con `codigo`, otra forma), medida igual, y vuelta a la rama de partida."""
     if not 2 <= len(opciones) <= 4:
         return {"error": True, "mensaje": "pasa entre 2 y 4 variantes"}
     listado = rama(doc_id, "listar")
@@ -1376,14 +1376,15 @@ def variantes(doc_id: str, opciones: list[dict[str, Any]], prefijo: str) -> dict
         return listado
     origen = listado.get("activa")
     base = _parametros(doc_id)
-    if base.get("error") or not base.get("esquema"):
-        return {"error": True, "mensaje": "el documento no tiene parámetros: las variantes cambian números de PARAMETROS"}
+    if any(not o.get("codigo") for o in opciones) and (base.get("error") or not base.get("esquema")):
+        return {"error": True, "mensaje": "el documento no tiene parámetros: da a cada variante su `codigo` (el script entero)"}
     existentes = {r["nombre"] for r in listado.get("ramas", [])}
     filas: list[dict[str, Any]] = []
     try:
         for i, opcion in enumerate(opciones, 1):
             nombre = f"{prefijo}-{opcion.get('nombre') or i}"
-            fila: dict[str, Any] = {"rama": nombre, "valores": opcion.get("valores")}
+            fila: dict[str, Any] = {"rama": nombre, "porque": opcion.get("porque"),
+                                    **({"forma": "otro script"} if opcion.get("codigo") else {"valores": opcion.get("valores")})}
             filas.append(fila)
             if nombre in existentes:
                 fila["error"] = "ya existe una rama con ese nombre"
@@ -1395,11 +1396,16 @@ def variantes(doc_id: str, opciones: list[dict[str, Any]], prefijo: str) -> dict
                     break
             if "error" in fila:
                 continue
-            r = _parametros(doc_id, opcion.get("valores") or {}, motivo=f"variante {nombre}: {opcion.get('porque') or 'explorar'}")
+            motivo = f"variante {opcion.get('nombre') or i}: {opcion.get('porque') or 'explorar'}"[:200]
+            r = (ejecutar_script(opcion["codigo"], documento_id=doc_id, motivo=motivo) if opcion.get("codigo")
+                 else _parametros(doc_id, opcion.get("valores") or {}, motivo=motivo))
             if r.get("error"):
                 fila["error"] = r.get("mensaje")
+                # Una versión que no salió no se queda como una copia de la de partida.
+                rama(doc_id, "cambiar", nombre=origen)
+                rama(doc_id, "borrar", nombre=nombre)
                 continue
-            fdm = check_fdm(doc_id)
+            fdm = check_fdm(doc_id, muestras=250)  # para comparar basta; la elegida se revisa a fondo
             fila.update({
                 "volumen": round(r.get("volumen", 0), 1),
                 "medidas": [round(r["bbox"][k + 1] - r["bbox"][k], 2) for k in (0, 2, 4)] if r.get("bbox") else None,
@@ -1411,4 +1417,4 @@ def variantes(doc_id: str, opciones: list[dict[str, Any]], prefijo: str) -> dict
     return {"rama_de_partida": origen, "variantes": filas,
             "vuelta": "el documento vuelve a estar en la rama de partida"
             if not (isinstance(vuelta, dict) and vuelta.get("error")) else f"NO se pudo volver a {origen}: {vuelta.get('mensaje')}",
-            "siguiente": "el usuario las compara en Inspeccionar > Ramas y elige; no fusiones sin que lo pida"}
+            "siguiente": "el usuario ya las ve en la conversación con su foto; ahí elige una o las mezcla. Dile en qué se diferencian y no fusiones sin que lo pida"}

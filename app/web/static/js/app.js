@@ -287,8 +287,11 @@ charla = montarCharla({
   app: document.querySelector(".fj-app"), lanzador: document.getElementById("fj-btn-charla"), contexto: temaDeAhora, nombreDe: nombreOPedirlo,
   abrir: (doc) => { medida?.medidaAbierta()?.cerrar(); void abrirDocumentoPorId(doc); }, probarse, alLlegar: (e, tipo) => void alLlegarDelAgente(e, tipo),
   alMarcar: (m) => { tabs.marcar(m); almacen.marcar(m); },
+  mezclar: async (doc) => { medida?.medidaAbierta()?.cerrar(); await abrirDocumentoPorId(doc); tabs.tabs.get(doc)?.acciones.mezcla.click(); },
 });
 tabs.hablar = () => charla.mostrar();
+tabs.encargar = (texto) => charla.enviar(texto, null, { ideas: false });
+tabs.agenteOcupado = () => charla.trabaja();
 // ADR 0057: en un teléfono, la misma Forja con los mandos al alcance del pulgar.
 montarEnMano({ app: document.querySelector(".fj-app"), tabs, barra, cintaViva, almacen, charla, medida: () => medida?.medidaAbierta() ?? null });
 

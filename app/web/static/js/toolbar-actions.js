@@ -22,7 +22,8 @@
 //   c.rasgo(tipo)      abre el formulario de un rasgo de modificación (fase 24d, ADR-0029)
 //   c.operacion(p)    abre «Preparar una alternativa manual» (Indicaciones) ajustada a p = {tipo, primitiva?, otra?}
 //   c.pedirCambio()   abre Indicaciones con la pieza seleccionada como referencia
-//   c.encargo(texto)  deja una indicación ya escrita para el agente (promesa)
+//   c.encargo(texto)  se lo pide al agente en la conversación de la pieza (promesa)
+//   c.conversar()     abre la conversación de la pieza
 //
 // `activo(c)`: estado de un botón de conmutación (aria-pressed), solo con documento abierto.
 // Estados: "listo" (ejecuta) | "proximamente" (con `fase`; no ocupa botón en la
@@ -78,6 +79,8 @@ export const ACCIONES = [
     tooltip: 'Después de cada cambio Forja enseña el siguiente y Tab lo hace. Aquí se apaga y se enciende.', ejecutar: (c) => c.alternarAdivino() }),
   listo({ id: 'crear-ysi', etiqueta: '¿Y si…?', pestana: 'solido', grupo: 'Ideas', icono: 'spark', atajo: 'Q', requiere: DOC,
     tooltip: 'Enseña en qué más podría convertirse esta pieza, ya calculado: pasa por encima y quédate con lo que te guste.', ejecutar: (c) => c.entrada()?.acciones.ysi.click() }),
+  listo({ id: 'crear-mezclar', etiqueta: 'Mezclar versiones', pestana: 'solido', grupo: 'Ideas', icono: 'blend', atajo: 'K', requiere: DOC,
+    tooltip: 'Tu pieza en el centro y sus versiones alrededor: mueve el punto y se transforma bajo tu mano.', ejecutar: (c) => c.entrada()?.acciones.mezcla.click() }),
   // ---------------- Vista ----------------
   listo({ id: 'vista-abrir', soloPaleta: true, etiqueta: 'Abrir archivo', pestana: 'vista', grupo: 'Archivo', icono: 'folder',
     tooltip: 'Sube un modelo STEP o STL desde tu equipo.', ejecutar: (c) => c.clic('fj-btn-abrir-archivo') }),
@@ -396,12 +399,12 @@ export const ACCIONES = [
     requiere: PIEZA, tooltip: 'Describe un cambio para la pieza seleccionada; queda ligado a esa pieza en Indicaciones.',
     ejecutar: (c) => c.pedirCambio() }),
   listo({ id: 'claude-preguntar', etiquetaCorta: 'Preguntar', etiqueta: 'Preguntar a Claude sobre esta pieza', pestana: 'claude', grupo: 'Claude', icono: 'claude',
-    requiere: PIEZA, tooltip: 'Deja una pregunta para Claude ligada a la pieza seleccionada; la responde en Indicaciones.',
-    ejecutar: (c) => c.pedirCambio() }),
+    requiere: PIEZA, tooltip: 'Abre la conversación de esta pieza con Claude.',
+    ejecutar: (c) => c.conversar() }),
   listo({ id: 'claude-variantes', etiquetaCorta: '3 variantes', etiqueta: 'Proponer 3 variantes', pestana: 'claude', grupo: 'Claude', icono: 'claude',
-    requiere: DOC, tooltip: 'Encarga a Claude tres variantes en ramas, medidas igual, para comparar y elegir.',
-    ejecutar: (c) => c.encargo('Propón tres variantes de este diseño en ramas separadas (herramienta variantes), mídelas igual y dime en qué se diferencian. No fusiones ninguna.') }),
+    requiere: DOC, tooltip: 'Pide a Claude tres versiones de esta pieza: salen en la conversación para elegir una o mezclarlas.',
+    ejecutar: (c) => c.encargo('Hazme tres variantes de este diseño que se distingan de verdad y dime en qué destaca cada una. No fusiones ninguna.') }),
   listo({ id: 'claude-revisar', etiquetaCorta: 'Revisar', etiqueta: 'Revisar como impresor', pestana: 'claude', grupo: 'Claude', icono: 'claude',
     requiere: DOC, tooltip: 'Encarga a Claude una revisión de impresión: imprimibilidad, choques y requisitos, con lo más grave primero.',
-    ejecutar: (c) => c.encargo('Revisa este diseño como impresor (herramienta revisar_impresion) y dime los tres problemas más graves antes de imprimir.') }),
+    ejecutar: (c) => c.encargo('Revisa este diseño como si fueras a imprimirlo y dime los tres problemas más graves. No cambies nada todavía.') }),
 ];
