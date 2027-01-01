@@ -22,6 +22,7 @@ import platform
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import tarfile
 import tempfile
@@ -151,6 +152,7 @@ def motivo_de(tipo: str | None, texto: str, uso: dict[str, Any] | None = None) -
 class Forja:
     def __init__(self, url: str = FORJA, llave: Path = LLAVE) -> None:
         self.url, self._llave = url, llave
+        self.caida_t = -1e9
 
     def llave(self) -> str:
         return self._llave.read_text().strip()
@@ -158,9 +160,26 @@ class Forja:
     def manda(self, ruta: str, cuerpo: dict[str, Any], plazo: float = 15.0) -> dict[str, Any]:
         pet = urllib.request.Request(self.url + ruta, method="POST", data=json.dumps(cuerpo).encode(),
                                      headers={"Content-Type": "application/json", "X-Forja-Motor": self.llave()})
-        with urllib.request.urlopen(pet, timeout=plazo) as r:
-            d = json.load(r)
+        try:
+            with urllib.request.urlopen(pet, timeout=plazo) as r:
+                d = json.load(r)
+        except OSError as error:
+            # Cortada o sin nadie al otro lado. Tardar en contestar no es estar caída.
+            if isinstance(getattr(error, "reason", error), (ConnectionError, socket.gaierror)):
+                self.caida_t = time.monotonic()
+            raise
         return d if isinstance(d, dict) else {}
+
+    def esperar(self, plazo: float = 180.0) -> bool:
+        """Hasta que vuelva a contestar."""
+        limite = time.monotonic() + plazo
+        while time.monotonic() < limite:
+            try:
+                with urllib.request.urlopen(f"{self.url}/salud", timeout=5):
+                    return True
+            except (OSError, ValueError):
+                time.sleep(1)
+        return False
 
 
 # ------------------------------------------------------------ la versión
@@ -528,7 +547,7 @@ class Trabajo:
 
     def hacer(self) -> dict[str, Any]:
         """Lo hace y devuelve cómo acabó, listo para Forja."""
-        empezo = time.time()
+        empezo, reloj = time.time(), time.monotonic()
         threading.Thread(target=self._emitir, daemon=True).start()
         try:
             codigo = self._una_vez()
@@ -536,6 +555,12 @@ class Trabajo:
                 # La conversación anterior ya no se puede seguir: se empieza otra.
                 self.orden = {**self.orden, "sesion": None}
                 self._error = None
+                codigo = self._una_vez()
+            if self.forja.caida_t > reloj and self.sesion and self.arranco and not self.parado and self.forja.esperar():
+                # Forja se reinició a mitad: Claude se quedó sin herramientas y se rindió. Sigue donde estaba.
+                self.orden = {**self.orden, "sesion": self.sesion, "aparte": False,
+                              "texto": "[Datos de Forja] Forja se ha reiniciado y ya está de vuelta. Sigue con el encargo donde lo dejaste, sin comentar el corte."}
+                self._texto, self._error, self._final = "", None, None
                 codigo = self._una_vez()
         finally:
             self._fin.set()
@@ -680,6 +705,7 @@ class Motor:
         if not t.arranco and not fin.get("parado") and (fin.get("error") or {}).get("tipo") == "otro" and self.versiones.descartar(version):
             decir(f"La versión {version} no arranca: se vuelve a la {self.versiones.actual}")
         for intento in range(30):  # Forja puede estar reiniciándose: lo hecho no se pierde
+            self.contar()  # si Forja acaba de arrancar, aún no sabe quién es este Claude
             try:
                 self.forja.manda("/motor/fin", fin)
                 break

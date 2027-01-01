@@ -39,6 +39,8 @@ flowchart LR
 
 **Tres ideas.** Un encargo lo hacen tres Claudes a la vez, cada uno con un enfoque. Cada paso va con el suyo porque el proceso dice qué encargo lleva. Se elige una y la conversación sigue donde la dejó ese Claude.
 
+**Un reinicio de Forja no pierde el encargo.** El motor espera a que vuelva y Claude sigue donde estaba.
+
 **Gastar pide la clave.** Con el Claude de dentro, dejar un encargo, pararlo o cambiar el modelo exige la sesión de Forja. Antes bastaba con abrir la página.
 
 ## Consecuencias

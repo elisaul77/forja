@@ -290,6 +290,23 @@ def test_una_conversacion_que_ya_no_existe_se_empieza_de_nuevo(casa):
     assert fin["ok"] and not fin["sesion"].startswith("0000")
 
 
+def test_si_forja_se_reinicia_a_mitad_sigue_donde_estaba(casa, monkeypatch):
+    t, forja = _trabajo(casa)
+    monkeypatch.setattr(forja, "esperar", lambda: True)
+    textos: list[str] = []
+    una = t._una_vez
+
+    def vez() -> int:
+        textos.append(t.orden["texto"])
+        if len(textos) == 1:
+            forja.caida_t = time.monotonic()
+        return una()
+
+    monkeypatch.setattr(t, "_una_vez", vez)
+    fin = t.hacer()
+    assert fin["ok"] and len(textos) == 2 and "reiniciado" in textos[1] and t.orden["sesion"] == fin["sesion"]
+
+
 def test_una_cuenta_rechazada_no_se_insiste_hasta_que_cambie(casa):
     t, forja = _trabajo(casa, "sin sesion")
     fin = t.hacer()
