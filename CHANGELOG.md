@@ -10,13 +10,22 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 ### Destacado
 
 - **Los conjuntos articulados se transforman solos.** Si tu diseño tiene articulaciones definidas, «Dar vida» encuentra en qué orden se abre sin que nada choque y lo despliega. Con «Recoger» y la barra lo llevas a cualquier punto.
+- **Cada diseño tiene su propia conversación con el agente.** Cambias de pestaña y cambia la charla, y Claude recuerda solo lo de esa pieza. Puedes seguir con otra mientras trabaja: te avisa al acabar.
 
 ### Added
 
+- El Almacén enseña lo último que hablasteis de cada pieza, y un toque la retoma (ADR 0061).
+- Lo que pides para un diseño espera su turno si el agente está con otro, y se puede quitar de la cola.
 - «Dar vida» avisa de la articulación que no llega a su tope y de la pieza con la que choca.
+
+### Changed
+
+- La conversación única de antes se reparte sola entre sus diseños la primera vez. «Vaciar» borra solo la del diseño abierto.
 
 ### Fixed
 
+- Los pasos del agente ya no borran los mensajes antiguos de la conversación.
+- Dos mensajes sobre piezas distintas ya no llegan al agente como uno solo.
 - «Dar vida» ya no dispara las piezas de un conjunto con muchas articulaciones: ninguna puede separarse de su eje (ADR 0060).
 - Las uniones que Forja supone ya no contradicen a las definidas en el documento.
 - Dos caras planas iguales que se encontraban de frente podían atravesarse.

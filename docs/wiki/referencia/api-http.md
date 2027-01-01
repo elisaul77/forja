@@ -107,7 +107,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 
 ### Diseñar para una cabeza o un objeto
 
-[ADR 0054](../../decisions/0054-tu-agente-y-el-mundo-real.md). La cabeza y el último objeto quedan en memoria; la conversación, en `.taller/charla.json`.
+[ADR 0054](../../decisions/0054-tu-agente-y-el-mundo-real.md). La cabeza y el último objeto quedan en memoria; las conversaciones, una por diseño, en `.taller/charlas/`.
 
 | Ruta | Token | Qué hace |
 |---|---|---|
@@ -116,7 +116,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `POST /agente/objeto` | no (solo desde el visor) | Qué documento es lo último que escaneó el teléfono |
 | `POST /agente/encargo`; `GET /agente/encargo/{id}` | el `POST`, solo desde el visor, y con clave si está el Claude de Forja ([ADR 0056](../../decisions/0056-forja-con-su-propio-claude.md)) | Deja un encargo para el agente, y mira cómo va |
 | `POST /agente/encargos/recoger`; `POST /agente/encargo/{id}/respuesta` | sí | El agente los recoge y contesta |
-| `GET /agente/charla?rev=`; `POST /agente/charla/vaciar` | no (el `POST`, solo desde el visor) | La conversación entera y qué hace el agente; con la `rev` que ya se tiene, solo el estado ([ADR 0055](../../decisions/0055-hablar-con-tu-agente.md)) |
+| `GET /agente/charla?hilo=&rev=`; `POST /agente/charla/vaciar`, `POST /agente/charla/visto` con `{hilo}` | no (los `POST`, solo desde el visor) | La conversación de un diseño (`hilo` es su documento), una línea de cada una de las demás y qué hace el agente; con la `rev` que ya se tiene, solo el estado. Vaciarla, o darla por leída ([ADR 0061](../../decisions/0061-una-conversacion-por-diseno.md)) |
 | `GET /agente/escucha?espera=` | no | Vuelve cuando hay algo pendiente, o a los `espera` segundos (máximo 55): `{pendientes}`. No enseña el texto |
 | `POST /agente/paso` | sí | Un paso del agente que empieza o acaba. Lo llama el servidor MCP |
 | `GET /agente/claude` | no | El Claude de Forja: si está, versión, tipo de cuenta, modelos, límite gastado y ajustes ([ADR 0056](../../decisions/0056-forja-con-su-propio-claude.md)) |
@@ -178,7 +178,7 @@ Los `GET`/`HEAD` (visor, página AR, descargas para OrcaSlicer, eventos) y `POST
 | `POST /agente/presencia` | Sin motivo documentado en un ADR; guarda en memoria qué mira la persona |
 | `POST /acceso/sesion`, `DELETE /acceso/sesion` | [ADR 0039](../../decisions/0039-clave-sesiones-y-primer-arranque.md): abren y cierran la sesión del navegador; la primera exige la clave en el cuerpo |
 | `POST /agente/cabeza`, `POST /agente/cabeza/olvidar`, `POST /agente/objeto`, `POST /agente/encargo` (sin el Claude de Forja) | [ADR 0054](../../decisions/0054-tu-agente-y-el-mundo-real.md): avisos del visor o del teléfono; no tocan documentos |
-| `POST /agente/charla/vaciar` | [ADR 0055](../../decisions/0055-hablar-con-tu-agente.md): borra la conversación con el agente; no toca documentos |
+| `POST /agente/charla/vaciar`, `POST /agente/charla/visto` | [ADR 0061](../../decisions/0061-una-conversacion-por-diseno.md): borra la conversación de un diseño, o la da por leída; no toca documentos |
 | `POST /enlace`, `POST /enlace/{id}/{lado}` | [ADR 0053](../../decisions/0053-a-tu-medida.md): recados en memoria entre el teléfono y el ordenador; no tocan documentos |
 | `POST /cliente/errores` | [ADR 0031](../../decisions/0031-registro-errores-cliente.md): los errores del navegador ocurren antes de que la persona escriba la clave; solo escribe una línea acotada en el log |
 

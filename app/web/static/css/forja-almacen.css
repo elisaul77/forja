@@ -63,6 +63,10 @@
   text-shadow: 0 1px 3px var(--fj-taller-borde);
 }
 .fj-celda__meta { margin: 3px 0 0; color: var(--fj-ink-3); font-size: var(--fj-text-xs); line-height: 1.4; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px var(--fj-taller-borde); }
+.fj-celda__charla { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 24px; margin: 1px 0 0 -6px; padding: 0 6px; border: 0; border-radius: var(--fj-r-md); background: none; color: var(--fj-ink-4); font: inherit; font-size: var(--fj-text-xs); text-align: left; text-shadow: 0 1px 3px var(--fj-taller-borde); cursor: pointer; }
+.fj-celda__charla span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fj-celda__charla:hover { background: var(--fj-toque); color: var(--fj-ink-1); }
+.fj-celda__charla[data-marca] { color: var(--fj-ink-2); }
 .fj-celda__acciones { position: absolute; top: var(--fj-space-3); right: var(--fj-space-2); display: flex; gap: var(--fj-space-1); opacity: 0; transition: opacity 140ms var(--fj-ease); }
 .fj-celda:hover .fj-celda__acciones, .fj-celda:focus-within .fj-celda__acciones { opacity: 1; }
 .fj-celda__acciones .fj-btn { height: 28px; padding: 0 var(--fj-space-2); font-size: var(--fj-text-xs); font-weight: 500; background: var(--fj-vidrio); border-color: var(--fj-vidrio-borde); -webkit-backdrop-filter: var(--fj-desenfoque); backdrop-filter: var(--fj-desenfoque); }

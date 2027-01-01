@@ -103,8 +103,7 @@ def ajustes() -> dict[str, Any]:
             except (OSError, ValueError):
                 d = {}
             d = d if isinstance(d, dict) else {}
-            _ajustes = {"auto": d.get("auto") is not False, "modelo": d.get("modelo") or "opus", "esfuerzo": d.get("esfuerzo") or "high",
-                        "sesion": d.get("sesion"), "fallo": bool(d.get("fallo"))}
+            _ajustes = {"auto": d.get("auto") is not False, "modelo": d.get("modelo") or "opus", "esfuerzo": d.get("esfuerzo") or "high"}
         return _ajustes
 
 
@@ -117,11 +116,6 @@ def _guardar(**cambios: Any) -> None:
             perfiles._escribir_atomico(_ruta_ajustes(), json.dumps(a, ensure_ascii=False))
         except OSError:
             pass
-
-
-def olvidar_sesion() -> None:
-    """«Vaciar»: la próxima vez empieza de cero."""
-    _guardar(sesion=None, fallo=False)
 
 
 def instalado() -> bool:
@@ -145,9 +139,9 @@ def nombre_de(modelo: str | None) -> str | None:
 
 
 # ------------------------------------------------------------ repartir
-def _con_que(texto: str, tiene_pieza: bool) -> dict[str, Any]:
+def _con_que(texto: str, tiene_pieza: bool, fallo_antes: bool) -> dict[str, Any]:
     a = ajustes()
-    plan = modelo_auto.decidir(texto, tiene_pieza=tiene_pieza, fallo_antes=a["fallo"]) if a["auto"] else \
+    plan = modelo_auto.decidir(texto, tiene_pieza=tiene_pieza, fallo_antes=fallo_antes) if a["auto"] else \
         {"modelo": a["modelo"], "esfuerzo": a["esfuerzo"], "porque": None}
     modelo, esfuerzo = modelo_auto.encajar(plan["modelo"], plan["esfuerzo"], _motor.get("modelos") or [])
     return {"modelo": modelo, "esfuerzo": esfuerzo, "porque": plan["porque"]}
@@ -156,9 +150,9 @@ def _con_que(texto: str, tiene_pieza: bool) -> dict[str, Any]:
 _SOBRE = {"cabeza": "Es para llevarlo en la cabeza.", "objeto": "Es para el objeto escaneado.", "libre": ""}
 
 
-def _redactar(encargos: list[dict[str, Any]], mirada: str | None = None) -> str:
+def _redactar(encargos: list[dict[str, Any]], mirada: str | None = None, recuerdo: str | None = None) -> str:
     """Lo que lee Claude: las palabras de la persona y, aparte, de qué se habla."""
-    partes = []
+    partes = [f"[Datos de Forja] Lo que ya hablasteis de este diseño, para que lo tengas presente:\n{recuerdo}"] if recuerdo else []
     for e in encargos:
         doc = e.get("pieza_id") or e.get("documento_id")
         datos = [_SOBRE.get(e.get("sobre") or "libre", ""), f"La persona tiene delante la pieza con documento_id {doc}; si habla de un cambio, es sobre esa." if doc else ""]
@@ -183,7 +177,7 @@ def _repartir(en_marcha: set[str]) -> list[dict[str, Any]]:
             else:
                 e |= {"repetido": True, "motor": ahora}
                 trabajos.append(_orden_de(e))
-                charla._cambio()
+                charla._cambio(e["hilo"])
     ocupado = en_marcha or any(e.get("motor") and e.get("estado") == "en_ello" for e in entradas)
     if trabajos or ocupado:
         return trabajos
@@ -195,11 +189,11 @@ def _repartir(en_marcha: set[str]) -> list[dict[str, Any]]:
         primero |= {"estado": "en_ello", "motor": ahora}
         for titulo, mirada in MIRADAS[:primero["ideas"]]:
             entradas.append({"id": uuid.uuid4().hex[:12], "de": "idea", "padre": primero["id"], "titulo": titulo, "mirada": mirada, "texto": primero["texto"],
-                             "sobre": primero["sobre"], "documento_id": None, "estado": "en_ello", "mensaje": None, "motor": ahora, "t": ahora})
+                             "sobre": primero["sobre"], "documento_id": None, "estado": "en_ello", "mensaje": None, "motor": ahora, "hilo": primero["hilo"], "t": ahora})
             trabajos.append(_orden_de(entradas[-1]))
     else:
         juntos = [primero]
-        for e in pendientes[1:]:
+        for e in (x for x in pendientes[1:] if x["hilo"] == primero["hilo"]):  # lo de otro diseño espera su turno
             if e.get("ideas"):
                 break
             juntos.append(e)
@@ -210,17 +204,19 @@ def _repartir(en_marcha: set[str]) -> list[dict[str, Any]]:
                 e["con_otro"] = principal["id"]
         trabajos.append(_orden_de(principal, juntos))
     charla.sigue_vivo()
-    charla._cambio()
+    charla._cambio(primero["hilo"])
     return trabajos
 
 
 def _orden_de(e: dict[str, Any], juntos: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     juntos = juntos or [e]
-    con = _con_que("\n".join(x["texto"] for x in juntos), bool(e.get("pieza_id") or e.get("documento_id")))
+    f = charla.ficha(e["hilo"])
+    con = _con_que("\n".join(x["texto"] for x in juntos), bool(e.get("pieza_id") or e.get("documento_id")), f["fallo"])
     if e["de"] == "idea" and ajustes()["auto"]:
         con["esfuerzo"] = "medium"  # tres a la vez: cada uno, lo justo
     e["con"] = con
-    return {"id": e["id"], "texto": _redactar(juntos, e.get("mirada")), "sesion": ajustes()["sesion"], "aparte": e["de"] == "idea", **con}
+    recuerdo = charla.recuerdo(e["hilo"], {x["id"] for x in juntos} | {e.get("padre") or ""})
+    return {"id": e["id"], "texto": _redactar(juntos, e.get("mirada"), recuerdo), "sesion": f["sesion"], "aparte": e["de"] == "idea" or f["aparte"], **con}
 
 
 # ------------------------------------------------------------ lo que dice el motor
@@ -300,7 +296,7 @@ def dice(body: _DiceBody) -> dict[str, bool]:
             e["mensaje"] = body.texto
         else:
             charla.hablar(e, body.texto, hecho=False)
-        charla._cambio()
+        charla._cambio(e["hilo"])
     return {"ok": True}
 
 
@@ -319,6 +315,7 @@ class _FinBody(BaseModel):
 @router.post("/motor/fin", dependencies=[Depends(solo_el_motor)])
 def fin(body: _FinBody) -> dict[str, bool]:
     with charla._lock:
+        _quitar_vivo(body.encargo)
         e = charla.de_motor(body.encargo)
         if e["estado"] != "en_ello":
             return {"ok": True}
@@ -351,10 +348,18 @@ def _acabar(e: dict[str, Any], *, ok: bool, parado: bool = False, texto: str | N
                 padre |= {"estado": "hecho", "mensaje": "Elige una."}
         if (error or {}).get("tipo"):
             e["fallo"] = error["tipo"]  # type: ignore[index]
+        charla._cambio(e["hilo"])
     else:
         charla.hablar(e, dicho, hecho=True, documento_id=doc, con=con, fallo=None if ok or parado else (error or {}).get("tipo") or "otro", parado=parado)
-        _guardar(sesion=sesion or ajustes()["sesion"], fallo=not ok and not parado and (error or {}).get("tipo") == "otro")
-    charla._cambio()
+        f = charla.ficha(e["hilo"])
+        f["fallo"] = not ok and not parado and (error or {}).get("tipo") == "otro"
+        if sesion:
+            f.update(sesion=sesion, aparte=False)
+            for x in charla._todas():  # lo que llegó de otra conversación ya se le ha contado
+                if x["hilo"] == e["hilo"]:
+                    x.pop("ajeno", None)
+        charla._cambio(e["hilo"])
+        charla.asentar(e, doc, sesion)
 
 
 # ------------------------------------------------------------ la página
@@ -393,29 +398,31 @@ def leer_vivo() -> dict[str, Any]:
 
 class _PararBody(BaseModel):
     encargo: str | None = Field(default=None, pattern=_ENCARGO.pattern)
+    hilo: str | None = Field(default=None, max_length=128, pattern=charla._ID)
 
 
 @router.post("/agente/claude/parar", dependencies=[Depends(auth.requiere_token)])
 def parar(body: _PararBody) -> dict[str, int]:
-    """Para uno, o todo lo que tenga entre manos. Lo que esperaba turno también se retira."""
+    """Para uno, los de una conversación o todo lo que tenga entre manos. Lo que esperaba turno también se retira."""
     with charla._lock, _lock:
         n = 0
+        hilo = charla.el_hilo(body.hilo) if body.hilo else None
         for e in charla._todas():
-            if body.encargo and e["id"] != body.encargo:
+            if (body.encargo and e["id"] != body.encargo) or (hilo and e["hilo"] != hilo):
                 continue
             if e.get("motor") and e.get("estado") == "en_ello" and not e.get("ideas") and not e.get("con_otro"):
                 _parar.add(e["id"])
                 n += 1
             elif e["de"] == "persona" and e.get("estado") == "pendiente":
                 e |= {"estado": "hecho", "mensaje": "Retirado."}
-                charla._cambio()
+                charla._cambio(e["hilo"])
                 n += 1
     return {"parados": n}
 
 
 @router.post("/agente/idea/{clave}/elegir", dependencies=[Depends(auth.requiere_token)])
 def elegir(clave: str) -> dict[str, Any]:
-    """Se sigue con esa: la conversación continúa donde la dejó ese Claude. Las otras quedan en borradores."""
+    """Se sigue con esa: la conversación pasa a ser la suya y continúa donde la dejó ese Claude. Las otras quedan en borradores."""
     with charla._lock:
         e = next((x for x in charla._todas() if x["id"] == clave and x["de"] == "idea"), None)
         if e is None or not e.get("documento_id"):
@@ -423,10 +430,20 @@ def elegir(clave: str) -> dict[str, Any]:
         for x in charla._todas():
             if x.get("padre") == e["padre"]:
                 x["elegida"] = x is e
-        if e.get("sesion"):
-            _guardar(sesion=e["sesion"], fallo=False)
-        charla._cambio()
-        return {"documento_id": e["documento_id"], "sobre": e["sobre"]}
+        hilo, doc = e["hilo"], e["documento_id"]
+        if hilo != doc:
+            otra = next((x for x in charla._todas() if x.get("padre") == e["padre"] and x.get("documento_id") == hilo), None)
+            if otra is not None and any(x["hilo"] == hilo and x["de"] == "persona" and x["t"] > e["t"] for x in charla._todas()):
+                charla._enlazar(doc, hilo, "viene", e["sobre"])  # con la de antes ya se siguió hablando: esa charla se queda con ella
+            elif otra is not None or not charla.es_pieza(hilo):
+                charla.pasar(hilo, doc)
+            else:  # se pidieron desde otra pieza, que conserva su conversación
+                charla.pasar(hilo, doc, charla._turno(e["padre"]))
+                charla._enlazar(hilo, doc, "sigue", e["sobre"])
+            if e.get("sesion"):
+                charla.ficha(doc).update(sesion=e["sesion"], aparte=False, fallo=False)
+        charla._cambio(hilo, doc)
+        return {"documento_id": doc, "sobre": e["sobre"]}
 
 
 class _CuentaBody(BaseModel):

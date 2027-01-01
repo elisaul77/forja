@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 const V = "?v=20261208"; const J = "../../app/web/static/js/";
-const { decirEstado, huella, novedades, reloj, resumen, turnos } = await import(`${J}charla-core.js${V}`);
+const { EN_BLANCO, decirEstado, hiloDe, huella, marcaDe, novedades, otras, reloj, resumen, turnos, ultimo } = await import(`${J}charla-core.js${V}`);
 const { corriente } = await import(`${J}corriente.js${V}`);
 
 const persona = (id, texto) => ({ id, de: "persona", texto, estado: "en_ello", t: 0 });
@@ -17,7 +17,7 @@ test("los pasos seguidos van juntos y la pieza se enseña una vez, con lo últim
 
 test("las novedades son lo que cambió con la página abierta, no lo que ya estaba", () => {
   const antes = [persona("a", "x"), paso("b", "ejecutar_script", { estado: "en_marcha", documento_id: "d" })];
-  assert.deepEqual(novedades(null, antes), { respuestas: [], versiones: [] });
+  assert.deepEqual(novedades(null, antes), { respuestas: [], versiones: [], siguen: [] });
   const n = novedades(huella(antes), [antes[0], { ...antes[1], estado: "hecho" }, { id: "c", de: "agente", texto: "Listo", t: 1 }]);
   assert.deepEqual([n.versiones.map((e) => e.id), n.respuestas.map((e) => e.id)], [["b"], ["c"]]);
 });
@@ -26,6 +26,25 @@ test("se dice qué hace, y si no hay nadie también", () => {
   assert.equal(decirEstado({ estado: "trabajando", desde: 1 }, { ahora: 2, paso: "Modela" }).texto, "Modela");
   assert.equal(decirEstado({ estado: "ausente", desde: null }, { ahora: 2, pendientes: true }).tono, "aviso");
   assert.equal(reloj(125), "2:05");
+});
+
+test("cada diseño con su conversación: lo que se pide para un objeto empieza la suya", () => {
+  assert.equal(hiloDe({ sobre: "libre", documento: "d" }), "d"); assert.equal(hiloDe({ sobre: "libre" }), EN_BLANCO); assert.equal(hiloDe({ sobre: "cabeza", documento: null }), EN_BLANCO);
+  assert.equal(hiloDe({ sobre: "objeto", documento: "taza" }), EN_BLANCO); assert.equal(hiloDe({ sobre: "objeto", documento: "taza", pieza: "soporte" }), "soporte"); assert.equal(hiloDe({ sobre: "libre", documento: "d", hilo: "nuevo-1" }), "nuevo-1");
+});
+
+test("las demás avisan solo si piden algo, y la que se mira no avisa de lo que ya se ve", () => {
+  const h = (hilo, mas) => ({ hilo, vive: true, estado: "quieta", sin_leer: 0, t: 0, de: "agente", texto: "x", ...mas });
+  const todas = [h("a", { sin_leer: 1 }), h("b"), h("c", { estado: "espera", t: 9 }), h("d", { estado: "trabajando" }), h("e", { estado: "elige" }), h("f", { sin_leer: 2, vive: false })];
+  assert.deepEqual(otras(todas, "e").map((x) => [x.hilo, x.marca]), [["d", "trabajando"], ["a", "lista"], ["c", "espera"]]);
+  assert.equal(marcaDe(todas[0], "a"), null); assert.equal(marcaDe(todas[3], "d"), "trabajando"); assert.equal(ultimo({ de: "persona", texto: "más alto" }), "Tú: más alto");
+});
+
+test("cuando trabaja en otra pieza se dice, y lo que sigue en otra conversación se abre", () => {
+  const e = { estado: "trabajando", desde: 1 };
+  assert.equal(decirEstado(e, { ahora: 2, otro: true }).texto, "Ahora está con otra pieza"); assert.equal(decirEstado(e, { ahora: 2, otro: true, pendientes: true }).texto, "En cola");
+  const enlace = { id: "z", de: "enlace", sentido: "sigue", documento_id: "d", t: 5 }; assert.deepEqual(novedades(huella([]), [enlace]).siguen, [enlace]);
+  assert.deepEqual(turnos([persona("a", "x"), enlace]).at(-1), { tipo: "enlace", id: "z", sentido: "sigue", documento: null, lleva: "d" });
 });
 
 function mundo() {

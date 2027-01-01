@@ -70,6 +70,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0058 | [Entrar desde otro navegador con un enlace de un solo uso](../decisions/0058-entrar-con-un-enlace.md) | aceptada |
 | 0059 | [Avisar de una versión nueva y que la persona decida](../decisions/0059-avisar-y-actualizar.md) | aceptada |
 | 0060 | [Dar vida con articulaciones definidas: se mueven las articulaciones, no las piezas](../decisions/0060-dar-vida-articulada.md) | aceptada |
+| 0061 | [Cada diseño tiene su propia conversación](../decisions/0061-una-conversacion-por-diseno.md) | aceptada |
 
 ## Ver también
 

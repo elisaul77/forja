@@ -15,7 +15,7 @@ export async function dejarEncargo(documentoId, texto, lugar = null) {
   if (!respuesta.ok) throw new Error(`el servidor respondió ${respuesta.status}`);
 }
 
-export function iniciarAgente({ tabs, abrirDocumento, probar = null }) {
+export function iniciarAgente({ tabs, abrirDocumento, probar = null, esDeOtra = () => false }) {
   let anterior = null;
   let ultimoEnvio = 0;
   let ultimaSenal = null;
@@ -45,6 +45,7 @@ export function iniciarAgente({ tabs, abrirDocumento, probar = null }) {
     const plan = planDeSenal(senal, ultimaSenal, [...tabs.tabs.keys()]);
     if (!plan) return;
     ultimaSenal = senal.n;
+    if (esDeOtra(plan.documento)) return; // la conversación de esa pieza ya avisa (ADR 0061)
     if (plan.probar && probar) { await probar({ objeto: plan.objeto, doc: plan.documento, nombre: plan.nombre, sitio: plan.probar, mensaje: plan.mensaje }); return; }
     try {
       if (plan.abrir) await abrirDocumento(plan.documento);

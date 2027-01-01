@@ -2878,5 +2878,7 @@ def _purgar_archivos(doc_id: str) -> dict[str, Any]:
     _registry.pop(doc_id, None)
     _revisiones.pop(doc_id, None)
     medidas.olvidar(doc_id)
+    import charla  # su conversación con el agente se va con ella (ADR 0061)
+    charla.olvidar(doc_id)
     eventos.publicar("documento_eliminado", doc_id)
     return {"ok": True}

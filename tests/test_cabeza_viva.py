@@ -129,7 +129,7 @@ def test_los_encargos_piden_clave_al_agente_y_no_crecen_sin_fin():
     assert client.post("/agente/encargos/recoger").status_code == 401
     assert client.post("/agente/encargo", json={"texto": "   "}).status_code == 422
     for i in range(30):
-        client.post("/agente/encargo", json={"texto": f"cosa {i}"})
+        client.post("/agente/encargo", json={"texto": f"cosa {i}", "documento_id": "casco"})
     assert len(client.post("/agente/encargos/recoger", headers=_cab()).json()) == 20
 
 

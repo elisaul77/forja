@@ -50,6 +50,8 @@ En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejill
 
 Si el conjunto tiene articulaciones definidas (las tuyas o las que puso el agente), además se despliega solo: Forja busca en qué orden se abre sin que nada choque. Con **Recoger** y la barra lo llevas a cualquier punto, y si algo no llega a su tope te dice con qué tropieza.
 
+**Tu agente** tiene una conversación por diseño: ves la de la pieza que tienes abierta y cambia con ella. Con **+** empiezas otra pieza. Mientras trabaja en una puedes seguir con otra; un punto en su pestaña y en el Almacén te dice si sigue o si ya está ([ADR 0061](../../decisions/0061-una-conversacion-por-diseno.md)).
+
 El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)). Lo que cambió se pone al rojo y se enfría, y un aviso nombra las piezas; **Ver otra vez** lo repite ([ADR 0044](../../decisions/0044-metal-vivo.md)).
 
 ### Acceso: clave y sesiones de navegador

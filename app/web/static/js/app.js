@@ -224,6 +224,7 @@ document.getElementById("fj-btn-nueva").addEventListener("click", piezaNueva);
 
 void cargarEjemplos(document.getElementById("fj-ejemplos-lista"), abrirEjemplo);
 
+let charla = null;
 const almacen = montarAlmacen({
   app: document.querySelector(".fj-app"),
   hayBanco: () => tabs.tabs.size > 0,
@@ -233,6 +234,8 @@ const almacen = montarAlmacen({
   aMedida: () => void aMedida(),
   pedirDiseno: () => void pedirDiseno(),
   probarse,
+  alCambiar: () => charla?.retema(),
+  hablar: () => charla?.mostrar(),
   abrirDocumento: async doc => {
     await withLoading(`Abriendo ${doc.nombre}…`, () => abrirDocumentoPorId(doc.id));
     return tabs.activeId === doc.id;
@@ -251,8 +254,8 @@ const almacen = montarAlmacen({
   },
 });
 // Cualquier pestaña que pase delante (un archivo, el agente, un clic) trae de vuelta el banco.
-tabs.onActivar = () => { if (!almacen.cogiendo) almacen.cerrar(); };
-tabs.onVacio = () => { if (!almacen.abierto) almacen.mostrar(); };
+tabs.onActivar = () => { if (!almacen.cogiendo) almacen.cerrar(); charla?.retema(); };
+tabs.onVacio = () => { if (!almacen.abierto) almacen.mostrar(); charla?.retema(); };
 const btnAlmacen = document.getElementById("fj-btn-almacen");
 btnAlmacen.addEventListener("click", () => { if (almacen.abierto && tabs.tabs.size) almacen.cerrar(); else almacen.mostrar(); });
 document.getElementById("fj-empty-documents").addEventListener("click", () => almacen.mostrar());
@@ -263,7 +266,7 @@ iniciarPanelPerfil({
   abrirDocumento: id => withLoading("Abriendo la probeta…", () => abrirDocumentoPorId(id)),
 });
 
-const agente = iniciarAgente({ tabs, abrirDocumento: (id) => abrirDocumentoPorId(id), probar });
+const agente = iniciarAgente({ tabs, abrirDocumento: (id) => abrirDocumentoPorId(id), probar, esDeOtra: (id) => charla?.esDeOtra(id) });
 // ---------------- La conversación con el agente (ADR 0055) ----------------
 /** De qué se habla: lo que hay delante. */
 function temaDeAhora() {
@@ -280,9 +283,10 @@ async function alLlegarDelAgente(e, tipo) {
   if (tipo !== "respuesta" || puesta || e.sobre === "objeto") return;
   if (tabs.tabs.has(doc)) tabs.activar(doc); else await abrirDocumentoPorId(doc);
 }
-const charla = montarCharla({
+charla = montarCharla({
   app: document.querySelector(".fj-app"), lanzador: document.getElementById("fj-btn-charla"), contexto: temaDeAhora, nombreDe: nombreOPedirlo,
   abrir: (doc) => { medida?.medidaAbierta()?.cerrar(); void abrirDocumentoPorId(doc); }, probarse, alLlegar: (e, tipo) => void alLlegarDelAgente(e, tipo),
+  alMarcar: (m) => { tabs.marcar(m); almacen.marcar(m); },
 });
 tabs.hablar = () => charla.mostrar();
 // ADR 0057: en un teléfono, la misma Forja con los mandos al alcance del pulgar.

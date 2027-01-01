@@ -34,7 +34,7 @@ Con el ADR 0054 se podía pedir un diseño, pero el encargo «se iba»: no se sa
 
 ## Consecuencias
 
-- La conversación guarda 200 entradas en `.taller/charla.json`. «Vaciar» la borra.
+- Desde el [ADR 0061](0061-una-conversacion-por-diseno.md) hay una conversación por diseño, en `.taller/charlas/`. «Vaciar» borra solo esa.
 - Es una sola para toda Forja: dos personas a la vez comparten hilo.
 - El atendedor usa la cuenta de Claude de quien lo lanza y gasta con cada mensaje.
 - Un choque medido con triángulos solo cuenta si pasa del 1 % de la pieza menor: dos caras curvas que se tocan se solapan un poco al facetarlas.

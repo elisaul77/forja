@@ -130,6 +130,7 @@ TABLA = (
     "POST /agente/cabeza origen:solo_desde_forja",
     "POST /agente/cabeza/olvidar origen:solo_desde_forja",
     "POST /agente/charla/vaciar origen:solo_desde_forja",
+    "POST /agente/charla/visto origen:solo_desde_forja",
     "POST /agente/encargo origen:solo_desde_forja",
     "POST /agente/encargo/{clave}/respuesta token",
     "POST /agente/encargos/recoger token",

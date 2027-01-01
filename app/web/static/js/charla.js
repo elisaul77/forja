@@ -1,10 +1,12 @@
 // Forja — hablar con tu agente (ADR 0055): una columna que está siempre, en el almacén, en el banco y en
 // «A tu medida». Lo que pides, cada paso que da mientras lo da, lo que contesta y la pieza, ya dibujada.
+// Cada diseño tiene su conversación (ADR 0061): se ve la de lo que hay delante, y cambia con ello.
 import { esMano } from "./en-mano-core.js?v=20261208";
-import { decirEstado, decirIdea, enManos, enMarcha, huella, novedades, reloj, turnos } from "./charla-core.js?v=20261208";
+import { DICE_MARCA, EN_BLANCO, decirEstado, decirIdea, enManos, enMarcha, hiloDe, huella, marcaDe, novedades, otras, reloj, turnos, ultimo } from "./charla-core.js?v=20261208";
 import { retrato } from "./retrato.js?v=20261208";
 import { NIVELES, conQue, nombreModelo, queFalta } from "./claude-core.js?v=20261208";
 import { cabecerasConClave } from "./api.js?v=20261208";
+import { haceCuanto } from "./almacen-core.js?v=20261208";
 import { mandosClaude } from "./claude-mandos.js?v=20261208";
 
 const ABIERTA = "forja-charla"; const FRASE = "quédate a la escucha en Forja"; const ORDEN = "sh scripts/agente.sh";
@@ -18,13 +20,16 @@ async function copiar(texto, b) {
 
 /**
  * `contexto()`: de qué se habla ahora, `{ sobre, documento, pieza, nombre, etiqueta }`. `alLlegar(entrada, tipo)`:
- * llega una respuesta («respuesta») o una versión nueva («version») mientras la página está abierta.
+ * llega una respuesta («respuesta») o una versión nueva («version») a la conversación que se está viendo.
+ * `alMarcar(Map documento → { marca, ultimo, t })`: cómo van todas, para las pestañas y el almacén.
  */
-export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probarse, alLlegar }) {
+export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probarse, alLlegar, alMarcar }) {
   const raiz = el("aside", "fj-charla", null, { "aria-label": "Tu agente" }); raiz.hidden = true;
-  const titulo = el("h2", "", "Tu agente"); const estado = el("p", "fj-charla__estado", null, { role: "status" });
+  const titulo = el("h2", "", "Una pieza nueva"); const estado = el("p", "fj-charla__estado", null, { role: "status" });
   const vaciar = boton("Vaciar", "fj-btn fj-btn--ghost", () => void olvidar(), { title: "Borra esta conversación. Tus piezas no se tocan." });
-  const cabecera = el("header", "fj-charla__cabeza"); const quien = el("div"); quien.append(titulo, estado); cabecera.append(quien, vaciar, boton("×", "fj-btn fj-btn--ghost fj-btn--icon", () => cerrar(), { "aria-label": "Cerrar la conversación" }));
+  const nueva = boton("+", "fj-btn fj-btn--ghost fj-btn--icon", () => { fijar({ sobre: "libre", hilo: EN_BLANCO, etiqueta: "Una pieza nueva" }); if (!esMano()) campo.focus(); }, { title: "Empieza otra pieza, con su propia conversación", "aria-label": "Empezar otra pieza" });
+  const vecinas = el("nav", "fj-charla__otras", null, { "aria-label": "Otras conversaciones" }); vecinas.hidden = true;
+  const cabecera = el("header", "fj-charla__cabeza"); const quien = el("div"); quien.append(titulo, estado); cabecera.append(quien, vaciar, nueva, boton("×", "fj-btn fj-btn--ghost fj-btn--icon", () => cerrar(), { "aria-label": "Cerrar la conversación" }), vecinas);
   const hilo = el("div", "fj-charla__hilo", null, { role: "log", "aria-label": "Conversación" });
   const form = el("form", "fj-charla__form"); const tema = el("div", "fj-charla__tema"); const campo = el("textarea", "", null, { rows: "2", maxlength: "2000", "aria-label": "Escríbele a tu agente", placeholder: "Pídele una pieza o un cambio" });
   const enviarBtn = el("button", "fj-btn fj-btn--primary", "Enviar", { type: "submit" }); const pie = el("div", "fj-charla__pie"); const tres = boton("3 ideas", "fj-charla__tres", () => { trio = !trio; tres.setAttribute("aria-pressed", String(trio)); campo.focus(); }, { "aria-pressed": "false", title: "Tres diseños a la vez, para que elijas. Gasta como tres encargos." });
@@ -34,26 +39,60 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
   raiz.append(cabecera, hilo, form); document.body.append(raiz);
   const punto = el("span", "fj-charla__punto", null, { "aria-hidden": "true" }); const rotulo = el("span", "", "Tu agente"); lanzador.replaceChildren(punto, rotulo);
 
-  let rev = null; let entradas = []; let agente = { estado: "ausente", desde: null }; let desfase = 0; let antes = null; let fijo = null; let leyendo = false; let otra = false; let sinLeer = 0; let caido = false; let ultimaFirma = "";
+  let rev = null; let entradas = []; let agente = { estado: "ausente", desde: null }; let desfase = 0; let antes = null; let fijo = null; let puestoEn = ""; let actual = null; let hilos = []; let firmaVecinas = ""; const borradores = new Map(); let leyendo = false; let otra = false; let caido = false; let ultimaFirma = "";
   const nodos = new Map(); const abiertos = new Set();
   const pendientes = () => entradas.some((e) => e.de === "persona" && e.estado === "pendiente");
   const pasoVivo = () => entradas.findLast((e) => e.de === "paso" && e.estado === "en_marcha")?.texto ?? null;
   const ahora = () => Date.now() / 1000 + desfase;
 
+  // ---------------------------------------------------------------- de qué diseño se habla (ADR 0061)
+  const delante = () => { const t = contexto(); return `${t.sobre}·${t.documento ?? ""}`; };
+  const fijar = (t) => { fijo = t; puestoEn = delante(); situar(); };
+  /** La conversación es la de lo que hay delante. Una elegida a mano se queda hasta que se abre otra cosa. */
+  function situar() {
+    if (fijo && puestoEn !== delante()) fijo = null;
+    const h = hiloDe(temaDe()); pintarTema(); if (h === actual) return;
+    if (actual !== null) { if (campo.value.trim()) borradores.set(actual, campo.value); else borradores.delete(actual); }
+    actual = h; rev = null; antes = null; entradas = []; viva = null; ultimaFirma = null; nodos.clear(); tarjetas.clear(); hilo.replaceChildren(); hilo.dataset.leyendo = "1"; campo.value = borradores.get(h) ?? ""; crecer(); pintarEstado(); void leer().then(() => { hilo.scrollTop = hilo.scrollHeight; });
+  }
+  const nombreHilo = (h) => (h.documento_id ? limpio(nombreDe(h.documento_id)) || "Tu pieza" : h.titulo);
+  const irA = (h) => { if (h.documento_id) abrir(h.documento_id); else fijar({ sobre: "libre", hilo: h.hilo, etiqueta: "Una pieza nueva" }); };
+  function pintarVecinas() {
+    const l = otras(hilos, actual).slice(0, 3); const firma = JSON.stringify(l.map((h) => [h.hilo, h.marca, nombreHilo(h)])); if (firma === firmaVecinas) return; firmaVecinas = firma;
+    vecinas.hidden = !l.length; vecinas.replaceChildren(...l.map((h) => { const b = boton("", "fj-vecina", () => irA(h)); b.dataset.marca = h.marca; b.append(el("span", "fj-vecina__nombre", nombreHilo(h)), el("span", "fj-vecina__que", DICE_MARCA[h.marca])); return b; }));
+  }
+  function repartir() {
+    const visible = raiz.hidden ? null : actual;
+    alMarcar(new Map(hilos.filter((h) => h.documento_id && h.vive).map((h) => [h.documento_id, { marca: marcaDe(h, visible), ultimo: ultimo(h), t: h.t }]))); pintarVecinas();
+    if (visible && !document.hidden && hilos.find((h) => h.hilo === visible)?.sin_leer) void fetch("/agente/charla/visto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hilo: visible }) }).catch(() => {});
+  }
+
   // ---------------------------------------------------------------- traer lo que hay
   async function leer() {
-    if (leyendo) { otra = true; return; } leyendo = true;
-    try {
-      const r = await fetch(`/agente/charla${rev === null ? "" : `?rev=${rev}`}`, { cache: "no-store" });
-      if (r.status === 404 && rev === null) { caido = "viejo"; return; } if (!r.ok) throw new Error(String(r.status));
-      const d = await r.json(); caido = false; desfase = d.ahora - Date.now() / 1000; agente = d.agente; rev = d.rev;
-      if (d.entradas) {
-        const n = novedades(antes, d.entradas); entradas = d.entradas; antes = huella(entradas); pintarHilo();
-        if (raiz.hidden && n.respuestas.length) sinLeer += n.respuestas.length;
-        for (const v of n.versiones.slice(-1)) alLlegar(v, "version"); for (const x of n.respuestas) alLlegar(x, "respuesta");
-      }
-    } catch { caido = true; } finally { leyendo = false; pintarEstado(); if (otra) { otra = false; void leer(); } }
+    if (actual === null) { situar(); return; }
+    if (leyendo) { otra = true; return leyendo; }
+    leyendo = traer(); try { await leyendo; } finally { leyendo = false; }
+    if (otra) { otra = false; await leer(); }
   }
+  async function traer() {
+    const de = actual;
+    try {
+      const r = await fetch(`/agente/charla?hilo=${encodeURIComponent(de)}${rev === null ? "" : `&rev=${rev}`}`, { cache: "no-store" });
+      if (r.status === 404 && rev === null) { caido = "viejo"; return; } if (!r.ok) throw new Error(String(r.status));
+      const d = await r.json(); if (de !== actual) { otra = true; return; } caido = false; desfase = d.ahora - Date.now() / 1000; agente = d.agente; rev = d.rev;
+      if (d.entradas) {
+        delete hilo.dataset.leyendo; hilos = d.hilos ?? [];
+        if (d.hilo && d.hilo !== actual) { // ha nacido la pieza: es la misma conversación, con su nombre
+          actual = d.hilo; if (fijo) fijo = { ...fijo, hilo: d.hilo, [fijo.sobre === "objeto" ? "pieza" : "documento"]: d.hilo }; pintarTema();
+        }
+        const n = novedades(antes, d.entradas); entradas = d.entradas; antes = huella(entradas); pintarHilo(); repartir();
+        for (const v of n.versiones.slice(-1)) alLlegar(v, "version"); for (const x of [...n.respuestas, ...n.siguen]) alLlegar(x, "respuesta");
+      }
+    } catch { caido = true; } finally { if (de === actual && caido) delete hilo.dataset.leyendo; pintarEstado(); }
+  }
+
+  /** El nombre del diseño en el que está, si no es el que se ve. */
+  function ocupadoCon() { if (!agente.hilo || agente.hilo === actual) return null; const h = hilos.find((x) => x.hilo === agente.hilo); return h ? (h.documento_id ? `«${nombreHilo(h)}»` : "otra pieza") : "otra cosa"; }
 
   /** Lo que Claude está haciendo en este instante: varias veces por segundo, sin tocar el hilo. */
   async function leerVivo() {
@@ -63,9 +102,10 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
 
   // ---------------------------------------------------------------- pintar
   function pintarEstado() {
-    const e = caido === "viejo" ? { texto: "Reinicia Forja para hablar con él", tono: "aviso", t: null } : caido ? { texto: "Sin conexión con Forja. Reintentando", tono: "aviso", t: null } : decirEstado(agente, { ahora: ahora(), paso: pasoVivo(), pendientes: pendientes(), dibuja: vivos[enManos(entradas)?.id]?.fase === "escribiendo" });
-    estado.textContent = e.texto; raiz.dataset.tono = lanzador.dataset.tono = e.tono; rotulo.textContent = e.tono === "vivo" ? e.texto : sinLeer ? `Tu agente (${sinLeer})` : "Tu agente"; lanzador.title = e.texto;
-    vaciar.hidden = !entradas.length; pintarBoton(); pintarCola();
+    const e = caido === "viejo" ? { texto: "Reinicia Forja para hablar con él", tono: "aviso", t: null } : caido ? { texto: "Sin conexión con Forja. Reintentando", tono: "aviso", t: null } : decirEstado(agente, { ahora: ahora(), paso: pasoVivo(), pendientes: pendientes(), dibuja: vivos[enManos(entradas)?.id]?.fase === "escribiendo", otro: Boolean(ocupadoCon()) });
+    const sinLeer = otras(hilos, raiz.hidden ? null : actual).filter((h) => h.marca === "lista" || h.marca === "elige").length;
+    estado.textContent = e.texto; raiz.dataset.tono = e.tono; lanzador.dataset.tono = e.tono === "otro" ? "vivo" : e.tono; rotulo.textContent = e.tono === "vivo" ? e.texto : sinLeer ? `Tu agente (${sinLeer})` : "Tu agente"; lanzador.title = e.texto;
+    vaciar.hidden = !entradas.length; nueva.hidden = actual === EN_BLANCO; pintarBoton(); pintarCola();
     for (const n of hilo.querySelectorAll("[data-desde]")) n.textContent = reloj(ahora() - Number(n.dataset.desde));
   }
   const paso = (p) => {
@@ -86,7 +126,7 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
   }
   /** «Parar» cuando trabaja y no has escrito nada; «Enviar» en cuanto escribes: le llega a mitad de trabajo. */
   function pintarBoton() { const para = Boolean(enManos(entradas)) && !campo.value.trim(); enviarBtn.textContent = para ? "Parar" : "Enviar"; enviarBtn.classList.toggle("fj-btn--primary", !para); enviarBtn.dataset.para = para ? "1" : ""; }
-  async function parar() { enviarBtn.disabled = true; try { await fetch("/agente/claude/parar", { method: "POST", headers: await cabecerasConClave("Vas a parar a tu agente", { "Content-Type": "application/json" }), body: "{}" }); } catch { /* sigue el botón */ } finally { setTimeout(() => { enviarBtn.disabled = false; }, 1200); } }
+  async function parar() { enviarBtn.disabled = true; try { await fetch("/agente/claude/parar", { method: "POST", headers: await cabecerasConClave("Vas a parar a tu agente", { "Content-Type": "application/json" }), body: JSON.stringify({ hilo: actual }) }); } catch { /* sigue el botón */ } finally { setTimeout(() => { enviarBtn.disabled = false; }, 1200); } }
 
   // ---- tres ideas: la foto de cada una cambia según la mejora
   const tarjetas = new Map();
@@ -118,6 +158,9 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
       if (muestra.length < u.pasos.length || todos) n.append(boton(todos ? "Ver menos" : u.pasos.length === 4 ? "Un paso antes" : `${u.pasos.length - 3} pasos antes`, "fj-pasos__mas", () => { if (todos) abiertos.delete(u.id); else abiertos.add(u.id); nodos.delete(u.id); pintarHilo(); }, { "aria-expanded": String(todos) }));
       l.append(...muestra.map(paso)); n.append(l); if (u.documento) n.append(tarjeta(u)); n.classList.toggle("es-vivo", vivo); return n;
     }
+    if (u.tipo === "enlace") {
+      const n = el("p", "fj-turno fj-turno--enlace", u.sentido === "sigue" ? "Sigue en " : "Salió de "); n.append(boton(limpio(nombreDe(u.lleva)) || "otra pieza", "fj-charla__enlace", () => abrir(u.lleva), { "data-doc": u.lleva })); return n;
+    }
     const n = el("section", `fj-turno fj-turno--${u.tipo}`); n.append(el("p", "", u.texto)); if (u.documento && u.tipo === "agente") n.append(tarjeta(u));
     if (u.tipo === "agente" && u.con?.modelo) { const con = el("p", "fj-turno__con", conQue(u.con)); if (u.con.porque) con.title = u.con.porque; n.append(con); }
     if (u.fallo) { const otra = el("div", "fj-turno__arreglo"); const pedido = entradas.find((e) => e.id === u.encargo); if (u.fallo === "cuenta") otra.append(boton("Conectar mi cuenta", "fj-btn fj-btn--primary", () => void mandos.conectar())); if (pedido) otra.append(boton("Volver a intentarlo", "fj-btn", () => void enviar(pedido.texto))); n.append(otra); }
@@ -137,23 +180,33 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
   }
   /** Lo que va al final del hilo: que piensa, que nadie escucha o cómo se empieza. */
   function pintarCola() {
-    const suyo = enManos(entradas); const falta = caido ? null : queFalta(claude); const piensa = !suyo && agente.estado === "pensando" && entradas.length; const nadie = !caido && !falta && !claude?.listo && ["ausente", "callado"].includes(agente.estado) && (pendientes() || !entradas.length);
-    const firma = suyo ? `suyo${suyo.id}` : piensa ? `piensa${agente.desde}` : falta && (pendientes() || !entradas.length || falta.hacer) ? `falta${JSON.stringify(falta)}${entradas.length ? 1 : 0}` : nadie ? `nadie${entradas.length ? 1 : 0}` : entradas.length ? "" : "vacia"; if (firma === ultimaFirma) { if (suyo) pintarVivo(); return; } ultimaFirma = firma;
+    const suyo = enManos(entradas); const falta = caido ? null : queFalta(claude); const ocupado = ocupadoCon(); const cola = !suyo && !falta && ocupado && pendientes() && ["trabajando", "pensando"].includes(agente.estado); const piensa = !suyo && !ocupado && agente.estado === "pensando" && entradas.length; const nadie = !caido && !falta && !claude?.listo && ["ausente", "callado"].includes(agente.estado) && (pendientes() || !entradas.length);
+    if (hilo.dataset.leyendo) return;
+    const firma = suyo ? `suyo${suyo.id}` : cola ? `cola${ocupado}` : piensa ? `piensa${agente.desde}` : falta && (pendientes() || !entradas.length || falta.hacer) ? `falta${JSON.stringify(falta)}${entradas.length ? 1 : 0}` : nadie ? `nadie${entradas.length ? 1 : 0}` : entradas.length ? "" : `vacia${actual === EN_BLANCO ? JSON.stringify(recientes().map((h) => [h.hilo, h.t, h.estado, nombreHilo(h)])) : ""}`; if (firma === ultimaFirma) { if (suyo) pintarVivo(); return; } ultimaFirma = firma;
     const abajo = hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 90; for (const x of hilo.querySelectorAll(".fj-charla__cola")) x.remove(); let n = null;
-    if (suyo) { n = colaViva(suyo); } else if (firma.startsWith("falta")) {
+    if (suyo) { n = colaViva(suyo); } else if (cola) {
+      n = el("section", "fj-charla__cola fj-charla__turno"); n.append(el("p", "", `En cola. Empieza en cuanto acabe con ${ocupado}.`), boton("Quitar de la cola", "fj-btn", () => void parar()));
+    } else if (firma.startsWith("falta")) {
       n = el("section", "fj-charla__cola fj-charla__ayuda"); n.append(el("h3", "", falta.titulo), el("p", "", falta.texto)); if (falta.avance !== undefined) { const b = el("progress", "fj-charla__avance", null, { max: "1", value: String(falta.avance), "aria-label": falta.titulo }); n.append(b); }
       if (falta.hacer) n.append(boton(falta.hacer, "fj-btn fj-btn--primary", () => void mandos.conectar())); if (falta.orden) { const o = el("div", "fj-charla__orden"); o.append(el("code", "", falta.orden), boton("Copiar", "fj-btn", (e) => void copiar(falta.orden, e.currentTarget))); n.append(o); }
     } else if (piensa) { n = el("ol", "fj-pasos fj-charla__cola"); n.append(paso({ estado: "en_marcha", texto: "Pensando", t: agente.desde ?? ahora() })); }
     else if (nadie || !entradas.length) {
-      n = el("section", "fj-charla__cola fj-charla__ayuda"); n.append(el("h3", "", entradas.length ? "Tu mensaje está guardado, pero nadie escucha" : "Pídele lo que se te ocurra"));
-      n.append(el("p", "", entradas.length ? "Lo recogerá en cuanto conectes a tu agente." : "Verás aquí cada paso que da, y la pieza según la va haciendo. Puedes escribirle mientras trabaja."));
+      n = el("section", "fj-charla__cola fj-charla__ayuda"); n.append(el("h3", "", entradas.length ? "Tu mensaje está guardado, pero nadie escucha" : actual === EN_BLANCO ? "Pídele lo que se te ocurra" : "Aún no habéis hablado de esta pieza"));
+      n.append(el("p", "", entradas.length ? "Lo recogerá en cuanto conectes a tu agente." : actual !== EN_BLANCO ? "Pídele un cambio o pregúntale algo. Lo que habléis aquí se queda con ella." : "Verás aquí cada paso que da, y la pieza según la va haciendo. Puedes escribirle mientras trabaja."));
       if (nadie) {
         const l = el("dl"); const fila = (t, d, orden) => { const dd = el("dd"); dd.append(el("code", "", orden), boton("Copiar", "fj-btn", (e) => void copiar(orden, e.currentTarget))); l.append(el("dt", "", t), el("dd", "", d), dd); };
         fila("Que atienda solo", "En una terminal, dentro de la carpeta de Forja. Se queda pendiente y despierta a Claude con cada mensaje.", ORDEN); fila("Desde un Claude abierto", "Escríbele esto en la conversación que tenga Forja conectado.", FRASE); n.append(l);
       }
+      if (actual === EN_BLANCO && recientes().length) {
+        const l = el("div", "fj-recientes"); l.append(el("h3", "", "Sigue con"));
+        for (const h of recientes()) { const b = boton("", "fj-reciente", () => irA(h)); const m = marcaDe(h, null); if (m) b.dataset.marca = m; b.append(el("strong", "", nombreHilo(h)), el("span", "fj-reciente__t", m ? DICE_MARCA[m] : haceCuanto(new Date(h.t * 1000).toISOString())), el("span", "fj-reciente__que", ultimo(h))); l.append(b); }
+        n.classList.add("con-recientes"); n.append(l);
+      }
     }
     if (n) hilo.append(n); if (abajo) hilo.scrollTop = hilo.scrollHeight;
   }
+
+  const recientes = () => hilos.filter((h) => h.vive).slice(0, 5);
 
   // ---- lo que piensa, lo que dice y lo que escribe, mientras lo hace
   let viva = null;
@@ -173,35 +226,42 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
 
   // ---------------------------------------------------------------- escribir
   const temaDe = () => fijo ?? contexto();
-  function pintarTema() { const t = temaDe(); tema.replaceChildren(el("span", "", t.etiqueta)); if (fijo) tema.append(boton("×", "fj-charla__soltar", () => { fijo = null; pintarTema(); }, { "aria-label": "Hablar de otra cosa" })); }
-  async function enviar(texto, sobreQue = null, { ideas = trio } = {}) {
-    const limpioTexto = texto.trim(); if (!limpioTexto) return; if (sobreQue) fijo = sobreQue; const t = temaDe(); mostrar({ enfocar: false });
-    enviarBtn.disabled = true;
-    try {
-      const cabeceras = { "Content-Type": "application/json" }; const r = await fetch("/agente/encargo", { method: "POST", headers: claude?.instalado ? await cabecerasConClave("Vas a usar tu cuenta de Claude desde este navegador", cabeceras) : cabeceras, body: JSON.stringify({ texto: limpioTexto, sobre: t.sobre, documento_id: t.documento ?? null, pieza_id: t.pieza ?? null, ...(ideas && claude?.instalado ? { ideas: 3 } : {}) }) });
-      if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `Forja respondió ${r.status}`);
-      trio = false; tres.setAttribute("aria-pressed", "false"); if (campo.value.trim() === limpioTexto) { campo.value = ""; crecer(); } await leer(); hilo.scrollTop = hilo.scrollHeight;
-    } catch (error) { campo.value = limpioTexto; estado.textContent = error.cancelado ? "No se envió" : `No se envió: ${error.message}`; raiz.dataset.tono = "aviso"; } finally { enviarBtn.disabled = false; }
+  function pintarTema() {
+    const t = temaDe(); const doc = t.sobre === "objeto" ? t.pieza : t.documento; titulo.textContent = doc ? limpio(nombreDe(doc)) || "Tu pieza" : "Una pieza nueva"; titulo.title = titulo.textContent;
+    tema.hidden = t.sobre === "libre" && !(fijo && hiloDe(contexto()) !== actual); tema.replaceChildren(el("span", "", t.etiqueta)); if (fijo) tema.append(boton("×", "fj-charla__soltar", () => { fijo = null; situar(); }, { "aria-label": "Volver a lo que tienes delante" }));
   }
-  const crecer = () => { campo.style.height = "auto"; campo.style.height = `${Math.min(campo.scrollHeight, 190)}px`; };
-  campo.addEventListener("input", () => { crecer(); pintarBoton(); }); campo.addEventListener("focus", pintarTema);
+  async function enviar(texto, sobreQue = null, { ideas = trio } = {}) {
+    const limpioTexto = texto.trim(); if (!limpioTexto) return; if (sobreQue) fijar(sobreQue); else situar(); const t = temaDe(); mostrar({ enfocar: false });
+    const aqui = actual; enviarBtn.disabled = true;
+    try {
+      const cabeceras = { "Content-Type": "application/json" }; const r = await fetch("/agente/encargo", { method: "POST", headers: claude?.instalado ? await cabecerasConClave("Vas a usar tu cuenta de Claude desde este navegador", cabeceras) : cabeceras, body: JSON.stringify({ texto: limpioTexto, sobre: t.sobre, documento_id: t.documento ?? null, pieza_id: t.pieza ?? null, ...(aqui === EN_BLANCO ? {} : { hilo: aqui }), ...(ideas && claude?.instalado ? { ideas: 3 } : {}) }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `Forja respondió ${r.status}`);
+      const { hilo: suyo } = await r.json(); trio = false; tres.setAttribute("aria-pressed", "false"); borradores.delete(aqui); if (aqui === actual && campo.value.trim() === limpioTexto) { campo.value = ""; crecer(); }
+      if (aqui === EN_BLANCO && actual === EN_BLANCO && suyo) { fijo = { ...t, hilo: suyo }; puestoEn = delante(); actual = suyo; rev = null; }
+      await leer(); hilo.scrollTop = hilo.scrollHeight;
+    } catch (error) { if (aqui === actual) campo.value = limpioTexto; else borradores.set(aqui, limpioTexto); estado.textContent = error.cancelado ? "No se envió" : `No se envió: ${error.message}`; raiz.dataset.tono = "aviso"; } finally { enviarBtn.disabled = false; }
+  }
+  const crecer = () => { campo.style.height = "auto"; campo.style.height = campo.scrollHeight ? `${Math.min(campo.scrollHeight, 190)}px` : ""; }; // cerrada no mide nada
+  campo.addEventListener("input", () => { crecer(); pintarBoton(); }); campo.addEventListener("focus", situar);
   campo.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } if (e.key === "Escape") campo.blur(); });
   form.addEventListener("submit", (e) => { e.preventDefault(); if (enviarBtn.dataset.para && !campo.value.trim()) { if (e.submitter === enviarBtn) void parar(); return; } void enviar(campo.value); });
-  async function olvidar() { await fetch("/agente/charla/vaciar", { method: "POST" }).catch(() => {}); fijo = null; antes = new Map(); await leer(); pintarTema(); }
+  async function olvidar() { await fetch("/agente/charla/vaciar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hilo: actual }) }).catch(() => {}); rev = null; antes = new Map(); await leer(); }
 
   // ---------------------------------------------------------------- abrir y cerrar
   function mostrar({ enfocar = true, sobreQue = null } = {}) {
-    if (sobreQue) fijo = sobreQue; const estaba = !raiz.hidden; raiz.hidden = false; sinLeer = 0; document.documentElement.classList.add("con-charla"); lanzador.setAttribute("aria-expanded", "true"); try { localStorage.setItem(ABIERTA, "1"); } catch { /* sin sitio */ }
-    pintarTema(); pintarEstado(); if (!estaba) { hilo.scrollTop = hilo.scrollHeight; dispatchEvent(new Event("resize")); document.dispatchEvent(new CustomEvent("forja:charla", { detail: { abierta: true } })); } if (enfocar && !esMano()) campo.focus(); void leer(); void mandos.leer(); void leerVivo();
+    if (sobreQue) fijar(sobreQue); const estaba = !raiz.hidden; raiz.hidden = false; document.documentElement.classList.add("con-charla"); lanzador.setAttribute("aria-expanded", "true"); try { localStorage.setItem(ABIERTA, "1"); } catch { /* sin sitio */ }
+    situar(); repartir(); pintarEstado(); if (!estaba) { hilo.scrollTop = hilo.scrollHeight; dispatchEvent(new Event("resize")); document.dispatchEvent(new CustomEvent("forja:charla", { detail: { abierta: true } })); } if (enfocar && !esMano()) campo.focus(); void leer(); void mandos.leer(); void leerVivo();
   }
   function cerrar() { raiz.hidden = true; document.documentElement.classList.remove("con-charla"); lanzador.setAttribute("aria-expanded", "false"); try { localStorage.removeItem(ABIERTA); } catch { /* sin sitio */ } dispatchEvent(new Event("resize")); document.dispatchEvent(new CustomEvent("forja:charla", { detail: { abierta: false } })); }
   lanzador.addEventListener("click", () => (raiz.hidden ? mostrar() : cerrar()));
 
   let vuelta = 0;
-  setInterval(() => { pintarEstado(); if (document.hidden) return; vuelta++; if (vuelta % (!raiz.hidden || pendientes() || agente.estado === "trabajando" || agente.estado === "pensando" ? 3 : 15) === 0) { void leer(); if (!raiz.hidden && document.activeElement !== campo) pintarTema(); } }, 1000);
+  setInterval(() => { pintarEstado(); if (document.hidden) return; vuelta++; if (vuelta % (!raiz.hidden || pendientes() || agente.estado === "trabajando" || agente.estado === "pensando" ? 3 : 15) === 0) { void leer(); if (!raiz.hidden && document.activeElement !== campo) situar(); } }, 1000);
   void leer(); let recordada = null; try { recordada = localStorage.getItem(ABIERTA); } catch { /* sin sitio */ }
   if (recordada && innerWidth > 1100) mostrar({ enfocar: false });
   /** Los nombres llegan después que la conversación. */
-  const renombrar = () => { for (const n of hilo.querySelectorAll("[data-doc]")) n.textContent = limpio(nombreDe(n.dataset.doc)) || n.textContent; pintarTema(); };
-  return { mostrar, cerrar, enviar, leer, leerVivo, leerClaude: mandos.leer, renombrar, refrescar, conClaude: () => claude?.instalado === true, get abierta() { return !raiz.hidden; }, retema: pintarTema };
+  const renombrar = () => { for (const n of hilo.querySelectorAll("[data-doc]")) n.textContent = limpio(nombreDe(n.dataset.doc)) || n.textContent; pintarTema(); pintarVecinas(); };
+  return { mostrar, cerrar, enviar, leer, leerVivo, leerClaude: mandos.leer, renombrar, refrescar, conClaude: () => claude?.instalado === true, get abierta() { return !raiz.hidden; }, retema: situar,
+    /** ¿Es cosa de otra conversación en la que está trabajando? Lo suyo no aparta a la persona de lo que mira. */
+    esDeOtra: (doc) => agente.hilo === doc && doc !== actual && ["trabajando", "pensando"].includes(agente.estado) };
 }

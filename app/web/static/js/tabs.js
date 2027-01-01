@@ -1,3 +1,4 @@
+import { DICE_MARCA } from "./charla-core.js?v=20261208";
 import { renderDesign, designHit, disposeDesign, refreshDesign, panelSectionFor } from "./design.js?v=20261208";
 // Forja — gestor de pestañas: cada pestaña posee su propio contenedor de
 // visor y su propia instancia de ForjaViewer (cámara/selección independientes
@@ -690,6 +691,16 @@ export class TabManager {
     if (this.sinEntrada !== ficha.id) viewer.forjar(); // la recién dibujada ya se ha visto levantarse
   }
 
+  /** Cómo va la conversación de cada pieza abierta (ADR 0061): `Map documento → { marca }`. */
+  marcar(marcas = this.marcas ?? new Map()) {
+    this.marcas = marcas;
+    for (const [id, t] of this.tabs) {
+      const marca = marcas.get(id)?.marca ?? null;
+      if (marca) t.boton.dataset.marca = marca; else delete t.boton.dataset.marca;
+      t.boton.title = marca ? `${t.ficha.nombre}. Tu agente: ${DICE_MARCA[marca].toLowerCase()}` : t.ficha.nombre;
+    }
+  }
+
   activar(docId) {
     const entrada = this.tabs.get(docId);
     if (!entrada) return;
@@ -703,6 +714,7 @@ export class TabManager {
       t.contenedor.classList.toggle("is-active", activa);
     }
     this.activeId = docId;
+    this.marcar();
     this.vacioEl.hidden = true;
     this.onActivar?.(docId);
     this._pintarLomo();

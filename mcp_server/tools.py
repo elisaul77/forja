@@ -1005,7 +1005,8 @@ def esperar_indicacion(id: str | None = None, espera_s: float = 45.0) -> dict[st
     Contesta siempre con responder_encargo: es una conversacion. La persona
     ve en directo cada herramienta que usas, y si te escribe mientras
     trabajas te llega en `mensajes_de_la_persona` del siguiente resultado:
-    son encargos nuevos, ya recogidos; contesta a cada uno.
+    son encargos nuevos, ya recogidos; contesta a cada uno. Cada diseno tiene
+    su conversacion: una llamada solo trae encargos de una; lo demas, despues.
 
     Para esperar en segundo plano sin gastar turnos, en una terminal del
     mismo equipo: `curl -s localhost:8710/agente/escucha` vuelve en cuanto hay

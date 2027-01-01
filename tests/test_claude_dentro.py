@@ -127,7 +127,7 @@ def test_sin_cuenta_o_sin_programa_no_se_lleva_nada():
 
 def test_varios_mensajes_seguidos_son_un_solo_encargo():
     _pide("una caja")
-    b = _pide("con tapa")
+    b = _pide("con tapa", hilo=_entradas()[0]["hilo"])
     t = _late()["trabajos"]
     assert len(t) == 1 and t[0]["id"] == b and "una caja" in t[0]["texto"] and "con tapa" in t[0]["texto"]
     _motor("fin", encargo=b, ok=True, texto="Hecho")
@@ -189,10 +189,93 @@ def test_tres_ideas_cada_una_con_sus_pasos_y_se_elige_una():
     assert _late()["trabajos"][0]["sesion"].startswith("1" * 8)
 
 
-def test_vaciar_empieza_de_cero():
-    claude_dentro._guardar(sesion="x")
-    client.post("/agente/charla/vaciar")
-    assert claude_dentro.ajustes()["sesion"] is None
+def _sesion(n: int) -> str:
+    return f"{n}" * 8 + "-1111-1111-1111-111111111111"
+
+
+def _hace(clave: str, doc: str, herramienta: str = "ejecutar_script") -> None:
+    cab = {"X-Forja-Token": auth.obtener_token()}
+    p = client.post("/agente/paso", headers=cab, json={"herramienta": herramienta, "texto": "Modela", "encargo": clave}).json()
+    client.post("/agente/paso", headers=cab, json={"id": p["id"], "herramienta": herramienta, "estado": "hecho", "documento_id": doc, "encargo": clave})
+
+
+def _completa(texto: str, doc: str, n: int, **mas) -> dict:
+    clave = _pide(texto, **mas)
+    t = _late()["trabajos"][0]
+    assert t["id"] == clave
+    _hace(clave, doc)
+    _motor("fin", encargo=clave, ok=True, texto=f"Ya: {texto}", sesion=_sesion(n))
+    return t
+
+
+def test_cada_diseno_tiene_su_propia_memoria():
+    """ADR 0061: lo que se habló de una pieza no llega a otra, y volver a ella sigue donde estaba."""
+    assert _completa("un dragón", "dragon", 1)["sesion"] is None
+    barco = _completa("un barco", "barco", 2)
+    assert barco["sesion"] is None and "dragón" not in barco["texto"]
+    assert _completa("más alas", "dragon", 1, documento_id="dragon")["sesion"] == _sesion(1)
+    assert _completa("más velas", "barco", 2, documento_id="barco")["sesion"] == _sesion(2)
+
+
+def test_lo_de_otro_diseno_espera_su_turno():
+    a = _pide("más alas", documento_id="dragon")
+    b = _pide("más velas", documento_id="barco")
+    c = _pide("y cola", documento_id="dragon")
+    t = _late()["trabajos"]
+    assert [x["id"] for x in t] == [c] and "más alas" in t[0]["texto"] and "velas" not in t[0]["texto"]
+    assert _late(en_marcha=[c])["trabajos"] == []
+    assert [h["estado"] for h in sorted(client.get("/agente/charla").json()["hilos"], key=lambda h: h["hilo"])] == ["espera", "trabajando"]
+    assert client.post("/agente/claude/parar", json={"hilo": "barco"}).json() == {"parados": 1}  # quitarlo de la cola no para lo otro
+    assert _late(en_marcha=[c])["parar"] == []
+    _motor("fin", encargo=c, ok=True, texto="Ya", sesion=_sesion(1))
+    estados = {x["id"]: x["estado"] for x in _entradas() if x["de"] == "persona"}
+    assert estados == {a: "hecho", b: "hecho", c: "hecho"} and _late()["trabajos"] == []
+
+
+def test_la_pieza_que_sale_de_otra_recuerda_de_donde_viene_sin_volver_a_mezclarse():
+    _completa("una caja", "caja", 1)
+    _completa("hazme un dragón", "dragon", 1, documento_id="caja")
+    t = _completa("más alas", "dragon", 3, documento_id="dragon")
+    assert t["sesion"] == _sesion(1) and t["aparte"]  # sigue desde ahí, en una sesión suya
+    t = _completa("con cola", "dragon", 3, documento_id="dragon")
+    assert t["sesion"] == _sesion(3) and not t["aparte"]
+    assert _completa("con tapa", "caja", 1, documento_id="caja")["sesion"] == _sesion(1)
+
+
+def test_si_claude_no_estaba_se_le_cuenta():
+    _completa("una caja", "caja", 1)
+    charla.ficha("caja")["sesion"] = None  # una conversación de antes de tener memoria propia
+    t = _completa("con tapa", "caja", 2, documento_id="caja")
+    assert "Persona: una caja\nTú: Ya: una caja" in t["texto"] and t["texto"].endswith("con tapa")
+    assert "una caja" not in _completa("roja", "caja", 2, documento_id="caja")["texto"]
+    _completa("pon la caja en azul", "caja", 9)  # pedido desde otra conversación, que acaba siendo la de la caja
+    assert "pon la caja en azul" in (t := _completa("y mate", "caja", 2, documento_id="caja"))["texto"] and t["sesion"] == _sesion(2)
+
+
+def test_vaciar_empieza_de_cero_solo_ahi():
+    _completa("una caja", "caja", 1)
+    _completa("un barco", "barco", 2)
+    client.post("/agente/charla/vaciar", json={"hilo": "caja"})
+    t = _completa("más alta", "caja", 3, documento_id="caja")
+    assert t["sesion"] is None and "una caja" not in t["texto"]
+    assert _completa("más velas", "barco", 2, documento_id="barco")["sesion"] == _sesion(2)
+
+
+def test_cambiar_de_idea_antes_y_despues_de_seguir_hablando():
+    _pide("un jarrón", ideas=3)
+    ids = [x["id"] for x in _late()["trabajos"]]
+    for n, i in enumerate(ids):
+        _hace(i, f"doc{n}")
+        _motor("fin", encargo=i, ok=True, texto="Ya", sesion=_sesion(n + 4))
+    assert client.get("/agente/charla").json()["hilos"][0]["estado"] == "elige"
+    client.post(f"/agente/idea/{ids[0]}/elegir")
+    client.post(f"/agente/idea/{ids[1]}/elegir")
+    de = lambda h: [e["de"] for e in client.get("/agente/charla", params={"hilo": h}).json()["entradas"] if e["de"] != "paso"]  # noqa: E731
+    assert de("doc0") == [] and de("doc1") == ["persona", "idea", "idea", "idea"]
+    assert _completa("más alto", "doc1", 5, documento_id="doc1")["sesion"] == _sesion(5)
+    client.post(f"/agente/idea/{ids[2]}/elegir")  # con la otra ya se siguió: cada una se queda con lo suyo
+    assert de("doc2") == ["enlace"] and len(de("doc1")) == 6
+    assert _completa("más bajo", "doc2", 6, documento_id="doc2")["sesion"] == _sesion(6)
 
 
 def test_cambiar_de_cuenta_pide_la_clave_de_forja():

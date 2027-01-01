@@ -10,6 +10,7 @@ import { coloresDePiezas, obtenerMateriales } from "./materiales.js?v=20261208";
 import { textoCaducidad } from "./library.js?v=20261208";
 import { movimientoReducido } from "./taller.js?v=20261208";
 import { Escaparate } from "./almacen-escena.js?v=20261208";
+import { DICE_MARCA } from "./charla-core.js?v=20261208";
 import { ORDENES, encaja, haceCuanto, medidasDe, nombreLimpio, ordenar } from "./almacen-core.js?v=20261208";
 
 const SECCIONES = { piezas: "Piezas", borradores: "Borradores", papelera: "Papelera", ejemplos: "Ejemplos" };
@@ -33,7 +34,7 @@ function boton(texto, clase, alPulsar, etiqueta = null) {
  * `abrirDocumento(doc)` abre la pestaña y se resuelve al terminar (o al fallar);
  * `hayBanco()` dice si queda algún documento abierto al que volver.
  */
-export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo, piezaNueva, aMedida, pedirDiseno, probarse, hayBanco, alPapelera, alRestaurar }) {
+export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo, piezaNueva, aMedida, pedirDiseno, probarse, hayBanco, alPapelera, alRestaurar, hablar = () => {}, alCambiar = () => {} }) {
   const raiz = el("section", "fj-almacen", null, { "aria-label": "Almacén de piezas" });
   raiz.hidden = true;
   const lienzo = el("canvas", "fj-almacen__lienzo", null, { "aria-hidden": "true" });
@@ -169,6 +170,23 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
     const veces = comun && escena ? escena.reduccion(doc.id) : 1;
     if (veces > 1.15) partes.push(`aquí, ${veces.toLocaleString("es", { maximumFractionDigits: veces < 10 ? 1 : 0 })} veces más pequeña`);
     meta.textContent = partes.join(" · ");
+    escribirCharla(celda);
+  }
+
+  /** Lo último que se habló de la pieza con el agente (ADR 0061): un toque la abre por ahí. */
+  let marcas = new Map();
+  function escribirCharla(celda) {
+    const m = celda.doc.papelera ? null : marcas.get(celda.doc.id);
+    if (!m) { celda.charla?.remove(); celda.charla = null; return; }
+    if (!celda.charla) {
+      celda.charla = boton("", "fj-celda__charla", () => void coger(celda.doc).then(hablar));
+      celda.charla.append(el("span"));
+      celda.meta.after(celda.charla);
+    }
+    const dice = m.marca && m.marca !== "lista" ? DICE_MARCA[m.marca] : m.ultimo;
+    if (celda.charla.firstChild.textContent !== dice) celda.charla.firstChild.textContent = dice;
+    if (m.marca) celda.charla.dataset.marca = m.marca; else delete celda.charla.dataset.marca;
+    celda.charla.setAttribute("aria-label", `Seguir hablando de ${nombreLimpio(celda.doc.nombre)}. ${dice}`);
   }
 
   function crearCelda(doc) {
@@ -447,6 +465,7 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
     }
     volver.hidden = !hayBanco();
     ver(clave);
+    alCambiar();
     if (matchMedia("(pointer: fine)").matches) buscar.focus({ preventScroll: true });
   }
 
@@ -454,6 +473,7 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
     if (raiz.hidden || raiz.classList.contains("is-saliendo")) return;
     app.classList.remove("fj-app--almacen");
     raiz.classList.add("is-saliendo");
+    alCambiar();
     const fin = () => {
       if (!raiz.classList.contains("is-saliendo")) return;
       raiz.hidden = true;
@@ -504,6 +524,7 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
 
   return {
     mostrar, cerrar,
+    marcar(m) { marcas = m; for (const c of celdas.values()) escribirCharla(c); },
     get cogiendo() { return raiz.classList.contains("is-cogiendo") && ocupado; },
     get abierto() { return !raiz.hidden && !raiz.classList.contains("is-saliendo"); },
   };
