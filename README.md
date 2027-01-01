@@ -1,95 +1,140 @@
-# 🔥 Forja — CAD 3D nativo para agentes de IA
+<div align="center">
 
-![Banner](docs/img/banner.png)
+<img src="docs/img/portada.webp" alt="Un casco samurái de 21 piezas se forja, gira y se abre en sus partes dentro de Forja" width="100%">
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
-[![build123d](https://img.shields.io/badge/kernel-build123d%20%2F%20OpenCascade-f26b21.svg)](https://github.com/gumyr/build123d)
-[![MCP](https://img.shields.io/badge/MCP-51%20herramientas-6f42c1.svg)](https://modelcontextprotocol.io/)
-[![Docker](https://img.shields.io/badge/runtime-Docker-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
-[![three.js](https://img.shields.io/badge/visor-three.js-000000.svg?logo=threedotjs)](https://threejs.org/)
-[![Manual](https://img.shields.io/badge/manual-instalación-f26b21.svg?logo=gnubash&logoColor=white)](https://elisaul77.github.io/forja/)
+### El taller de diseño 3D donde tú y tu agente de IA trabajan sobre la misma pieza
 
-[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsors-pink?style=for-the-badge&logo=githubsponsors)](https://github.com/sponsors/elisaul77)
-[![PayPal](https://img.shields.io/badge/PayPal-Donate-blue?style=for-the-badge&logo=paypal)](https://paypal.me/eflorezp)
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Support-yellow?style=for-the-badge&logo=buymeacoffee)](https://buymeacoffee.com/elisaul77)
+Pídela con palabras. Tócala y cámbiala. Tira de ella hasta que se parta. Imprímela.<br>
+Sólidos exactos con medidas, en tu propio equipo.
 
-**Forja es un taller de diseño 3D pensado para que un agente de IA (Claude, por MCP) diseñe contigo.** El agente escribe la pieza en Python con [build123d](https://github.com/gumyr/build123d), Forja la construye con un kernel CAD real (OpenCascade), la verifica y la muestra en vivo en el navegador. Tú la ves, la marcas, dibujas indicaciones encima y la mandas a imprimir en OrcaSlicer con un clic.
+[![Versión](https://img.shields.io/github/v/release/elisaul77/forja?label=versi%C3%B3n&color=f26b21)](https://github.com/elisaul77/forja/releases)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-f26b21.svg)](LICENSE)
+[![Herramientas MCP](https://img.shields.io/badge/MCP-51%20herramientas-6f42c1.svg)](docs/wiki/referencia/mcp-herramientas.md)
+[![Geometría](https://img.shields.io/badge/geometr%C3%ADa-build123d%20%2F%20OpenCascade-3776AB.svg)](https://github.com/gumyr/build123d)
+[![Docker](https://img.shields.io/badge/se%20instala%20con-Docker-2496ED.svg?logo=docker&logoColor=white)](#-instálala-en-tres-pasos)
 
-```mermaid
-flowchart LR
-  A[Agente / Claude] -- MCP HTTP --> F
-  N[Navegador · visor three.js] -- REST + SSE en vivo --> F
-  subgraph Docker
-    F[forja · FastAPI] -- socket --> S[forja-sandbox<br/>sin red · sin secretos]
-    F --> D[(documentos_data<br/>STEP · historial · caché)]
-  end
-  N -- orcaslicer:// --> O[OrcaSlicer]
-```
+[**Instalarla**](#-instálala-en-tres-pasos) · [**Manual paso a paso**](https://elisaul77.github.io/forja/) · [**Guías**](docs/wiki/guia/README.md) · [**Novedades**](CHANGELOG.md)
 
-## 🚀 Puesta en marcha
+</div>
 
-Necesitas Docker con `docker compose` (v2), `git`, unos 2,6 GB de disco para la imagen y los puertos 8710 y 8711 libres. Nada más se instala en tu equipo.
+---
+
+Todo lo que se mueve en esta página está grabado en Forja con piezas reales. El casco de arriba son 21 sólidos con nombre: se abren, se miden y se imprimen por separado.
+
+## 👆 Toca la pieza y elige el resultado
+
+<img src="docs/img/cinta-viva.webp" alt="Al tocar una cara, la cinta enseña la pieza con cada cambio ya hecho: sacar la cara, un agujero o un tornillo" width="100%">
+
+Toca una cara, una arista o un agujero. La cinta no te enseña iconos: te enseña **tu pieza con cada cambio ya hecho**, con sus medidas. Pulsa el que te guste. En la grabación, después del primer tornillo Forja propone los otros tres: **Tab** y listo.
+
+## 🔥 Pruébala antes de imprimirla
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/poner-a-prueba.webp" alt="Un gancho se dobla, se pone al rojo y se parte a los 20 kilos"><br><b>Rómpela.</b> Tira de ella y mira dónde sufre. Te dice con cuántos kilos se parte y en qué postura conviene imprimirla.</td>
+<td width="50%"><img src="docs/img/aligerar.webp" alt="El mismo gancho pierde la mitad del peso"><br><b>Aligérala.</b> Forja quita el material que no trabaja. Aquí, de 60 a 30 gramos conservando el 88 % de la rigidez.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/dar-vida.webp" alt="Un tren de engranajes se mueve con su motor"><br><b>Dale vida.</b> Encuentra sola los ejes y el motor, y el mecanismo se mueve porque sus dientes se empujan. No defines nada.</td>
+<td width="50%"><img src="docs/img/simular-impresion.webp" alt="Un jarrón se imprime capa a capa"><br><b>Mírala imprimirse.</b> Capa a capa, con el tiempo y el filamento aproximados. Después, un clic la lleva a OrcaSlicer.</td>
+</tr>
+</table>
+
+Los cálculos de resistencia son orientativos: sirven para comparar y encontrar el punto débil, no para certificar una carga.
+
+## 🤖 Pídela con palabras
+
+<img src="docs/img/agente.webp" align="right" width="290" alt="Conversación con el agente: explica la arandela que ha hecho, la enseña y aconseja abrir el agujero a 8,4 mm">
+
+- **Forja trae su propio Claude.** Le prestas la sesión de tu equipo o conectas tu cuenta desde la página, y le escribes. Ves lo que piensa, el guion y la pieza cambiando, y puedes pararlo cuando quieras.
+- **¿No sabes cuál quieres?** Pídele **3 ideas** y quédate con una.
+- **¿Ya usas tu agente?** Conéctalo por MCP: tiene 51 herramientas para construir, medir y comprobar. [Cómo se conecta](docs/wiki/guia/conectar-agente.md).
+
+<img src="docs/img/f1.webp" width="500" alt="Un Fórmula 1 a escala 1:10"><br>
+<sub>Un F1 a escala 1:10, diseñado por un agente.</sub>
+
+<br clear="both">
+
+## 📱 También en el bolsillo
+
+<img src="docs/img/telefono.webp" alt="Forja en el teléfono: el almacén, un casco, el casco abierto y un gancho partiéndose" width="100%">
+
+El mismo taller, pensado para el pulgar. Entras con un código QR, sin escribir la clave. Y con la cámara puedes:
+
+- **medir tu cabeza** y hacer gafas, antifaces o coronas [a tu medida](docs/wiki/guia/a-tu-medida.md);
+- **copiar un objeto de tu mesa** y [diseñar encima](docs/wiki/guia/traer-algo-real.md);
+- **ver la pieza a tamaño real** [en tu espacio](docs/wiki/guia/realidad-aumentada.md).
+
+## 🚀 Instálala en tres pasos
+
+Necesitas Docker con `docker compose` (v2), `git`, unos 2,6 GB de disco y los puertos 8710 y 8711 libres.
+
+**1. Descárgala y arráncala**
 
 ```bash
 git clone https://github.com/elisaul77/forja.git
 cd forja
-cp .env.example .env          # opcional: carpeta de modelos en solo lectura
+cp .env.example .env
 docker compose up -d --build && sh scripts/configurar.sh
 ```
 
-1. `configurar.sh` imprime un enlace con un código de un solo uso.
-2. Ábrelo: la pantalla «Configura Forja» crea la clave, te la enseña una vez junto al comando para registrar tu agente y deja ese navegador con sesión.
-3. Pega el comando en una terminal: registra el servidor MCP (`http://localhost:8710/mcp`, cabecera `X-Forja-Token`) una sola vez. Detalle en [Conectar un agente](docs/wiki/guia/conectar-agente.md).
-4. Abre **http://localhost:8710** y pídele una pieza a tu agente.
+**2. Abre el enlace que aparece en la terminal.** Ahí creas tu clave. Te la enseña una sola vez, junto al comando para conectar tu agente.
 
-📖 **[Manual de instalación paso a paso](https://elisaul77.github.io/forja/)**: cada comando con la ventana de consola que verás, la pantalla de configuración y qué hacer si algo falla.
+**3. Entra en <http://localhost:8710>** y toca una pieza de ejemplo.
 
-## 📸 Capturas
+¿Dudas? El **[manual paso a paso](https://elisaul77.github.io/forja/)** enseña cada comando con la ventana que verás y qué hacer si algo falla.
 
-| Diseño de un agente (F1 a escala 1:10) | Ensamble de 91 piezas con nombre |
-|:---:|:---:|
-| ![F1](docs/img/formula.png) | ![Ensamble](docs/img/ensamble.png) |
+## 🔔 Siempre al día, cuando tú digas
 
-| Pizarra sobre plano con corte en vivo | Historial: grafo de ramas con miniaturas por paso |
-|:---:|:---:|
-| ![Corte](docs/img/corte.png) | ![Historial](docs/img/historial.png) |
+<img src="docs/img/version-nueva.webp" align="right" width="340" alt="El aviso de versión nueva: qué trae, el comando para actualizar y los botones «Saltar esta versión» y «Más tarde»">
 
-## 🧭 Qué es y qué no
-
-- **Es** geometría B-rep exacta, sólidos con nombre, historial de versiones con ramas y verificaciones medibles (colisiones, holguras, imprimibilidad FDM), todo en un solo contenedor Docker, con 51 herramientas MCP de respuestas compactas.
-- **No es** un generador de mallas aproximadas ni «text-to-3D»: el agente escribe código y Forja lo comprueba con números del kernel.
-- **No** ejecuta los scripts en el servidor principal: corren en un contenedor sandbox sin red ni secretos.
-
-## 💡 Lo que no es obvio
-
-- **Verificar con números, no con imágenes.** `percibir`, `check_colisiones` y `check_fdm` devuelven medidas por una fracción de los tokens de una captura.
-- **Tu impresora, no una genérica.** Imprimes una probeta, anotas tus medidas y los diseños compensan solos; los cupones imprimen en minutos solo la zona donde encajan las piezas.
-- **Nada de lo que el agente propone se aplica a ciegas.** Cada cambio es un candidato que revisas, y cada cambio aceptado es una versión restaurable en un repositorio git por documento.
-- **La clave nunca pasa por el chat.** La creas tú en la pantalla de configuración, va solo en el comando de registro del agente y cada navegador la escribe una vez: después usa una sesión propia que puedes cerrar sin cambiar la clave.
-
-## 📏 Medido, no estimado
-
-| Qué | Valor | Cómo se midió |
-|---|---|---|
-| Pruebas de Python | 1785 + 57 pasan, 1 omitida | `scripts/test.sh`, suite hermética completa (~10 min) |
-| Pruebas de interfaz y wiki | 366 pasan | `scripts/test.sh web` |
-| Pruebas de extremo a extremo | 18 escenarios en Chrome | `sh scripts/e2e-ui.sh`, incluido el primer arranque completo |
-| Herramientas MCP | 47 | registradas en `mcp_server/server.py`; una prueba compara el número con la wiki |
-| Un trabajo en el sandbox precalentado | 0,07 s | sonda en vivo tras [ADR 0037](docs/decisions/0037-sandbox-precalentado.md) |
-| Vida mínima del código de configuración | 15 min | ataque simulado desde 1 a 64 IP a la vez ([ADR 0041](docs/decisions/0041-primer-arranque-y-restablecer.md)) |
-| Imagen y memoria | 2,6 GB de disco, 0,3 GB en reposo | instalación limpia desde GitHub, 10-dic-2026 |
-
-## 🧪 Tests
+Cuando sale una versión, Forja te avisa y te cuenta qué trae. No cambia nada hasta que tú lo decides.
 
 ```bash
-scripts/test.sh            # suite hermética completa, en contenedores propios y en paralelo
-scripts/test.sh rapida     # tanda rápida sin sandbox, mientras desarrollas
-scripts/test.sh web        # interfaz y wiki (node:test)
-sh scripts/e2e-ui.sh       # extremo a extremo en Chrome headless, con backends desechables
+sh scripts/actualizar.sh
 ```
 
-Nunca `docker exec forja python -m pytest`: ese contenedor sirve los documentos reales.
+1. Prepara la versión nueva **aparte** y comprueba que arranca.
+2. **Copia tus piezas.**
+3. Cambia de versión. **Si algo falla, vuelve sola la que tenías.**
+
+¿Prefieres un botón en la página? `sh scripts/actualizar.sh --con-boton`. ¿Te arrepientes? `--volver`. ¿No quieres avisos? `FORJA_AVISAR_VERSION=0`. El aviso solo lee las versiones públicas de GitHub y no envía nada sobre ti ni tus piezas. [Más en la guía](docs/wiki/guia/actualizar.md).
+
+> **¿La instalaste antes de la 0.3.0?** Esa todavía no sabe avisar. Ponte al día una vez con `git pull && docker compose up -d --build`.
+
+<br clear="both">
+
+## 🧭 En qué se distingue
+
+- **Es geometría de verdad.** El agente escribe la pieza en Python y el kernel OpenCascade la construye. Son sólidos con caras, aristas y medidas exactas, no mallas aproximadas.
+- **Comprueba con números.** Choques, holguras, paredes finas y voladizos se miden. El agente no tiene que adivinarlo mirando una imagen.
+- **Entiende lo que señalas.** Dibujas o anotas sobre la pieza y tu agente lo lee con su sitio y sus medidas.
+- **Nada se pierde.** Cada cambio es un paso al que puedes volver, con ramas para probar otra idea.
+- **Conoce tu impresora.** Imprimes una probeta, anotas lo que midió y los encajes siguientes se corrigen solos.
+- **Es tuya.** Corre en tu equipo y tus piezas se guardan en él. Es libre, con licencia MIT.
+
+## ⚙️ Por dentro
+
+```mermaid
+flowchart LR
+  A[Tu agente] -- MCP --> F
+  N[Navegador y teléfono] -- REST + avisos en vivo --> F
+  subgraph T["Tu equipo, en Docker"]
+    F[forja<br/>FastAPI] -- socket --> S[forja-sandbox<br/>sin red ni secretos]
+    F --> D[(Tus piezas<br/>STEP e historial)]
+    C[forja-agente<br/>Claude] --> F
+  end
+  N -- un clic --> O[OrcaSlicer]
+```
+
+| Medido | Valor | Cómo |
+|---|---|---|
+| Pruebas de Python | 2064 pasan, 1 omitida | `scripts/test.sh` |
+| Pruebas de interfaz y wiki | 534 pasan | `scripts/test.sh web` |
+| Escenarios completos en Chrome | 33 pasan | `sh scripts/e2e-ui.sh` |
+| Ejecutar un guion, con el sandbox caliente | 0,07 s | [ADR 0037](docs/decisions/0037-sandbox-precalentado.md) |
+| Actualizar a una versión nueva | 14 s | instalación de prueba con las dependencias ya descargadas |
+| Espacio de la imagen | 2,6 GB | `docker images` |
 
 ## 🔒 Seguridad
 
@@ -105,7 +150,7 @@ Detalle en [Configuración](docs/wiki/referencia/configuracion.md) y en las [dec
 Toda la documentación está en la [wiki](docs/wiki/README.md):
 
 - **Instalarla:** [manual de instalación con las ventanas de consola](https://elisaul77.github.io/forja/) (fuente en [docs/pages](docs/pages/index.html)).
-- **Usarla:** [primeros pasos](docs/wiki/guia/primeros-pasos.md), [ciclo FDM](docs/wiki/guia/ciclo-fdm.md), [indicaciones](docs/wiki/guia/indicaciones.md), [abrir en OrcaSlicer](docs/wiki/guia/abrir-en-orca.md) y [ejemplos](docs/wiki/guia/ejemplos.md).
+- **Usarla:** [primeros pasos](docs/wiki/guia/primeros-pasos.md), [en el teléfono](docs/wiki/guia/en-el-telefono.md), [actualizar](docs/wiki/guia/actualizar.md), [ciclo FDM](docs/wiki/guia/ciclo-fdm.md), [indicaciones](docs/wiki/guia/indicaciones.md), [abrir en OrcaSlicer](docs/wiki/guia/abrir-en-orca.md) y [ejemplos](docs/wiki/guia/ejemplos.md).
 - **Referencia:** [herramientas MCP](docs/wiki/referencia/mcp-herramientas.md), [API HTTP](docs/wiki/referencia/api-http.md), [formatos de datos](docs/wiki/referencia/formatos-de-datos.md) y [configuración](docs/wiki/referencia/configuracion.md).
 - **Por qué es así:** [decisiones de arquitectura](docs/wiki/decisiones.md) y [estado del arte](docs/wiki/producto/estado-del-arte.md).
 - **Historia:** [CHANGELOG](CHANGELOG.md).
@@ -121,10 +166,21 @@ Toda la documentación está en la [wiki](docs/wiki/README.md):
 
 Issues y pull requests son bienvenidos. Antes de abrir uno: `scripts/test.sh` y `scripts/test.sh web` en verde, commits con [Conventional Commits](https://www.conventionalcommits.org/) y, si cambias una decisión, un ADR nuevo en `docs/decisions/` (los existentes no se editan). Cómo se construye y se prueba: [desarrollo](docs/wiki/desarrollo/como-se-construye.md).
 
+```bash
+scripts/test.sh            # suite completa, en contenedores propios
+scripts/test.sh rapida     # tanda rápida mientras desarrollas
+scripts/test.sh web        # interfaz y wiki
+sh scripts/e2e-ui.sh       # de extremo a extremo en Chrome
+```
+
+Nunca `docker exec forja python -m pytest`: ese contenedor sirve tus piezas reales.
+
 ## ❤️ Apoya el proyecto
 
-Si Forja te sirve, dale una estrella al repo o apóyalo con [GitHub Sponsors](https://github.com/sponsors/elisaul77), [Buy Me A Coffee](https://buymeacoffee.com/elisaul77) o [PayPal](https://paypal.me/eflorezp).
+Si Forja te sirve, dale una estrella ⭐ o invítale un café:
 
-## 📄 Licencia
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsors-pink?style=for-the-badge&logo=githubsponsors)](https://github.com/sponsors/elisaul77)
+[![PayPal](https://img.shields.io/badge/PayPal-Donar-blue?style=for-the-badge&logo=paypal)](https://paypal.me/eflorezp)
+[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Invitar-yellow?style=for-the-badge&logo=buymeacoffee)](https://buymeacoffee.com/elisaul77)
 
-Distribuido bajo la licencia **MIT**. Consulta [LICENSE](LICENSE) para más detalles.
+Distribuido bajo la licencia **MIT**. Consulta [LICENSE](LICENSE).
