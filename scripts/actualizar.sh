@@ -48,6 +48,14 @@ ultima() {  # la etiqueta vX.Y.Z más alta publicada
         | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -n 1
 }
 
+al_dia() {  # DESTINO ya está aquí, o esta copia dice ser esa versión o una posterior
+    git merge-base --is-ancestor "$DESTINO" HEAD && return 0
+    [ -n "$DE" ] && [ "$(printf '%s\n%s\n' "$DE" "$A" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$DE" ]
+}
+completar() {  # un clon con --depth 1 no sabe qué versión viene de cuál
+    [ "$(git rev-parse --is-shallow-repository)" = false ] || git fetch --quiet --no-tags --unshallow origin
+}
+
 # shellcheck disable=SC2329  # la llama el trap
 salir() {
     rc=$?
@@ -164,6 +172,7 @@ copiar_documentos() {
 mirar() {
     etiqueta=$(ultima) || { echo "No pude preguntar a GitHub. Comprueba la conexión." >&2; exit 1; }
     [ -n "$etiqueta" ] || { echo "No hay ninguna versión publicada." >&2; exit 1; }
+    completar || { echo "No pude preguntar a GitHub. Comprueba la conexión." >&2; exit 1; }
     git fetch --quiet --no-tags origin "refs/tags/$etiqueta:refs/tags/$etiqueta" || { echo "No pude traer $etiqueta." >&2; exit 1; }
     DESTINO=$(git rev-parse --verify --quiet "refs/tags/$etiqueta^{commit}")
     A="${etiqueta#v}"
@@ -176,10 +185,11 @@ actualizar() {
     etiqueta=$(ultima) || fallar "No pude preguntar a GitHub. Comprueba la conexión."
     [ -n "$etiqueta" ] || fallar "No hay ninguna versión publicada."
     A="${etiqueta#v}"; contar bajar
+    completar || fallar "No pude preguntar a GitHub. Comprueba la conexión."
     git fetch --quiet --no-tags origin "refs/tags/$etiqueta:refs/tags/$etiqueta" || fallar "No pude traer la versión nueva." "Si ya tenías una etiqueta $etiqueta distinta, bórrala: git tag -d $etiqueta"
     DESTINO=$(git rev-parse --verify --quiet "refs/tags/$etiqueta^{commit}")
     ANTES=$(git rev-parse HEAD)
-    if git merge-base --is-ancestor "$DESTINO" HEAD; then
+    if al_dia; then
         contar lista; echo "  Forja ya está al día (${DE:-$A})."; return 0
     fi
     git merge-base --is-ancestor HEAD "$DESTINO" || fallar "Esta copia tiene cambios propios guardados en git." \
@@ -309,7 +319,7 @@ principal() {
         --pedido) rm -f "$PEDIDO"; preparar; actualizar ;;
         --mirar)
             preparar; mirar
-            if git merge-base --is-ancestor "$DESTINO" HEAD; then echo "Forja está al día (${DE:-$A})."
+            if al_dia; then echo "Forja está al día (${DE:-$A})."
             else echo "Hay versión nueva: $A (tienes ${DE:-una sin número}). Para ponerla: sh scripts/actualizar.sh"; fi ;;
         --volver) preparar; volver ;;
         --con-boton) preparar; con_boton ;;

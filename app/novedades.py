@@ -11,9 +11,11 @@ ni qué hacer. Lo que cuenta el script llega por ``TABLON``, montado en solo lec
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
+import socket
 import threading
 import time
 import urllib.error
@@ -69,6 +71,38 @@ def activo() -> bool:
     return os.environ.get("FORJA_AVISAR_VERSION", "1").strip() != "0"
 
 
+class _Conexion(http.client.HTTPSConnection):
+    """Pide respuestas en trozos pequeños. Si el equipo sale a internet por una VPN, los paquetes
+    del tamaño que anuncia Docker no caben y GitHub parece no contestar."""
+
+    def connect(self) -> None:
+        fallo: OSError | None = None
+        for familia, tipo, proto, _, destino in socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM):
+            canal = socket.socket(familia, tipo, proto)
+            try:
+                canal.settimeout(self.timeout)
+                canal.setsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG, 1200)
+                canal.connect(destino)
+            except OSError as e:
+                canal.close()
+                fallo = e
+                continue
+            self.sock = canal
+            if self._tunnel_host:
+                self._tunnel()
+            self.sock = self._context.wrap_socket(canal, server_hostname=self._tunnel_host or self.host)
+            return
+        raise fallo or OSError("sin dirección")
+
+
+class _PorVpn(urllib.request.HTTPSHandler):
+    def https_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(_Conexion, req)
+
+
+_abrir = urllib.request.build_opener(_PorVpn).open
+
+
 def _publicadas(crudo: Any) -> list[dict[str, str]]:
     """De lo que dice GitHub, lo justo: número, fecha y notas. La dirección la pone Forja."""
     salen = []
@@ -110,7 +144,7 @@ class Buscador:
         if self._etag:
             cab["If-None-Match"] = self._etag
         try:
-            with urllib.request.urlopen(urllib.request.Request(FUENTE, headers=cab), timeout=PLAZO_S) as r:
+            with _abrir(urllib.request.Request(FUENTE, headers=cab), timeout=PLAZO_S) as r:
                 cuerpo = r.read(TOPE_BYTES + 1)
                 if len(cuerpo) > TOPE_BYTES:
                     raise ValueError("respuesta demasiado larga")

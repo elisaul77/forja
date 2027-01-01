@@ -7,6 +7,17 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Destacado
+
+- **El aviso llega también con VPN.** Si tu equipo sale a internet por una VPN, Forja ya puede preguntar si hay versión nueva.
+
+### Fixed
+
+- La pregunta a GitHub usa paquetes que caben en una VPN: los que anuncia Docker se perdían y parecía no haber versión nueva.
+- `scripts/actualizar.sh --mirar` ya no anuncia como nueva la versión que tienes, y entiende las copias hechas con `git clone --depth 1`.
+- `scripts/publicar.sh` funciona con versiones antiguas de `gh`.
+- Las pruebas que usan la carpeta de modelos del autor se saltan si no está.
+
 ## [0.3.0] - 2027-01-01
 
 ### Destacado

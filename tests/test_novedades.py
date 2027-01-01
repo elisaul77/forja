@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import socket
 import re
 import urllib.error
 from pathlib import Path
@@ -40,7 +41,7 @@ def github(monkeypatch, tmp_path):
         return _Respuesta(g.dice if isinstance(g.dice, bytes) else json.dumps(g.dice).encode())
 
     monkeypatch.delenv("FORJA_AVISAR_VERSION", raising=False)
-    monkeypatch.setattr(novedades.urllib.request, "urlopen", abrir)
+    monkeypatch.setattr(novedades, "_abrir", abrir)
     monkeypatch.setattr(novedades, "VERSION", "0.3.0")
     monkeypatch.setattr(novedades, "TABLON", tmp_path / "tablon")
     monkeypatch.setattr(novedades, "buscador", novedades.Buscador())
@@ -155,3 +156,19 @@ def test_cuenta_como_va(tmp_path):
 
 def test_la_salud_dice_la_version():
     assert TestClient(app).get("/salud").json()["forja"] == "0.3.0"
+
+
+def test_pide_trozos_pequenos_para_que_quepan_en_una_vpn():
+    """Con los de 1460 que anuncia Docker, GitHub no contesta a quien sale por WireGuard."""
+    class SinCifrar:
+        def wrap_socket(self, canal, server_hostname):
+            assert server_hostname == "127.0.0.1"
+            return canal
+
+    with socket.create_server(("127.0.0.1", 0)) as oye:
+        con = novedades._Conexion("127.0.0.1", oye.getsockname()[1], timeout=3, context=SinCifrar())
+        con.connect()
+        try:
+            assert con.sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG) <= 1200
+        finally:
+            con.close()
