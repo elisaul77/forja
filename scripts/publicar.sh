@@ -46,5 +46,5 @@ fi
 git push --atomic origin "HEAD:refs/heads/main" "refs/tags/v$V"
 notas=$(mktemp); trap 'rm -f "$notas"' EXIT
 seccion "$V" > "$notas"
-gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --verify-tag --title "Forja v$V" --notes-file "$notas"
+gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Forja v$V" --notes-file "$notas"
 echo "Publicada. Cada Forja instalada lo sabrá en menos de doce horas."
