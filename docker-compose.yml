@@ -40,6 +40,8 @@ services:
       FORJA_PUBLIC_URL: "http://localhost:8710"
       # ADR 0056: dónde se guarda la llave del Claude de Forja (se crea sola).
       FORJA_LLAVE_MOTOR: "/run/agente/llave"
+      # ADR 0059: "0" en .env y Forja no pregunta a GitHub si hay versión nueva.
+      FORJA_AVISAR_VERSION: "${FORJA_AVISAR_VERSION:-1}"
     # The read-only local-service bridges dial the host under this name
     # (suspension-sim :8683, Blender :9877, kybercore :8100); without the
     # mapping it does not resolve inside the container. User scripts never
@@ -66,6 +68,8 @@ services:
       - secretos:/run/secrets
       # ADR 0056: la llave del Claude de Forja (otra que la de Forja; solo abre /mcp y /motor).
       - llave_agente:/run/agente
+      # ADR 0059: cómo va una actualización. Lo escribe scripts/actualizar.sh; Forja solo lo lee.
+      - ./actualizador:/actualizador:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/salud', timeout=4)"]
       interval: 30s

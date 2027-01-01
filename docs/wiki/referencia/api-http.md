@@ -17,7 +17,11 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 
 | Ruta | Token | Qué hace |
 |---|---|---|
-| `GET /salud` | no | Estado y versiones del kernel |
+| `GET /salud` | no | Estado, versión de Forja (`forja`) y versiones del kernel |
+| `GET /version` | no | `{"version", "avisa", "nuevas": [{"version", "fecha", "notas", "url"}], "esta", "mirado_hace_s", "sin_respuesta", "boton", "pedida", "progreso"}`. Pregunta a GitHub como mucho cada 12 h ([ADR 0059](../../decisions/0059-avisar-y-actualizar.md)) |
+| `POST /version/buscar` | no, desde la página de Forja | Pregunta a GitHub ahora, como mucho una vez por minuto; responde como `GET /version` |
+| `POST /version/actualizar` | solo sesión | 202 `{"pedida": true}`: deja el pedido para `scripts/actualizar.sh`. 401 con la clave del agente; 409 si el botón está apagado o no hay versión nueva |
+| `DELETE /version/actualizar` | solo sesión | Retira el pedido que nadie ha recogido |
 | `GET /eventos` | no | Flujo SSE en vivo (`documento_actualizado` y similares) |
 | `GET /` | no | El visor web |
 | `POST /mcp` | sí | Servidor MCP por HTTP. Exige el token en `X-Forja-Token` o en `Authorization: Bearer`; sin un token válido, 401 ([Conectar un agente](../guia/conectar-agente.md)). Nunca acepta la sesión del navegador; las claves incorrectas cuentan en el mismo límite que en REST |

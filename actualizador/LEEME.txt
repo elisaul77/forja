@@ -1,0 +1,1 @@
+Aquí deja «scripts/actualizar.sh» cómo va una actualización. Forja solo puede leer esta carpeta.

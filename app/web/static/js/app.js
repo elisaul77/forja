@@ -17,6 +17,7 @@ import { iniciarPanelPerfil } from "./perfil.js?v=20261208";
 import { iniciarConfiguracion } from "./acceso.js?v=20261208";
 import { iniciarPanelAcceso } from "./acceso-ajustes.js?v=20261208";
 import { iniciarVinculo } from "./vincular.js?v=20261208";
+import { montarNovedades } from "./novedades.js?v=20261208";
 
 const tabs = new TabManager({
   tabsEl: document.getElementById("fj-tabs"),
@@ -287,6 +288,9 @@ tabs.hablar = () => charla.mostrar();
 // ADR 0057: en un teléfono, la misma Forja con los mandos al alcance del pulgar.
 montarEnMano({ app: document.querySelector(".fj-app"), tabs, barra, cintaViva, almacen, charla, medida: () => medida?.medidaAbierta() ?? null });
 
+// ADR 0059: avisa si hay una Forja más nueva; actualizar lo decide la persona.
+const novedades = montarNovedades({ pildora: document.getElementById("fj-btn-novedades"), enEntrada: () => almacen.abierto });
+
 startLive({
   tabs,
   onDocumentoCambiado: (id, revision) => { medida?.medidaAbierta()?.cambiado(id, revision); charla.refrescar(id, revision); },
@@ -296,7 +300,7 @@ startLive({
   onClaude: () => void charla.leerClaude(),
   onVivo: () => void charla.leerVivo(),
   // Al volver de un corte se recupera lo que se perdió.
-  onConectado: () => { void agente.aplicarSenal({ soloSinVer: true }); void charla.leer(); void charla.leerClaude(); },
+  onConectado: () => { void agente.aplicarSenal({ soloSinVer: true }); void charla.leer(); void charla.leerClaude(); void novedades.revisar(); },
   onLibraryChanged: (name, id) => {
     if (name === "documento_eliminado") deletedDocuments.add(id);
     document.dispatchEvent(new CustomEvent("forja:library-changed", { detail: { name, id } }));
@@ -335,7 +339,7 @@ const avisarAcceso = (texto) => {
 };
 iniciarConfiguracion({ avisar: avisarAcceso });
 // ADR 0042: «Acceso» rota la clave y cierra sesiones de navegadores.
-iniciarPanelAcceso({ boton: document.getElementById("fj-btn-acceso"), avisar: avisarAcceso });
+iniciarPanelAcceso({ boton: document.getElementById("fj-btn-acceso"), avisar: avisarAcceso, version: novedades.seccion });
 // ADR 0058: entrar desde otro navegador con un enlace de un solo uso.
 void iniciarVinculo({ avisar: avisarAcceso });
 

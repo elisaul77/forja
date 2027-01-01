@@ -32,6 +32,7 @@ import design_routes
 import enlace
 import eventos
 import notes
+import novedades
 import objeto_real
 import papelera
 import papelera_routes
@@ -112,6 +113,7 @@ app.include_router(objeto_real.router)
 app.include_router(errores_cliente.router)
 app.include_router(enlace.router)
 app.include_router(acceso.router)
+app.include_router(novedades.router)
 
 
 class _OrigenDelCambio:
@@ -249,4 +251,4 @@ def salud() -> dict:
         "trimesh": _version("trimesh"),
         "fcl": _version("python-fcl"),
     }
-    return {"ok": all(v is not None for v in versions.values()), **versions}
+    return {"ok": all(v is not None for v in versions.values()), "forja": novedades.VERSION, **versions}

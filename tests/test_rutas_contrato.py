@@ -112,6 +112,7 @@ TABLA = (
     "GET /redoc oculta",
     "GET /salud",
     "GET /taller",
+    "GET /version",
     "HEAD /docs oculta",
     "HEAD /docs/oauth2-redirect oculta",
     "HEAD /documentos/{doc_id}/descarga/{archivo:path}",
@@ -187,6 +188,9 @@ TABLA = (
     "POST /puentes/suspension/pose token",
     "POST /puentes/suspension/punto token",
     "POST /taller token",
+    "POST /version/actualizar sesion origen:host_permitido",
+    "DELETE /version/actualizar sesion origen:host_permitido",
+    "POST /version/buscar origen:solo_desde_forja",
     "PUT /documentos/{doc_id}/design token",
 )
 

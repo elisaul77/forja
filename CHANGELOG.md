@@ -7,6 +7,17 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+### Destacado
+
+- **Forja trae su propio Claude.** Escribe qué quieres y míralo diseñar: cada paso, el guion y la pieza cambiando. Elige el modelo por ti o propone tres ideas a la vez.
+- **Una cinta que enseña el resultado.** Toca una cara, una arista o un agujero y verás tu pieza con cada cambio ya hecho.
+- **Aligerar, dar vida y poner a prueba.** Quita el material que no trabaja, mueve un mecanismo sin definirlo y tira de la pieza hasta que se parta.
+- **A tu medida.** El teléfono mide tu cabeza o copia un objeto de tu mesa, y se diseña encima.
+- **Forja en el teléfono.** La pieza llena la pantalla y todo queda al alcance del pulgar. Se entra con un QR, sin escribir la clave.
+- **Avisa cuando hay versión nueva.** Tú decides si actualizar, y si algo falla vuelve sola la de antes.
+
 ### Security
 
 - Pedir un diseño al Claude de Forja, pararlo o cambiar su modelo exige la clave de Forja, una vez por navegador: gasta la cuenta de alguien (ADR 0056).
@@ -36,6 +47,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- Aviso de versión nueva: Forja dice qué trae y la persona decide. `scripts/actualizar.sh` construye y prueba la nueva aparte, copia los documentos, cambia y, si no contesta, vuelve a la de antes; `--con-boton` permite hacerlo desde la página (ADR 0059).
+- `GET /version` y la versión de Forja en `/salud` y en la herramienta `estado`.
 - Entrar desde el celular sin escribir la clave: «Acceso → Vincular celular…» enseña un QR de un solo uso; `scripts/vincular.sh` da el mismo enlace sin un navegador con sesión (ADR 0058).
 - Forja en el teléfono: la pieza ocupa la pantalla, una rueda de herramientas bajo el pulgar, bandejas que se arrastran, cambios al tocar la pieza y gestos para deshacer, también con el teléfono tumbado (ADR 0057).
 - **Forja trae su propio Claude**: se instala y se actualiza solo, no carga nada de la configuración de nadie y usa la sesión de Claude del equipo o una propia, que se conecta desde la página. Se ve lo que piensa y el guion según lo escribe, y se puede parar (ADR 0056).

@@ -20,6 +20,7 @@ Las variables de entorno, los servicios de `docker-compose.yml` y las reglas de 
 | `FORJA_LLAVE_MOTOR` | servicio `forja` | `/run/agente/llave` | Dónde guarda Forja la llave de su Claude; se crea sola. Sin la variable no hay Claude dentro |
 | `FORJA_MAX_UPLOAD_MB` | servicio `forja` | `100` | Tamaño máximo de `POST /documentos`; por encima responde 413 |
 | `FORJA_PUBLIC_URL` | servicio `forja` | `http://localhost:8710` | Base con la que se componen `url_descarga` y `enlace_orca`; solo `http\|https://host[:puerto]`, cualquier otro valor vuelve al predeterminado sin fallar |
+| `FORJA_AVISAR_VERSION` | servicio `forja` | `1` | Con `0`, Forja no pregunta a GitHub si hay versión nueva ([ADR 0059](../../decisions/0059-avisar-y-actualizar.md)) |
 | `FORJA_NOMBRES` | servicio `forja` | vacío | Nombres de equipo (separados por comas) con los que se entra a Forja además de IP, `localhost`, `forja.lan` y el de `FORJA_PUBLIC_URL`; las rutas que modifican sin clave rechazan cualquier otro `Host` ([ADR 0040](../../decisions/0040-mismo-origen-rutas-abiertas.md)) |
 | `FORJA_DATA_DIR` | proceso | `/data/documentos` | Directorio de datos ([formatos](formatos-de-datos.md)) |
 | `FORJA_TOKEN` | proceso | sin definir | Fija el token (las pruebas lo usan); si no, se genera uno. Con la clave fijada así, la pantalla «Acceso» no puede rotarla: el botón queda desactivado y `POST /acceso/clave/rotar` responde 409; se cambia en la configuración del contenedor ([ADR 0042](../../decisions/0042-rotacion-clave-y-dispositivos.md)) |

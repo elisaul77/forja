@@ -335,7 +335,7 @@ Escribe RESTABLECER para continuar: <span class="c">RESTABLECER</span>
   <table class="stack">
     <thead><tr><th>Para</th><th>Comando</th><th>Qué pasa con tus datos</th></tr></thead>
     <tbody>
-      <tr><td data-l="Para">Actualizar</td><td data-l="Comando"><code>git pull &amp;&amp; docker compose up -d --build</code></td><td data-l="Datos">Se conservan la clave, las sesiones y los documentos.</td></tr>
+      <tr><td data-l="Para">Actualizar</td><td data-l="Comando"><code>sh scripts/actualizar.sh</code></td><td data-l="Datos">Se copian tus documentos y se conservan la clave y las sesiones. Si algo falla, vuelve sola la versión de antes. Forja te avisa cuando hay una nueva. Antes de la 0.3.0: <code>git pull &amp;&amp; docker compose up -d --build</code>.</td></tr>
       <tr><td data-l="Para">Reiniciar</td><td data-l="Comando"><code>docker compose restart forja</code></td><td data-l="Datos">Nada cambia; el agente sigue conectado sin volver a registrarlo.</td></tr>
       <tr><td data-l="Para">Parar</td><td data-l="Comando"><code>docker compose down</code></td><td data-l="Datos">Se conservan; <code>up -d</code> lo vuelve a levantar igual.</td></tr>
       <tr><td data-l="Para">Borrar todo</td><td data-l="Comando"><code>docker compose down -v</code></td><td data-l="Datos">Borra los volúmenes: clave y sesiones incluidas. Los documentos de <code>./documentos_data</code> quedan en la carpeta.</td></tr>

@@ -33,3 +33,6 @@ plans/
 
 # Lectura fina de «A tu medida»: 55 MB que se bajan con scripts/cabeza/traer-fina.sh
 app/web/static/vendor/cara/fina/
+
+# Copias que hace scripts/actualizar.sh antes de cambiar de versión
+respaldos/

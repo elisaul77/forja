@@ -10,6 +10,7 @@ Para quien usa Forja: cada guía resuelve una tarea.
 
 - [Primeros pasos](primeros-pasos.md): levantar Forja, abrir una pieza y moverte por el visor.
 - [Forja en el teléfono](en-el-telefono.md): la rueda, las bandejas y los gestos.
+- [Actualizar Forja](actualizar.md): el aviso de versión nueva, ponerla y volver atrás.
 - [Conectar un agente](conectar-agente.md): registrar el servidor MCP y arrancar el flujo de trabajo.
 - [Indicaciones y candidatos](indicaciones.md): decirle al agente qué cambiar y revisar sus propuestas.
 - [Componer y modificar piezas](componer-piezas.md): transformar, crear, restar y aplicar rasgos desde la barra.

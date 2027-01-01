@@ -86,7 +86,7 @@ export async function pedir(fetchFn, url, { method = "GET", cuerpo } = {}) {
  */
 export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), ubicacion = globalThis.location,
   portapapeles = globalThis.navigator?.clipboard, pedirClave = requestSessionToken, avisar = () => {},
-  ahora = () => Date.now() } = {}) {
+  ahora = () => Date.now(), version = null } = {}) {
   return new Promise((resolver) => {
     const dialogo = nodo(doc, "dialog", "fj-dialogo fj-acceso");
     dialogo.setAttribute("aria-labelledby", "fj-acceso-titulo");
@@ -295,7 +295,7 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
       filaVinculo.append(vincular);
       seccionVinculo.append(nodo(doc, "h3", "", TEXTOS_VINCULO.seccion), texto(TEXTOS_VINCULO.invita), filaVinculo, falloVinculo);
 
-      marco(TEXTOS_ACCESO.titulo, seccionVinculo, seccionClave, seccionLista, acciones(salir));
+      marco(TEXTOS_ACCESO.titulo, seccionVinculo, seccionClave, seccionLista, ...(version ? [version()] : []), acciones(salir));
       salir.focus();
     }
 
