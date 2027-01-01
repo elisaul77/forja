@@ -7,6 +7,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+## [0.3.2] - 2027-01-01
+
 ### Destacado
 
 - **Los conjuntos articulados se transforman solos.** Si tu diseño tiene articulaciones definidas, «Dar vida» encuentra en qué orden se abre sin que nada choque y lo despliega. Con «Recoger» y la barra lo llevas a cualquier punto.
