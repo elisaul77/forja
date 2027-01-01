@@ -23,6 +23,7 @@ Forja arriba. El catálogo vive en `ejemplos/index.json` (con un `.py` por ejemp
 
 | Id | Título | Técnicas |
 |---|---|---|
+| `jarron_olas` | Jarrón de olas | loft entre secciones onduladas, pared constante por sustracción, medidas con mucho recorrido para mezclar |
 | `caja_tapa_encaje` | Caja con tapa a presión | cavidad por sustracción, encaje a presión con holgura, piezas separadas para imprimir |
 | `soporte_telefono` | Soporte de teléfono | perfil triangular extruido, parámetros de ancho e inclinación, sin voladizos |
 | `tornillo_tuerca` | Tornillo y tuerca roscados | barrido helicoidal, resta de rosca con holgura, validación de sólidos |

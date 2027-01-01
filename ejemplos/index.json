@@ -1,6 +1,16 @@
 {
   "ejemplos": [
     {
+      "id": "jarron_olas",
+      "titulo": "Jarrón de olas",
+      "descripcion": "Jarrón ondulado que gira al subir, con su pie. Ábrelo y pulsa K: arrastra el punto y se transforma.",
+      "tecnicas": [
+        "loft entre secciones onduladas",
+        "pared constante por sustracción",
+        "medidas con mucho recorrido para mezclar"
+      ]
+    },
+    {
       "id": "caja_tapa_encaje",
       "titulo": "Caja con tapa a presión",
       "descripcion": "Caja con su tapa a presión y holgura ajustable. Dos piezas separadas, listas para imprimir sin soportes.",

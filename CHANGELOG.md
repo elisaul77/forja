@@ -15,6 +15,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 ### Added
 
 - El mapa de «Mezclar» se colorea solo: cuánto material lleva cada zona y dónde la pieza no sale, se parte o choca (ADR 0062).
+- Ejemplo «Jarrón de olas», pensado para probar «Mezclar».
 - «Pasear» recorre las versiones sin parar y «Grabar vídeo» lo guarda.
 - El agente puede dar variantes de otra forma, no solo de otras medidas, y abre una versión aparte cuando un cambio es arriesgado.
 
