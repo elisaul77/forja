@@ -7,6 +7,20 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ## [Unreleased]
 
+### Destacado
+
+- **Los conjuntos articulados se transforman solos.** Si tu diseño tiene articulaciones definidas, «Dar vida» encuentra en qué orden se abre sin que nada choque y lo despliega. Con «Recoger» y la barra lo llevas a cualquier punto.
+
+### Added
+
+- «Dar vida» avisa de la articulación que no llega a su tope y de la pieza con la que choca.
+
+### Fixed
+
+- «Dar vida» ya no dispara las piezas de un conjunto con muchas articulaciones: ninguna puede separarse de su eje (ADR 0060).
+- Las uniones que Forja supone ya no contradicen a las definidas en el documento.
+- Dos caras planas iguales que se encontraban de frente podían atravesarse.
+
 ## [0.3.1] - 2027-01-01
 
 ### Destacado

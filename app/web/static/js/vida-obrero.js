@@ -5,8 +5,8 @@ import { preparar, revivir, vecinos } from "./vida-malla.js?v=20261208";
 const mias = new Map();
 const tareas = {
   /** Entrega todo menos la forma, que se queda aquí hasta que se midan las cercanías. */
-  preparar({ id, pos }) {
-    const p = preparar(pos);
+  preparar({ id, pos, caras }) {
+    const p = preparar(pos, { caras });
     if (!p) return { nada: true };
     mias.set(id, revivir(p));
     const { forma, ...resto } = p;

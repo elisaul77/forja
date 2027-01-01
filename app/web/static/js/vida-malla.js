@@ -386,6 +386,23 @@ export class Forma {
   }
 }
 
+/** Puntos repartidos por el interior de las caras, en rejilla: dos caras iguales que se encuentran de frente no se tocan por ningún canto. */
+function enCaras({ v, tri, n, area, talla }, tope = 1400) {
+  for (let paso = Math.max(1, talla / 16); ; paso *= 1.3) {
+    const sal = [];
+    for (let t = 0; t < tri.length; t += 3) {
+      const k = [0, 1, 2].reduce((x, y) => (Math.abs(n[t + y]) > Math.abs(n[t + x]) ? y : x)); if (!(Math.abs(n[t + k]) > 0.1)) continue;
+      const [i, j] = [(k + 1) % 3, (k + 2) % 3]; const [A, B, C] = [tri[t] * 3, tri[t + 1] * 3, tri[t + 2] * 3];
+      const ax = v[A + i]; const ay = v[A + j]; const bx = v[B + i] - ax; const by = v[B + j] - ay; const cx = v[C + i] - ax; const cy = v[C + j] - ay; const D = bx * cy - by * cx; if (Math.abs(D) < 1e-9) continue;
+      let hay = false; const poner = (s, r) => { const q = [0, 0, 0]; for (let e = 0; e < 3; e++) q[e] = v[A + e] + (v[B + e] - v[A + e]) * s + (v[C + e] - v[A + e]) * r; sal.push(...q); hay = true; };
+      const x0 = ax + Math.min(0, bx, cx); const x1 = ax + Math.max(0, bx, cx); const y0 = ay + Math.min(0, by, cy); const y1 = ay + Math.max(0, by, cy);
+      for (let x = (Math.floor(x0 / paso) + 0.5) * paso; x < x1; x += paso) for (let y = (Math.floor(y0 / paso) + 0.5) * paso; y < y1; y += paso) { const s = ((x - ax) * cy - (y - ay) * cx) / D; const r = (bx * (y - ay) - by * (x - ax)) / D; if (s > 0 && r > 0 && s + r < 1) poner(s, r); }
+      if (!hay && area[t / 3] > paso * paso * 0.05) poner(1 / 3, 1 / 3);
+    }
+    if (sal.length <= tope * 3) return sal;
+  }
+}
+
 /** Deja en `medio` el elemento que le toca según la coordenada `e` (selección rápida). */
 function elegir(orden, c, e, ini, fin, medio) {
   while (fin > ini) {
@@ -607,12 +624,12 @@ export function rotulas(bolasA, bolasB) {
 
 const GRUPO = 24; // puntos por racimo: se descartan de golpe los que están lejos
 
-/** Todo lo que el mundo necesita de una pieza, en arreglos que se pueden mandar entre hilos. */
-export function preparar(pos) {
+/** Todo lo que el mundo necesita de una pieza, en arreglos que se pueden mandar entre hilos. `caras`: tocar también con el centro de las caras. */
+export function preparar(pos, { caras = false } = {}) {
   const malla = soldar(pos);
   if (malla.tri.length < 12) return null;
   const forma = new Forma(malla);
-  const p = forma.puntos();
+  let p = forma.puntos(); if (caras) { const q = enCaras(forma); const junto = new Float64Array(p.length + q.length); junto.set(p); junto.set(q, p.length); p = junto; }
   const n = p.length / 3;
   // Los puntos cercanos quedan juntos: orden de Morton sobre la caja.
   const clave = new Float64Array(n); const { caja } = forma;

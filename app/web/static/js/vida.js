@@ -61,6 +61,7 @@ export function darVida(entrada, { avisar } = {}) {
   let rpm = 30;
   let atasco = null;
   let cristales = true; let cubren = [];
+  let plan = null; let despliegue = 0; // cómo se abre el conjunto y por dónde va
   let girada = false; let movido = -Infinity;
   const grupo = new THREE.Group(); scene.add(grupo);
   const ejes = new Ejes(token("--fj-accent", "#f0772b")); grupo.add(ejes.grupo);
@@ -87,6 +88,11 @@ export function darVida(entrada, { avisar } = {}) {
   const pintarRitmo = () => { rRitmo.textContent = `${rpm} vueltas/min`; barra.setAttribute("aria-valuetext", rRitmo.textContent); barra.style.setProperty("--hecho", `${(rpm - 5) / 1.15}%`); };
   pintarRitmo(); fila.append(ritmo);
   const conmutar = (texto, ayuda, alCambiar) => { const b = escenario.boton(texto, () => { const si = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(si)); alCambiar(si); }, fila); b.title = ayuda; b.setAttribute("aria-pressed", "false"); return b; };
+  // Un conjunto con articulaciones se despliega y se recoge solo, o con la barra.
+  const bAbrir = escenario.boton("Desplegar", () => abrir(despliegue < 0.5 ? 1 : 0), fila); bAbrir.classList.add("fj-prueba__acepta"); bAbrir.title = "Mover todas las articulaciones hasta su tope (espacio)";
+  const cuanto = crear("label", "fj-prueba__cuanto"); const rCuanto = crear("span", "", ""); const pliegue = crear("input", "fj-impresion__barra");
+  Object.assign(pliegue, { type: "range", min: "0", max: "1000", step: "1", value: "0" });
+  pliegue.addEventListener("input", () => { terminarGuion(); pedir("desplegar", { meta: null, en: Number(pliegue.value) / 1000 }); }); cuanto.append(rCuanto, pliegue); fila.append(cuanto);
   const bGravedad = conmutar("Gravedad", "Que las piezas pesen (tecla G)", (si) => { terminarGuion(); pedir("gravedad", { si }); });
   const bLento = conmutar("Cámara lenta", "Verlo a la cuarta parte de velocidad", (si) => { lento = si; });
   const bDentro = conmutar("Ver dentro", "Que la carcasa deje ver lo que se mueve", (si) => { cristales = si; pintarCristales(); });
@@ -118,6 +124,7 @@ export function darVida(entrada, { avisar } = {}) {
       for (const m of previas) { m.removeFromParent(); m.material.dispose(); }
       destellos.junto = d.talla * 0.012;
       situarSuelo(); pintarColores(true); ejes.poner(d.ejes, d.rotulas); revelar = quieto ? 99 : 0;
+      if (d.articulado) { dEjes.previousSibling.textContent = "Articulaciones"; cristales = false; pintarCristales(); }
       dPiezas.textContent = String(d.partes.length); dEjes.textContent = String(d.ejes.length); dEjes.parentElement.hidden = !d.ejes.length && d.rotulas.length > 0; dRotulas.textContent = String(d.rotulas.length); dRotulas.parentElement.hidden = !d.rotulas.length;
       lado.hidden = false; pintarAvisos(d.avisos); pintarEstado(); encuadrar();
       if (d.partes.length === 1) decir("Es una sola pieza: no hay nada que se mueva dentro. Enciende la gravedad y lánzala");
@@ -125,11 +132,15 @@ export function darVida(entrada, { avisar } = {}) {
       else consejo();
       if (quieto) { if (est.maquina) acercar(); } else empezarGuion();
     },
+    plan(d) {
+      plan = d; lista.alcance = d.caja; pintarAvisos(d.avisos); pintarEstado(); if (guion?.tipo === "desplegar" || quieto) alcanzar(); else if (!guion) consejo();
+    },
     estado(d) { est = { ...est, ...d }; ejes.poner(d.ejes, d.rotulas); pintarColores(); pintarEstado(); },
     despegada({ pieza }) { ruido.clac(); destello(pieza); if (mano) mano.libre = true; decir(`${NOMBRES(pieza)} se ha soltado. Con «Volver a montar» regresa a su sitio`); },
     sinEje({ pieza }) { decir(`${NOMBRES(pieza)} no tiene un eje en el que girar`, true); },
     cuadro(d) {
       pendiente = false; const viejo = ultimo; ultimo = d; colocar(mallas, d.poses); viejo?.poses && (libres = viejo.poses);
+      if (d.despliegue !== null) { despliegue = d.sigue ?? d.despliegue; pintarPliegue(d.despliegue); }
       for (const r of d.resortes) estirar(mallas[r.pieza], lista.partes[r.pieza].caja, r);
       for (const c of d.contactos) { if (c.fuerza > 0.08) destellos.saltar(c.donde, Math.min(1, 0.25 + c.fuerza)); if (c.nuevo && c.fuerza > 0.05) ruido.tic(c.fuerza, c.talla); }
       if (d.atasco && !atasco) trabarse(d.atasco);
@@ -174,8 +185,16 @@ export function darVida(entrada, { avisar } = {}) {
     const andando = est.motores.length > 0; const hay = andando || est.ejes.some((e) => e.tipo === "motor");
     for (const b of [bMotor, bInvertir, ritmo]) b.hidden = !hay; bInvertir.hidden = ritmo.hidden = !andando; dMotor.parentElement.hidden = !hay;
     bMotor.textContent = andando ? "Parar el motor" : "Arrancar el motor"; bMotor.classList.toggle("fj-prueba__acepta", !andando);
+    bAbrir.hidden = cuanto.hidden = !plan || andando;
     bGravedad.setAttribute("aria-pressed", String(est.gravedad)); pintarCartel();
   }
+  let pintado = -1;
+  function pintarPliegue(s) {
+    const v = Math.round(s * 1000); bAbrir.textContent = despliegue < 0.5 ? "Desplegar" : "Recoger"; if (v === pintado) return; pintado = v;
+    if (document.activeElement !== pliegue || !pliegue.matches(":active")) pliegue.value = String(v);
+    rCuanto.textContent = v < 5 ? "Recogido" : v > 995 ? "Desplegado" : `Abierto al ${Math.round(v / 10)} %`; pliegue.setAttribute("aria-valuetext", rCuanto.textContent); pliegue.style.setProperty("--hecho", `${v / 10}%`);
+  }
+  function abrir(meta) { if (!plan) return; ruido.despertar(); terminarGuion(); atasco = null; if (senaladas?.dura > 100) senaladas = null; pedir("desplegar", { meta, en: null }); consejo(); }
 
   function pintarAvisos(avisos) {
     revisa.replaceChildren(); revisa.hidden = !avisos.length; if (!avisos.length) return;
@@ -220,6 +239,7 @@ export function darVida(entrada, { avisar } = {}) {
 
   // ---------------- La demostración de entrada ----------------
   function empezarGuion() {
+    if (est.articulado) { guion = { t: 0, tipo: "desplegar" }; return; }
     if (est.maquina) { if (est.ejes.some((e) => e.tipo === "motor")) guion = { t: 0, tipo: "motor" }; return; }
     if (mallas.length < 2) return;
     // Se coge por la punta: la pieza más alejada del centro.
@@ -229,6 +249,12 @@ export function darVida(entrada, { avisar } = {}) {
   }
   function pasoGuion(dt) {
     guion.t += dt; const { t } = guion;
+    if (guion.tipo === "desplegar") {
+      if (!plan) { if (t > 1.6) decir("Buscando cómo se abre sin que nada choque…"); guion.t = Math.min(t, 2.2); return null; }
+      if (t > 1.6 && !guion.abierto) { guion.abierto = true; pedir("desplegar", { meta: 1, en: null }); decir(plan.avance > 0.985 ? "Así se abre, sin que nada se atraviese" : "Así se abre hasta donde puede"); }
+      if (t > 1.6 + plan.dura + 2.5) { terminarGuion(); consejo(); }
+      return null;
+    }
     if (guion.tipo === "motor") {
       if (t > 1.5 && !guion.cerca) { guion.cerca = true; acercar(); }
       if (t > 2.4) { guion = null; pedir("todos", { velocidad: rpm * RPM }); }
@@ -284,7 +310,7 @@ export function darVida(entrada, { avisar } = {}) {
     const con = est.unidas.filter(([a, b]) => a === i || b === i).map(([a, b]) => (a === i ? b : a)); if (papel === "unida" && con.length === 1) cPapel.textContent = `Va unida a ${NOMBRES(con[0])}. Tira de ella y se suelta`;
     cBotones.hidden = elegida < 0; cartel.classList.toggle("is-elegida", elegida >= 0);
     const c = est.cuerpoDe[i]; const eje = est.ejes.some((e) => est.cuerpoDe[e.a] === c || est.cuerpoDe[e.b] === c); const ya = est.motores.some((m) => est.cuerpoDe[m.a] === c || est.cuerpoDe[m.b] === c);
-    bEje.hidden = !eje || est.fijos[c]; bEje.textContent = ya ? "Quitar el motor" : "Ponerle motor"; bFijar.textContent = est.fijos[c] ? "Liberar" : "Fijar"; bSacar.hidden = papel !== "unida";
+    bEje.hidden = !eje || est.fijos[c]; bEje.textContent = ya ? "Quitar el motor" : "Ponerle motor"; bFijar.textContent = est.fijos[c] ? "Liberar" : "Fijar"; bFijar.hidden = est.articulado && est.fijos[c]; bSacar.hidden = papel !== "unida";
   }
   function situarCartel() {
     const i = elegida >= 0 ? elegida : encima; if (cartel.hidden || i < 0) return;
@@ -309,6 +335,12 @@ export function darVida(entrada, { avisar } = {}) {
     const v = camera.position.clone().sub(controls.target); const theta = Math.atan2(v.y, v.x); const phi = juguete ? 1.36 : THREE.MathUtils.clamp(Math.acos(v.z / v.length()), 0.7, 1.3);
     controls.target.copy(centro); camera.position.set(Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), Math.cos(phi)).multiplyScalar(distancia).add(centro);
     camera.near = Math.max(distancia / 400, 0.02); camera.far = distancia * 60; camera.setViewOffset(w, h, w > 900 && !lado.hidden && !revisa.hidden ? w * 0.06 : 0, asomo(contenedor, h, 0.06), w, h); controls.update();
+  }
+  /** Se aleja lo justo para que quepa todo lo que va a ocupar al abrirse. */
+  function alcanzar() {
+    if (girada) return; const [a, b] = [lista.caja, lista.alcance]; const c = new THREE.Box3(new THREE.Vector3(...[0, 1, 2].map((k) => Math.min(a[k], b[k]))), new THREE.Vector3(...[3, 4, 5].map((k) => Math.max(a[k], b[k])))); const r = c.getSize(new THREE.Vector3()).length() / 2;
+    const s = taller.sol.shadow.camera; const f = Math.max(1, r * 2 / lista.talla) * 1.15; for (const k of ["left", "right", "top", "bottom"]) s[k] *= f; s.far *= f; s.updateProjectionMatrix();
+    volarA(c.getCenter(new THREE.Vector3()), r * (contenedor.clientWidth < contenedor.clientHeight ? 1.12 : 1.04), 1.8); girada = false;
   }
   /** Se acerca a lo que se mueve, si es una parte pequeña del conjunto. */
   function acercar() {
@@ -359,7 +391,7 @@ export function darVida(entrada, { avisar } = {}) {
   function atajo(ev) {
     if (ev.target?.closest?.("button, input") && ev.key !== "g" && ev.key !== "r") return false;
     const k = ev.key.toLowerCase();
-    if (k === " ") { if (!bMotor.hidden) alternarMotor(); return true; }
+    if (k === " ") { if (!bMotor.hidden) alternarMotor(); else if (!bAbrir.hidden) abrir(despliegue < 0.5 ? 1 : 0); return true; }
     if (k === "g") { bGravedad.click(); return true; }
     if (k === "r") { rehacer(); return true; }
     return false;
@@ -383,8 +415,8 @@ export function darVida(entrada, { avisar } = {}) {
     viewer.mesh.visible = viewer.pieces.size === 0; viewer._applyPieceVisibility();
   }
 
-  escenario.permitirGrabar({ sufijo: "vida", empezar: () => { girada = false; rehacer(); revelar = 0; empezarGuion(); return 14; } });
-  escenario.listo(); for (const b of [bMotor, bInvertir, ritmo]) b.hidden = true; dRotulas.parentElement.hidden = dMotor.parentElement.hidden = true;
+  escenario.permitirGrabar({ sufijo: "vida", empezar: () => { girada = false; rehacer(); revelar = 0; empezarGuion(); return plan ? Math.ceil(plan.dura + 4) : 14; } });
+  escenario.listo(); for (const b of [bMotor, bInvertir, ritmo, bAbrir, cuanto]) b.hidden = true; dRotulas.parentElement.hidden = dMotor.parentElement.hidden = true;
   decir("Mirando cómo encajan las piezas…");
   pedir("montar", { piezas: piezas.map((p) => ({ nombre: p.nombre, pos: p.pos })), declaradas: articulacionesDe(entrada), nucleos: Math.max(2, Math.min(10, (navigator.hardwareConcurrency ?? 4) - 2)) });
   taller.animar("vida", cuadro);

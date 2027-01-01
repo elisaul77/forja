@@ -48,6 +48,8 @@ En la barra de vista, **Encuadrar** ajusta la cámara a todo el modelo, **Rejill
 
 **Dar vida** (en la barra de abajo o tecla D) mueve el conjunto sin que tengas que definir nada: Forja busca los ejes, las rótulas y los motores mirando cómo encajan las piezas. Coge cualquiera y muévela; las demás responden porque se tocan. Si hay un motor, arranca solo y verás a cuántas vueltas gira cada engranaje. Pulsa una pieza para **ponerle motor**, **fijarla** o **despegarla**. Si son eslabones sueltos, como un dragón articulado, la gravedad ya está puesta. **Conviene revisar** señala lo que no encaja: un eje que no llega, una pieza que baila o dos que se pisan. **Volver a montar** (tecla R) pone todo en su sitio; el documento no cambia nunca. No reconoce las roscas y las piezas no se doblan.
 
+Si el conjunto tiene articulaciones definidas (las tuyas o las que puso el agente), además se despliega solo: Forja busca en qué orden se abre sin que nada choque. Con **Recoger** y la barra lo llevas a cualquier punto, y si algo no llega a su tope te dice con qué tropieza.
+
 El panel **Medidas** del visor lista los pares de sólidos más cercanos (contacto, choque, holgura) en mm y se actualiza solo cuando cambia el modelo o un parámetro; las cifras son las mismas que `percibir` ([ADR 0024](../../decisions/0024-medidas-vivas.md)). Cuando el agente cambia un documento, el visor se actualiza solo, sin recargar y sin mover tu cámara ([ADR 0012](../../decisions/0012-live-view-events.md)). Lo que cambió se pone al rojo y se enfría, y un aviso nombra las piezas; **Ver otra vez** lo repite ([ADR 0044](../../decisions/0044-metal-vivo.md)).
 
 ### Acceso: clave y sesiones de navegador

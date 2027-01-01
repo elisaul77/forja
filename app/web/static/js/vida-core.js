@@ -142,13 +142,13 @@ function clavados(piezas, uniones) {
  *  - `libre`: eje en agujero, gira y desliza · `motor`: igual, y es el eje de un motor
  *  - `trinquete`: gira solo en un sentido · `rotula`: bola en cuenco · `resorte`
  *  - `apretada` y `pegada`: van juntas hasta que se tira de una · `fundida`: comparten material
- * `cerca(a, b)`: puntos de `a` junto a `b`, si ya se calcularon en otro hilo.
+ * `cerca(a, b)`: puntos de `a` junto a `b`, si ya se calcularon en otro hilo. `mirar(a, b)`: parejas que interesan.
  */
-export function entender(piezas, cerca = (a, b) => vecinos(piezas[b].forma, piezas[a])) {
+export function entender(piezas, cerca = (a, b) => vecinos(piezas[b].forma, piezas[a]), mirar = () => true) {
   const n = piezas.length; const uniones = []; const oficios = piezas.map((p) => oficio(p.nombre));
   const cercanas = [];
   for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
-    if (!cajasCerca(piezas[a].caja, piezas[b].caja, 0.6)) continue;
+    if (!mirar(a, b) || !cajasCerca(piezas[a].caja, piezas[b].caja, 0.6)) continue;
     const t = contacto(piezas[a], piezas[b], cerca(a, b), cerca(b, a));
     const ejes = ejesDe(piezas[a], piezas[b]);
     const bolas = ejes.length ? [] : rotulas(piezas[a].bolas, piezas[b].bolas);
@@ -229,6 +229,10 @@ export function conDeclaradas({ uniones, oficios }, declaradas, piezas) {
     if (d.tipo === "fijo") Object.assign(u, { a: d.a, b: d.b, tipo: "pegada", c: d.origen, sinChoque: false });
     else Object.assign(u, { a: d.a, b: d.b, tipo: "libre", declarada: d.tipo, limites: d.limites, c: d.origen, eje: d.eje, r, largo: r * 4, holgura: 0, corto: false, sinChoque: true });
   }
+  // Entre piezas que el documento ya une, lo que Forja suponía sobra: soldaría o torcería lo que está dicho.
+  const padre = piezas.map((_, i) => i); const raiz = (i) => (padre[i] === i ? i : raiz(padre[i])); for (const d of declaradas) padre[raiz(d.a)] = raiz(d.b);
+  const dichas = new Set(declaradas.map((d) => Math.min(d.a, d.b) * 65536 + Math.max(d.a, d.b)));
+  for (const u of uniones) if (["fundida", "pegada", "apretada", "libre", "rotula"].includes(u.tipo) && raiz(u.a) === raiz(u.b) && !dichas.has(Math.min(u.a, u.b) * 65536 + Math.max(u.a, u.b))) { u.sinChoque ||= u.tipo !== "pegada"; u.tipo = "roce"; }
   return { uniones, oficios };
 }
 
