@@ -361,6 +361,19 @@ def test_siempre_la_ultima_y_si_no_arranca_la_anterior(almacen, casa):
     assert motor.Versiones(versiones.dir.parent, versiones.descargas, versiones.registro).actual == "1.0.0"
 
 
+def test_la_primera_instalacion_insiste_aunque_tropiece(almacen, casa):
+    publicar, versiones = almacen
+    m = motor.Motor(_ForjaFalsa(), versiones, casa[1])
+    publicar("1.0.0", FALSO.read_bytes())
+    bueno = m.saludar
+    m.saludar = lambda _: (_ for _ in ()).throw(ValueError("no contestó"))
+    m.poner_al_dia()
+    assert versiones.actual is None and m.aviso
+    m.saludar = bueno
+    m.poner_al_dia()
+    assert versiones.actual == "1.0.0" and m.aviso is None
+
+
 @pytest.mark.parametrize("dentro", [b"bueno", b"otra cosa"])
 def test_npm_va_antes_pero_manda_la_suma_de_anthropic(almacen, tmp_path, dentro):
     publicar, versiones = almacen

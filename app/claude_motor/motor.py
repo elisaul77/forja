@@ -725,7 +725,8 @@ class Motor:
             self.aviso = None if self.versiones.actual else "No hay internet para bajar Claude Code."
             decir(f"No se pudo mirar si hay versión nueva: {error.__class__.__name__}")
             return
-        if v == self.versiones.actual or v in self.versiones.malas:
+        # Una versión que falló no se reintenta, salvo que no haya otra: entonces es mejor insistir.
+        if v == self.versiones.actual or (v in self.versiones.malas and self.versiones.actual):
             self.aviso = None
             return
 
@@ -740,7 +741,7 @@ class Motor:
             self.saludar(binario)
         except Exception as error:  # noqa: BLE001 - sin versión nueva se sigue con la que hay
             decir(f"La versión {v} no se pudo estrenar: {error.__class__.__name__}")
-            if not isinstance(error, OSError):
+            if not isinstance(error, OSError) and self.versiones.actual:
                 self.versiones.descartar(v)
             self.aviso = None if self.versiones.actual else "No se pudo instalar Claude Code. Se reintenta solo."
             return

@@ -336,5 +336,6 @@ def vaciar_charla() -> dict[str, bool]:
 
     claude_dentro.parar(claude_dentro._PararBody())
     claude_dentro.olvidar_sesion()
+    claude_dentro._vivos.clear()
     olvidar_todo()
     return {"ok": True}
