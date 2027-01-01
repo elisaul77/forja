@@ -9,11 +9,15 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Destacado
 
+- **Tus diseños cobran vida solos.** Si una pieza tiene posturas, como el T‑Rex que se cierra en un huevo, «Dar vida» va de una a otra, la hace caminar y te deja cogerla en cualquier momento.
+- **El agente te enseña su plan.** En la conversación ves los pasos que va a dar y cómo los va tachando.
 - **Mezcla las versiones de un diseño.** Tu pieza en el centro, sus versiones alrededor: arrastra el punto y se transforma delante de ti. Al soltar, Forja fabrica esa mezcla exacta y la guardas como versión nueva. Tecla K.
 - **Las variantes del agente salen en la conversación**, con su foto y en qué destaca cada una. Quédate con una o mézclalas.
 
 ### Added
 
+- «Que lo arregle el agente» y «Que el agente le dé vida»: Forja escribe el pedido con lo que ha visto (ADR 0063).
+- «Dar vida» avisa de las piezas que se atraviesan al pasar de una postura a otra.
 - El mapa de «Mezclar» se colorea solo: cuánto material lleva cada zona y dónde la pieza no sale, se parte o choca (ADR 0062).
 - Ejemplo «Jarrón de olas», pensado para probar «Mezclar».
 - «Pasear» recorre las versiones sin parar y «Grabar vídeo» lo guarda.
@@ -26,6 +30,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Fixed
 
+- Las piezas ya no salen volando en «Dar vida», ni aunque estén dibujadas unas dentro de otras.
+- Un conjunto con varias partes del mismo nombre (dientes, garras) ya puede tener articulaciones.
 - «3 variantes» y «Revisar» ya llegan al agente de Forja: escriben en la conversación de la pieza.
 - Una variante que no sale ya no deja una versión vacía.
 

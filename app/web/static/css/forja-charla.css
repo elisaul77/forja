@@ -31,6 +31,21 @@
 .fj-paso.es-en_marcha::before { background: var(--fj-accent); animation: fj-ascua 1.3s ease-in-out infinite; }
 .fj-paso__sale { color: var(--fj-ink-4); }
 .fj-paso__t { color: var(--fj-ink-3); font-variant-numeric: tabular-nums; }
+/* El plan del agente (ADR 0063): se queda a la vista mientras trabaja y se va tachando. */
+.fj-turno--plan { padding: var(--fj-space-3); border: 1px solid var(--fj-line, var(--fj-vidrio-borde)); border-radius: var(--fj-r-md); background: var(--fj-surface); font-size: var(--fj-text-sm); }
+.fj-turno--plan.es-vivo { position: sticky; top: 0; z-index: 2; box-shadow: var(--fj-shadow-md); }
+.fj-turno--plan header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--fj-space-3); padding-bottom: var(--fj-space-2); margin-bottom: var(--fj-space-2); background: linear-gradient(to right, var(--fj-run) calc(var(--van) * 100%), var(--fj-ink-5) 0) bottom / 100% 2px no-repeat; }
+.fj-turno--plan h3 { margin: 0; color: var(--fj-ink-1); font-size: inherit; font-weight: 600; }
+.fj-turno--plan header span { color: var(--fj-ink-3); font-variant-numeric: tabular-nums; }
+.fj-turno--plan ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fj-turno--plan li { position: relative; padding-left: 24px; color: var(--fj-ink-3); line-height: 1.35; }
+.fj-turno--plan li::before { content: ""; position: absolute; left: 1px; top: .1em; width: 13px; height: 13px; border: 1.5px solid var(--fj-ink-5); border-radius: 50%; box-sizing: border-box; }
+.fj-turno--plan li.es-hecho { color: var(--fj-ink-4); }
+.fj-turno--plan li.es-hecho::before { border-color: var(--fj-run); background: var(--fj-run); }
+.fj-turno--plan li.es-hecho::after { content: ""; position: absolute; left: 5.5px; top: .27em; width: 3px; height: 6px; border: solid var(--fj-surface); border-width: 0 1.5px 1.5px 0; transform: rotate(42deg); }
+.fj-turno--plan li.es-ahora { color: var(--fj-ink-1); font-weight: 500; }
+.fj-turno--plan li.es-ahora::before { border-color: var(--fj-accent); box-shadow: inset 0 0 0 2.5px var(--fj-surface), inset 0 0 0 8px var(--fj-accent); animation: fj-ascua 1.3s ease-in-out infinite; }
+@media (max-height: 560px) { .fj-turno--plan.es-vivo { position: static; } }
 .fj-pasos__mas { margin: 0 0 var(--fj-space-2) 20px; padding: 0; border: 0; background: none; color: var(--fj-ink-4); font: inherit; font-size: var(--fj-text-sm); cursor: pointer; text-decoration: underline; text-decoration-color: var(--fj-line-strong); text-underline-offset: 3px; }
 .fj-pasos__mas:hover { color: var(--fj-ink-1); }
 @keyframes fj-ascua { 50% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--fj-accent) 26%, transparent); } }
@@ -70,7 +85,7 @@
 [data-tono="aviso"] > .fj-charla__punto { background: var(--fj-warn); }
 
 @media (max-width: 900px) { :root.con-charla { --charla: 0px; } .fj-charla { width: min(100vw, 460px); z-index: 60; box-shadow: var(--fj-shadow-lg); } }
-@media (prefers-reduced-motion: reduce) { .fj-turno, .fj-paso::before, .fj-charla__punto { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .fj-turno, .fj-turno--plan li::before, .fj-paso::before, .fj-charla__punto { animation: none !important; } }
 
 /* ---------------- El Claude de Forja (ADR 0056) ---------------- */
 .fj-charla__form { position: relative; }

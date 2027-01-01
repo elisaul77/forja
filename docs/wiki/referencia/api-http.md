@@ -73,6 +73,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | Ruta | Token | Qué hace |
 |---|---|---|
 | `GET /documentos/{id}/ensamble` | no | Piezas, articulaciones y valores |
+| `GET .../ensamble/movimiento` | no | Cómo se mueve el conjunto según sus posturas: `{movimiento}` con cuerpos, articulaciones y posturas, o `null`. `?disposicion=` mide desde otra ([ADR 0063](../../decisions/0063-posturas-que-se-mueven.md)) |
 | `POST`, `DELETE /documentos/{id}/ensamble` | sí | Definir y quitar articulaciones |
 | `POST .../ensamble/pose` | sí | Aplicar una pose |
 | `GET .../ensamble/escenas`, `.../comprobar-posicion`, `.../captura-choque`; `POST .../comprobar-escena`, `.../comprobar-recorrido`, `.../barrido` | no | Comprobaciones de movimiento |
@@ -106,6 +107,7 @@ Las rutas REST que usan el visor web y el servidor MCP. Todas escuchan en el pue
 | `POST .../papelera`, `.../conservar`; `GET /papelera`; `POST /papelera/{id}/restaurar`; `DELETE /papelera/{id}` | sí | Papelera y borradores |
 | `GET\|POST /agente/presencia`; `GET /agente/senal` | no | Qué mira la persona (la publica el visor) |
 | `POST /agente/senal` | sí | Lo que el agente le señala a la persona |
+| `POST /agente/plan` | sí | `{pasos?, van, encargo?}`: el plan del encargo en marcha; lo tacha |
 | `GET\|POST /taller`; `DELETE /taller/{id}` | POST y DELETE sí | Memoria de taller |
 
 ### Diseñar para una cabeza o un objeto

@@ -116,6 +116,21 @@ def test_los_pasos_piden_clave_y_vaciar_solo_borra_esa_conversacion():
 
 
 # ------------------------------------------------------------ una conversación por diseño (ADR 0061)
+def test_el_plan_es_uno_por_encargo_y_se_va_tachando():
+    assert client.post("/agente/plan", headers=_cab(), json={"pasos": ["Cuerpo"]}).status_code == 409  # sin encargo no hay plan
+    clave = _pide("un dinosaurio que ande")
+    client.post("/agente/encargos/recoger", headers=_cab())
+    assert client.post("/agente/plan", json={"pasos": ["Cuerpo"]}).status_code == 401
+    assert client.post("/agente/plan", headers=_cab(), json={"van": 1}).status_code == 422
+    r = client.post("/agente/plan", headers=_cab(), json={"pasos": ["Cuerpo  y patas", " ", "Que ande"]})
+    assert r.json() == {"van": 0, "faltan": ["Cuerpo y patas", "Que ande"]}
+    assert client.post("/agente/plan", headers=_cab(), json={"van": 1, "encargo": clave}).json()["faltan"] == ["Que ande"]
+    planes = [e for e in _leer()["entradas"] if e["de"] == "plan"]
+    assert len(planes) == 1 and planes[0]["van"] == 1 and planes[0]["fin"] is None and planes[0]["encargo"] == clave
+    assert client.post("/agente/plan", headers=_cab(), json={"van": 9}).json() == {"van": 2, "faltan": []}
+    assert [e for e in _leer()["entradas"] if e["de"] == "plan"][0]["fin"]
+
+
 def _hilo(nombre: str) -> dict:
     return client.get("/agente/charla", params={"hilo": nombre}).json()
 

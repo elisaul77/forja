@@ -2,7 +2,7 @@
 // «A tu medida». Lo que pides, cada paso que da mientras lo da, lo que contesta y la pieza, ya dibujada.
 // Cada diseño tiene su conversación (ADR 0061): se ve la de lo que hay delante, y cambia con ello.
 import { esMano } from "./en-mano-core.js?v=20261208";
-import { DICE_MARCA, EN_BLANCO, decirEstado, decirIdea, enManos, enMarcha, hiloDe, huella, marcaDe, novedades, otras, reloj, tituloRama, turnos, ultimo } from "./charla-core.js?v=20261208";
+import { DICE_MARCA, EN_BLANCO, decirEstado, decirIdea, decirPlan, enManos, enMarcha, hiloDe, huella, marcaDe, novedades, otras, reloj, tituloRama, turnos, ultimo } from "./charla-core.js?v=20261208";
 import { retrato } from "./retrato.js?v=20261208";
 import { activarRama, listarRamas } from "./ramas.js?v=20261208";
 import { NIVELES, conQue, nombreModelo, queFalta } from "./claude-core.js?v=20261208";
@@ -178,6 +178,10 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
       if (muestra.length < u.pasos.length || todos) n.append(boton(todos ? "Ver menos" : u.pasos.length === 4 ? "Un paso antes" : `${u.pasos.length - 3} pasos antes`, "fj-pasos__mas", () => { if (todos) abiertos.delete(u.id); else abiertos.add(u.id); nodos.delete(u.id); pintarHilo(); }, { "aria-expanded": String(todos) }));
       l.append(...muestra.map(paso)); n.append(l); if (u.documento) n.append(tarjeta(u)); n.classList.toggle("es-vivo", vivo); return n;
     }
+    if (u.tipo === "plan") {
+      const n = el("section", "fj-turno fj-turno--plan", null, { "aria-label": "Lo que va a hacer" }); n.classList.toggle("es-vivo", u.vivo && u.van < u.pasos.length); const cab = el("header"); cab.append(el("h3", "", "El plan"), el("span", "", decirPlan(u))); const l = el("ol");
+      n.style.setProperty("--van", String(u.van / u.pasos.length)); l.append(...u.pasos.map((t, i) => { const e = i < u.van ? "hecho" : i === u.van && u.vivo ? "ahora" : "luego"; const li = el("li", `es-${e}`, t); if (e === "ahora") li.setAttribute("aria-current", "step"); return li; })); n.append(cab, l); return n;
+    }
     if (u.tipo === "enlace") {
       const n = el("p", "fj-turno fj-turno--enlace", u.sentido === "sigue" ? "Sigue en " : "Salió de "); n.append(boton(limpio(nombreDe(u.lleva)) || "otra pieza", "fj-charla__enlace", () => abrir(u.lleva), { "data-doc": u.lleva })); return n;
     }
@@ -191,7 +195,7 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
     for (const [id, x] of nodos) if (!vivos.has(id)) { x.nodo.remove(); nodos.delete(id); }
     let previo = null;
     for (const u of l) {
-      const firma = JSON.stringify(u.tipo === "pasos" ? [u.pasos.map((p) => [p.id, p.estado]), u.documento, u.version] : u.tipo === "variantes" ? [u.version, u.variantes.length] : u.tipo === "ideas" ? u.ideas.map((i) => [i.estado, i.documento, i.version, i.elegida, i.pasos.length, i.pasos.at(-1)?.estado]) : [u.texto, u.documento]); let x = nodos.get(u.id);
+      const firma = JSON.stringify(u.tipo === "pasos" ? [u.pasos.map((p) => [p.id, p.estado]), u.documento, u.version] : u.tipo === "plan" ? [u.pasos, u.van, u.vivo] : u.tipo === "variantes" ? [u.version, u.variantes.length] : u.tipo === "ideas" ? u.ideas.map((i) => [i.estado, i.documento, i.version, i.elegida, i.pasos.length, i.pasos.at(-1)?.estado]) : [u.texto, u.documento]); let x = nodos.get(u.id);
       if (x?.firma !== firma) { const nodo = pintarTurno(u); if (x) { nodo.style.animation = "none"; x.nodo.replaceWith(nodo); } x = { nodo, firma }; nodos.set(u.id, x); }
       const sitio = previo ? previo.nextSibling : hilo.firstChild; if (sitio !== x.nodo) hilo.insertBefore(x.nodo, sitio); previo = x.nodo;
     }

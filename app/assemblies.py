@@ -95,12 +95,16 @@ def _vector(value: Any) -> list[float]:
 
 
 def _named(shape: Any, entries: list[dict]) -> dict[str, Any]:
-    names = [entry["nombre"] for entry in entries]
-    solids.validar_nombres(names)  # duplicate names mean multi-solid components
+    """One shape per name. A name over several solids (the claws of a foot) is one
+    piece of several bodies and moves as a block (ADR-0063)."""
+    solids.validar_nombres(dict.fromkeys(entry["nombre"] for entry in entries))
     rows, uncertain = solids.solidos_por_indice(shape, entries)
     if uncertain:
         raise ValueError("nombres de sólidos inciertos; no se puede definir el ensamble")
-    return {name: solid for name, _, solid, _, _ in rows}
+    groups: dict[str, list[Any]] = {}
+    for name, _, solid, _, _ in rows:
+        groups.setdefault(name, []).append(solid)
+    return {name: kernel.agrupar(own) for name, own in groups.items()}
 
 
 def _reference(shape: Any, reference: dict) -> dict:

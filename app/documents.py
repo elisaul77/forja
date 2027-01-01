@@ -42,6 +42,7 @@ import mallas
 import materiales
 import eventos
 import medidas
+import movimiento
 import export as export_solidos
 import git_store
 import naming
@@ -787,6 +788,9 @@ def _ensayar_script(codigo: str, timeout: float, variables: dict[str, Any] | Non
     }
     if arreglos is not None:
         respuesta["disposiciones"] = arreglos["informe"]
+        se_mueve = movimiento.resumen(movimiento.deducir(arreglos, entradas))
+        if se_mueve:
+            respuesta["se_mueve"] = se_mueve
     if medida is not None:
         respuesta["desviacion"] = medida
     if documento_id is not None:
@@ -1228,7 +1232,9 @@ def _con_disposiciones(doc_id: str) -> dict[str, Any]:
     the script declares arrangements this geometry no longer has, or nothing at all."""
     informe = disposiciones.informe(doc_id, _files.get(doc_id))
     if informe is not None:
-        return {"disposiciones": informe}
+        # Con posturas, además, cómo se va a mover con «Dar vida» (ADR-0063).
+        se_mueve = movimiento.resumen(movimiento.del_documento(doc_id, _files.get(doc_id)))
+        return {"disposiciones": informe, **({"se_mueve": se_mueve} if se_mueve else {})}
     script = parametros.cargar(doc_id)["script"] or {}
     codigo = script.get("codigo")
     if codigo is None and "ruta" in script:

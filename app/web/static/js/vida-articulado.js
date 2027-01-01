@@ -25,7 +25,7 @@ export function articulable(piezas, declaradas) {
  * Une lo que dice el documento con las piezas que no nombra: esas se quedan con la vecina a la que
  * tocan. `declaradas`: `[{ a, b, tipo, origen, eje, limites }]`, `a` sujeta a `b`.
  */
-export function enlazar(piezas, declaradas, cerca) {
+export function enlazar(piezas, declaradas, cerca, { tronco: quiere } = {}) {
   const n = piezas.length; const padre = Int32Array.from({ length: n }, (_, i) => i);
   const raiz = (i) => { while (padre[i] !== i) i = padre[i] = padre[padre[i]]; return i; };
   const uniones = []; const oficios = piezas.map(() => "");
@@ -33,11 +33,12 @@ export function enlazar(piezas, declaradas, cerca) {
     if (raiz(a) === raiz(b)) return; padre[raiz(b)] = raiz(a);
     const r = Math.max(2, Math.min(piezas[a].forma.talla, piezas[b].forma.talla) * 0.08);
     uniones.push(tipo === "fijo" ? { a, b, tipo: "fundida", declarada: "fijo", min: 0, toca: 0, sinChoque: true }
-      : { a, b, tipo: "libre", declarada: tipo, c: [...d.origen], eje: unidad(d.eje), limites: d.limites ?? [-Infinity, Infinity], r, largo: r * 4, holgura: 0, min: 0, toca: 0, sinChoque: true });
+      : { a, b, id: d.id, tipo: "libre", declarada: tipo, c: [...d.origen], eje: unidad(d.eje), limites: d.limites ?? [-Infinity, Infinity], r, largo: r * 4, holgura: 0, min: 0, toca: 0, sinChoque: true });
   };
   for (const d of declaradas) poner(d.a, d.b, d.tipo, d);
   const cuenta = new Map(); for (let i = 0; i < n; i++) cuenta.set(raiz(i), (cuenta.get(raiz(i)) ?? 0) + piezas[i].volumen);
   let tronco = declaradas.length ? raiz(declaradas[0].a) : 0; for (const d of declaradas) if (cuenta.get(raiz(d.a)) > cuenta.get(raiz(tronco))) tronco = raiz(d.a);
+  if (quiere !== undefined) tronco = quiere;
   if (declaradas.length < n - 1) {
     // Lo que el documento no nombra: primero lo que se toca mucho, y lo que no toca a nadie se queda donde está.
     const fuerza = { fundida: 0, pegada: 1, apretada: 1, libre: 2, rotula: 2, roce: 3 };
@@ -48,7 +49,7 @@ export function enlazar(piezas, declaradas, cerca) {
     }
     for (let i = 0; i < n; i++) poner(tronco, i, "fijo");
   }
-  return { uniones, oficios, tronco: raiz(tronco) === tronco ? tronco : raiz(tronco) };
+  return { uniones, oficios, tronco: quiere ?? raiz(tronco) };
 }
 
 /** Resuelve `A x = b` con `A` simétrica y positiva ya factorizada (Cholesky, triángulo inferior). */
@@ -124,8 +125,8 @@ export class Articulado extends Mundo {
     if (sube > 0) for (const c of this.cuerpos) c.x[2] += sube;
   }
 
-  /** La altura del punto más bajo. */
-  _bajo() {
+  /** La altura del punto más bajo; si no asoma por debajo del suelo, solo se busca con `todo`. */
+  _bajo(todo = false) {
     const orden = []; const m = [0, 0, 0];
     this.piezas.forEach((p, i) => {
       const c = this.cuerpos[this.cuerpoDe[i]]; const g = p.caja; c.aMundo([(g[0] + g[3]) / 2, (g[1] + g[4]) / 2, (g[2] + g[5]) / 2], m);
@@ -133,7 +134,7 @@ export class Articulado extends Mundo {
     });
     orden.sort((x, y) => x[0] - y[0]); let bajo = Infinity;
     for (const [z, i] of orden) {
-      if (z >= bajo || z >= this.zSuelo) break; const c = this.cuerpos[this.cuerpoDe[i]]; const { puntos } = this.piezas[i]; const [a, b, d] = [c.R[6], c.R[7], c.R[8]]; const o = c.x[2] - a * c.c[0] - b * c.c[1] - d * c.c[2];
+      if (z >= bajo || (!todo && z >= this.zSuelo)) break; const c = this.cuerpos[this.cuerpoDe[i]]; const { puntos } = this.piezas[i]; const [a, b, d] = [c.R[6], c.R[7], c.R[8]]; const o = c.x[2] - a * c.c[0] - b * c.c[1] - d * c.c[2];
       for (let k = 0; k < puntos.length; k += 3) { const h = a * puntos[k] + b * puntos[k + 1] + d * puntos[k + 2] + o; if (h < bajo) bajo = h; }
     }
     return bajo;

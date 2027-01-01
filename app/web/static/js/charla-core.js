@@ -18,13 +18,15 @@ export function turnos(entradas) {
       u.pasos.push(e);
       if (e.documento_id && HACE.has(e.herramienta) && e.estado === "hecho") { u.documento = e.documento_id; u.version = e.fin ?? e.t; u.sobre = e.sobre ?? u.sobre; }
       if (e.variantes?.length && e.documento_id) l.push({ tipo: "variantes", id: `v-${e.id}`, de: e.documento_id, version: e.fin ?? e.t, variantes: e.variantes, documento: null }); // ADR 0062
+    } else if (e.de === "plan") { // ADR 0063: lo que va a hacer, tachándose
+      if (!ideas.has(e.encargo)) l.push({ tipo: "plan", id: e.id, pasos: e.pasos, van: e.van, vivo: entradas.some((x) => x.id === e.encargo && x.estado === "en_ello"), documento: null });
     } else if (e.de === "enlace") l.push({ tipo: "enlace", id: e.id, sentido: e.sentido, documento: null, lleva: e.documento_id });
     else l.push({ tipo: e.de === "agente" ? "agente" : "persona", id: e.id, ...e, documento: e.de === "agente" ? e.documento_id : null, version: e.t });
   }
   // La misma pieza no se enseña dos veces seguidas: la tarjeta va con lo último que se dijo de ella.
   let visto = null;
   for (let i = l.length - 1; i >= 0; i--) {
-    if (l[i].tipo === "persona" || l[i].tipo === "ideas") { visto = null; continue; }
+    if (l[i].tipo === "persona" || l[i].tipo === "ideas") { visto = null; continue; } if (l[i].tipo === "plan") continue;
     if (l[i].documento && l[i].documento === visto) l[i].documento = null; else if (l[i].documento) visto = l[i].documento;
   }
   return l;
@@ -37,6 +39,8 @@ export function tituloRama(rama) {
 /** Las herramientas que cambian la pieza. */
 export const HACE = new Set(["ejecutar_script", "parametros", "restaurar", "abrir_archivo"]);
 
+/** Cómo va un plan: «2 de 5», «Hecho» o dónde se quedó. */
+export const decirPlan = ({ pasos, van, vivo }) => (van >= pasos.length ? "Hecho" : vivo ? `${van} de ${pasos.length}` : `Se quedó en ${van} de ${pasos.length}`);
 export const enMarcha = (u) => u.pasos.some((p) => p.estado === "en_marcha");
 /** Cuánto se ha tardado: «0:42», «2:05». */
 export const reloj = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;

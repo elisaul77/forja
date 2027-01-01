@@ -540,9 +540,28 @@ export class Mundo {
     this.golpes.length = 0;
     for (const par of this.pares.values()) { par.antes = par.fuerza ? par.donde : null; par.fuerza = 0; }
     this._candidatos(dt);
-    const h = dt / pasos;
-    for (let s = 0; s < pasos; s++) this._paso(h);
+    const h = dt / pasos; let e = this._energia();
+    for (let s = 0; s < pasos; s++) { this._paso(h); e = this._contener(e); }
     this.reloj += dt;
+  }
+
+  /** Lo que se mueve un cuerpo: ½mv² + ½ω·Jω. */
+  _brio(c) {
+    const { R, J, w } = c; const a = R[0] * w[0] + R[3] * w[1] + R[6] * w[2]; const b = R[1] * w[0] + R[4] * w[1] + R[7] * w[2]; const d = R[2] * w[0] + R[5] * w[1] + R[8] * w[2];
+    return 0.5 * (c.masa * punto(c.v, c.v) + a * (J[0] * a + J[1] * b + J[2] * d) + b * (J[3] * a + J[4] * b + J[5] * d) + d * (J[6] * a + J[7] * b + J[8] * d));
+  }
+  /** Lo que llevan encima los cuerpos sueltos: lo que se mueven y lo que les queda por caer. */
+  _energia() { let e = 0; const g = G * this.gravedad; for (const c of this.cuerpos) if (!c.fijo) e += this._brio(c) + c.masa * g * (c.x[2] - this.zSuelo); return e; }
+  /**
+   * Si nadie empuja, nada puede ganar fuerza: lo que salga de más es del cálculo (piezas dibujadas unas
+   * dentro de otras que se quieren separar) y se quita antes de que las lance (ADR 0063).
+   */
+  _contener(antes) {
+    const ahora = this._energia(); if (this.mano || this.motores.size || ahora <= antes) return ahora;
+    let mueve = 0; for (const c of this.cuerpos) if (!c.fijo) mueve += this._brio(c);
+    const k = mueve > 0 ? Math.sqrt(Math.max(0, mueve - (ahora - antes)) / mueve) : 0;
+    for (const c of this.cuerpos) if (!c.fijo) for (let i = 0; i < 3; i++) { c.v[i] *= k; c.w[i] *= k; }
+    return Math.min(antes, this._energia());
   }
 
   _paso(h) {

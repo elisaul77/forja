@@ -141,7 +141,7 @@ def crear_servidor() -> MCPServer:
     for name in ("ponerse_al_dia", "vista_usuario", "mostrar_al_usuario", "esperar_indicacion",
                  "resistencia", "montaje", "ejemplo", "taller", "verificar_requisitos",
                  "revisar_impresion", "variantes", "rasgos_malla", "comparar_con_referencia",
-                 "cabeza", "probar_en_cabeza", "probar_con_objeto", "responder_encargo"):
+                 "cabeza", "probar_en_cabeza", "probar_con_objeto", "responder_encargo", "plan"):
         herramienta(name=name)(getattr(tools, name))
     return servidor
 

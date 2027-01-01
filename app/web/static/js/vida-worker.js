@@ -1,8 +1,10 @@
 // Forja — dar vida a un conjunto (ADR 0051): el mundo, fuera del hilo que dibuja. Reparte la
 // preparación entre ayudantes, entiende las uniones y avanza un paso por cada imagen que se pide.
 import { cajasCerca, partes, revivir } from "./vida-malla.js?v=20261208";
-import { Mundo, conDeclaradas, entender, revisar } from "./vida-core.js?v=20261208";
+import { nombreHumano } from "./mover-core.js?v=20261208";
+import { Mundo, conDeclaradas, entender, oficio, revisar } from "./vida-core.js?v=20261208";
 import { Articulado, articulable, enlazar, revisarArticulado } from "./vida-articulado.js?v=20261208";
+import { Animado, articularSolo, dichasDe, revisarPosturas, unionesDe } from "./vida-posturas.js?v=20261208";
 
 const TOPE_PIEZAS = 260;
 let mundo; let piezas; let declaradas = []; let plan = null;
@@ -33,15 +35,15 @@ class Cuadrilla {
   cerrar() { for (const w of this.gente) w.terminate(); }
 }
 
-async function montar({ piezas: entran, declaradas: dichas, nucleos }) {
+async function montar({ piezas: entran, declaradas: dichas, movimiento = null, nucleos }) {
   // 1. Partes: una malla sola puede traer todos los eslabones de una cadena.
   const trozos = [];
   entran.forEach((p, i) => {
     const lista = partes(p.pos);
-    lista.forEach((t, k) => trozos.push({ pieza: i, nombre: lista.length === 1 ? p.nombre : `${p.nombre || "parte"} ${k + 1}`, tri: lista.length === 1 ? null : Uint32Array.from(t), n: t.length }));
+    lista.forEach((t, k) => trozos.push({ pieza: i, grupo: p.nombre, nombre: lista.length === 1 ? p.nombre : `${p.nombre || "parte"} ${k + 1}`, tri: lista.length === 1 ? null : Uint32Array.from(t), n: t.length }));
   });
   if (trozos.length > TOPE_PIEZAS) { postMessage({ tipo: "imposible", texto: `Son ${trozos.length} piezas: demasiadas para moverlas a la vez. Oculta algunas en el panel Piezas.` }); return; }
-  const caras = articulable(entran, dichas); // por sus articulaciones se mueve de verdad lo que haga falta: hay que ver todos los choques
+  const caras = Boolean(movimiento) || articulable(entran, dichas) || entran.some((p) => oficio(p.nombre) === "eje"); // por sus articulaciones se mueve de verdad lo que haga falta: hay que ver todos los choques
   // 2. Cada una por su lado, las grandes primero.
   const cuadrilla = new Cuadrilla(Math.max(1, Math.min(nucleos, trozos.length)));
   let hechas = 0; const orden = trozos.map((_, i) => i).sort((a, b) => trozos[b].n - trozos[a].n); const datos = new Array(trozos.length);
@@ -65,28 +67,42 @@ async function montar({ piezas: entran, declaradas: dichas, nucleos }) {
       return revivir({ nombre: trozos[i].nombre, volumen: d.volumen, centro: d.centro, inercia: d.inercia, caja: d.caja, puntos: d.puntos, racimos: d.racimos, cilindros: d.cilindros, bolas: d.bolas, forma: r.forma });
     }));
     const NADA = { i: [], d: [] }; const junto = (a, b) => cerca.get(a * 65536 + b) ?? NADA;
-    declaradas = dichas.map((d) => ({ ...d, a: piezas.findIndex((p) => p.nombre === d.padre), b: piezas.findIndex((p) => p.nombre === d.hijo) })).filter((d) => d.a >= 0 && d.b >= 0);
-    if (articulable(piezas, declaradas)) { const visto = enlazar(piezas, declaradas, junto); crear = () => new Articulado(piezas, visto, junto); }
-    else { const visto = conDeclaradas(entender(piezas, junto), declaradas, piezas); crear = () => { for (const u of visto.uniones) delete u.k; return new Mundo(piezas, visto); }; }
+    const grupos = valen.map((i) => trozos[i].grupo); let hecho = null;
+    if (movimiento) { // lo dicen sus posturas (ADR 0063)
+      const d = unionesDe(movimiento, grupos); if (d.uniones.some((u) => u.tipo !== "fijo")) { const visto = enlazar(piezas, d.uniones, junto, { tronco: d.tronco }); hecho = () => new Animado(piezas, visto, junto, movimiento.posturas); }
+    }
+    if (!hecho) { // lo definió el documento (ADR 0060)
+      declaradas = dichasDe(dichas, grupos);
+      if (articulable(piezas, declaradas)) { const visto = enlazar(piezas, declaradas, junto); hecho = () => new Articulado(piezas, visto, junto); }
+    }
+    if (!hecho) { // lo dicen sus pasadores o, si no, lo que se toca (ADR 0051)
+      const { visto, articulado } = declaradas.length ? { visto: conDeclaradas(entender(piezas, junto), declaradas, piezas) } : articularSolo(piezas, junto);
+      hecho = articulado ? () => new Articulado(piezas, articulado, junto) : () => { for (const u of visto.uniones) delete u.k; return new Mundo(piezas, visto); };
+    }
+    crear = hecho;
     mundo = crear();
     postMessage({
       tipo: "lista", partes: valen.map((i, k) => ({ pieza: trozos[i].pieza, tri: trozos[i].tri, nombre: piezas[k].nombre, talla: piezas[k].forma.talla, caja: piezas[k].caja, centro: piezas[k].centro })),
       avisos: avisos(), talla: mundo.talla, caja: mundo.caja, suelo: mundo.zSuelo, ...estado(),
+      ...(mundo.posturas ? { posturas: mundo.posturas.map((p) => p.nombre), parejas: mundo.parejas, alcance: mundo.alcance(), dura: mundo.dura } : {}),
     });
   } finally { cuadrilla.cerrar(); }
-  if (mundo?.articulado) await buscarPlan();
+  if (mundo?.posturas) await repasarPosturas(); else if (mundo?.articulado) await buscarPlan();
 }
 const avisos = () => (mundo.articulado ? revisarArticulado(mundo) : revisar(piezas, mundo.uniones, mundo));
 
-/** Calcula cómo se despliega el conjunto sin dejar de atender a la página. */
+/** Trabaja a ratos en algo largo, sin dejar de atender a la página. */
+async function aRatos(tarea, rato = 20) {
+  const turno = new MessageChannel(); const ceder = () => new Promise((ok) => { turno.port1.onmessage = ok; turno.port2.postMessage(0); }); let t = performance.now();
+  for (;;) { const { done, value } = tarea.next(); if (done) { turno.port1.close(); return value; } if (performance.now() - t > rato) { await ceder(); t = performance.now(); } }
+}
+/** Calcula cómo se despliega el conjunto. */
 async function buscarPlan() {
-  const turno = new MessageChannel(); const ceder = () => new Promise((ok) => { turno.port1.onmessage = ok; turno.port2.postMessage(0); });
-  const pasos = crear().planear(); let t = performance.now();
-  for (;;) {
-    const { done, value } = pasos.next(); if (done) { plan = value; break; }
-    if (performance.now() - t > 20) { await ceder(); t = performance.now(); }
-  }
-  turno.port1.close(); mundo.plan = plan; if (plan) postMessage({ tipo: "plan", dura: mundo.dura, caja: plan.caja, avance: plan.avance, mueven: plan.metas.filter(Number.isFinite).length, avisos: avisos() });
+  plan = await aRatos(crear().planear()); mundo.plan = plan; if (plan) postMessage({ tipo: "plan", dura: mundo.dura, caja: plan.caja, avance: plan.avance, mueven: plan.metas.filter(Number.isFinite).length, avisos: avisos() });
+}
+/** Recorre los caminos entre posturas y cuenta lo que se atraviesa. */
+async function repasarPosturas() {
+  const choques = await aRatos(mundo.repasar(), 7); postMessage({ tipo: "avisos", avisos: [...revisarPosturas(mundo, choques, nombreHumano), ...avisos()].slice(0, 6) });
 }
 
 /** Cómo está montado ahora: cambia al soltar o fijar piezas. */
@@ -115,7 +131,7 @@ const encargos = {
     const sal = poses ?? new Float32Array(piezas.length * 7); mundo.poses(sal);
     const marchas = mundo.marchas(1 - Math.exp(-dt / 0.35)); const c = mundo.contactos();
     let atasco = null; for (const [u, m] of mundo.motores) if (m.atasco > 0.5) { const p = mundo.lista.filter((x) => x.fuerza).sort((x, y) => y.fuerza - x.fuerza)[0]; atasco = { a: u.a, b: u.b, con: p ? [p.i, p.j] : null, donde: p?.donde ?? null }; }
-    postMessage({ tipo: "cuadro", poses: sal, marchas, contactos: c, resortes: mundo.resortes(), tension: mundo.mano?.tension ?? 0, bloqueada: Boolean(mundo.mano?.c.fijo), atasco, inquieto: mundo.inquieto(), despliegue: plan ? mundo.despliegue() : null, sigue: mundo.guia?.meta ?? null, tarda }, [sal.buffer, marchas.buffer]);
+    postMessage({ tipo: "cuadro", poses: sal, marchas, contactos: c, resortes: mundo.resortes(), tension: mundo.mano?.tension ?? 0, bloqueada: Boolean(mundo.mano?.c.fijo), atasco, inquieto: mundo.inquieto(), despliegue: plan ? mundo.despliegue() : null, sigue: mundo.guia?.meta ?? null, posturas: mundo.comoVa?.() ?? null, tarda }, [sal.buffer, marchas.buffer]);
   },
   agarrar({ pieza, punto }) { mundo.agarrar(pieza, punto); },
   soltar() { mundo?.soltar(); },
@@ -125,10 +141,14 @@ const encargos = {
   ritmo({ factor }) { for (const m of mundo.motores.values()) { m.velocidad = factor * Math.sign(m.velocidad || 1); m.atasco = 0; } contar(); },
   invertir() { for (const m of mundo.motores.values()) { m.velocidad = -m.velocidad; m.rampa = 0; m.atasco = 0; } contar(); },
   pararMotores() { mundo.motores.clear(); contar(); },
-  gravedad({ si }) { mundo.gravedad = si ? 1 : 0; contar(); },
+  gravedad({ si }) { mundo.parar?.(); mundo.gravedad = si ? 1 : 0; contar(); },
   fijar({ pieza, si }) { mundo.fijar(pieza, si); contar(); },
   /** Despliega o recoge el conjunto: solo hasta `meta`, o donde marca la barra (`en`). */
   desplegar({ meta, en }) { if (!plan) return; mundo.gravedad = 0; mundo.desplegar({ meta, en }); contar(); },
+  /** Ir a una postura, enseñarlas todas o alternar los dos pasos de una pareja (ADR 0063). */
+  posar({ i }) { if (!mundo?.posturas) return; const habia = mundo.gravedad; mundo.solo(false); mundo.irA(i); if (habia) contar(); },
+  solo({ si }) { if (!mundo?.posturas) return; if (si) { mundo.gravedad = 0; mundo.solo(true); contar(); } else mundo.parar(); },
+  alternar({ p }) { if (!mundo?.posturas) return; mundo.gravedad = 0; mundo.alternar(p); contar(); },
   rehacer() { const g = mundo.gravedad; mundo = crear(); mundo.plan = plan; mundo.gravedad = g; contar(); },
 };
 addEventListener("message", ({ data }) => encargos[data.tipo](data));

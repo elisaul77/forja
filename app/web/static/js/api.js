@@ -183,6 +183,13 @@ export async function obtenerMallaConRevision(id, { signal, disposicion = null }
   return { buffer: await resp.arrayBuffer(), revision };
 }
 
+/** Cómo se mueve un conjunto según sus propias posturas, vistas desde la que hay en pantalla (ADR 0063), o null. */
+export async function obtenerMovimiento(id, { disposicion = null } = {}) {
+  const resp = await fetch(`${BASE}/documentos/${encodeURIComponent(id)}/ensamble/movimiento${disposicion ? `?disposicion=${encodeURIComponent(disposicion)}` : ""}`, { cache: "no-store" });
+  if (!resp.ok) throw await parseError(resp);
+  return (await resp.json()).movimiento;
+}
+
 /** Sube un archivo STEP/STL nuevo; devuelve la ficha completa creada. */
 export async function subirDocumento(file) {
   const datos = new FormData();

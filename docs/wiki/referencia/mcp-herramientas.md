@@ -9,7 +9,7 @@ fuentes: mcp_server/server.py, mcp_server/tools.py, tests/test_mcp_http.py
 
 ## Qué es
 
-El servidor MCP de Forja expone 51 herramientas en `/mcp` (transporte HTTP, ver [ADR 0008](../../decisions/0008-mcp-http-transport.md)). Esta tabla se genera a partir de las firmas y los docstrings de `mcp_server/tools.py`; el conjunto de nombres debe coincidir con el registrado en `mcp_server/server.py` y con el que fija `tests/test_mcp_http.py`, y `tests/web/wiki.test.mjs` lo comprueba.
+El servidor MCP de Forja expone 52 herramientas en `/mcp` (transporte HTTP, ver [ADR 0008](../../decisions/0008-mcp-http-transport.md)). Esta tabla se genera a partir de las firmas y los docstrings de `mcp_server/tools.py`; el conjunto de nombres debe coincidir con el registrado en `mcp_server/server.py` y con el que fija `tests/test_mcp_http.py`, y `tests/web/wiki.test.mjs` lo comprueba.
 
 ## Contrato
 
@@ -68,6 +68,7 @@ La primera columna son los nombres exactos. Los parámetros llevan su valor por 
 | `probar_en_cabeza` | `id`, `sitio='puesto'`, `mensaje=None` | `dict` | Le pone la pieza a la persona, en el ordenador y en el teléfono, y dice si aprieta, si entra y si deja ver. |
 | `probar_con_objeto` | `id`, `objeto_id=None`, `uso='mesa'`, `mensaje=None` | `dict` | Pone la pieza junto al objeto escaneado, la enseña y comprueba si choca, si se quita, si sujeta y si vuelca. |
 | `responder_encargo` | `encargo`, `mensaje`, `id=None`, `hecho=True` | `dict` | Contesta a un encargo de `esperar_indicacion` donde la persona lo pidió. |
+| `plan` | `pasos=None`, `van=0` | `dict` | Enseña a la persona lo que vas a hacer, paso a paso, y lo tacha según avanzas ([ADR 0063](../../decisions/0063-posturas-que-se-mueven.md)). |
 
 ## Límites
 

@@ -714,8 +714,15 @@ def ensamble(
     `aviso` aparece solo si definir, posar o quitar no cambio nada (la pose o
     las articulaciones ya eran esas, o no habia articulaciones que quitar).
 
+    - Casi nunca hace falta definirlas: si el script da posturas en
+      `disposiciones` (las mismas piezas, cada parte girando sobre un eje de
+      la que la sujeta), «Dar vida» saca de ahi las articulaciones y va de una
+      postura a otra. La lectura lo cuenta en `se_mueve`: `{articulaciones,
+      posturas, uniones, fuera?, aviso?}`.
+
     - Sin argumentos (leer): `{id, piezas, articulaciones, valores,
-      obsoleto}`. `piezas` son los solidos CON NOMBRE del documento;
+      obsoleto[, se_mueve]}`. `piezas` son los solidos CON NOMBRE del documento
+      (uno de varios cuerpos, como unas garras, se mueve en bloque);
       `obsoleto: true` avisa que la geometria cambio desde que se definio el
       ensamble (posar fallaria; redefine las articulaciones).
     - `articulaciones=[{...}]` (definir): de 1 a 60 articulaciones `{id,
@@ -1084,6 +1091,17 @@ def probar_con_objeto(id: str, objeto_id: str | None = None, uso: Literal["mesa"
         resultado = {"soporte": base - o.hueco(0.6)}
     Requiere token."""
     return client.probar_con_objeto(id, objeto_id, uso, mensaje)
+
+
+def plan(pasos: list[str] | None = None, van: int = 0) -> dict[str, Any]:
+    """Tu lista de tareas, a la vista de la persona. Con un encargo de varios
+    pasos, llamala nada mas empezar con `pasos` (de 3 a 7, en su idioma,
+    cortos y sin tecnicismos: «Cuerpo y patas», «Que se siente y se levante»)
+    y despues de cada uno con `van`: cuantos estan HECHOS y comprobados.
+    Si cambia lo que hay que hacer, manda `pasos` otra vez. Devuelve `faltan`:
+    no des el encargo por acabado mientras quede algo; si algo no va a salir,
+    quitalo de la lista y dilo. Para un cambio pequeño no hace falta."""
+    return client.plan(pasos, van)
 
 
 def responder_encargo(encargo: str, mensaje: str, id: str | None = None, hecho: bool = True) -> dict[str, Any]:

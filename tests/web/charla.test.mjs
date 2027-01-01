@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 const V = "?v=20261208"; const J = "../../app/web/static/js/";
-const { EN_BLANCO, decirEstado, hiloDe, huella, marcaDe, novedades, otras, reloj, resumen, tituloRama, turnos, ultimo } = await import(`${J}charla-core.js${V}`);
+const { EN_BLANCO, decirEstado, decirPlan, hiloDe, huella, marcaDe, novedades, otras, reloj, resumen, tituloRama, turnos, ultimo } = await import(`${J}charla-core.js${V}`);
 const { corriente } = await import(`${J}corriente.js${V}`);
 
 const persona = (id, texto) => ({ id, de: "persona", texto, estado: "en_ello", t: 0 });
@@ -79,4 +79,10 @@ test("las variantes del agente salen en la conversación para elegir una (ADR 00
   const l = turnos([persona("a", "tres variantes"), paso("b", "variantes", { documento_id: "d", variantes }), { id: "c", de: "agente", texto: "Elige", t: 20 }]);
   assert.deepEqual(l.map((u) => u.tipo), ["persona", "pasos", "variantes", "agente"]); assert.equal(l[2].de, "d"); assert.equal(l[2].variantes.length, 2);
   assert.deepEqual(["variante-alas-grandes", "main", "idea-2"].map(tituloRama), ["Alas grandes", "La principal", "2"]);
+});
+
+test("el plan del agente es un turno propio, se tacha y dice la verdad si se queda a medias", () => {
+  const plan = { id: "p", de: "plan", encargo: "a", pasos: ["cuerpo", "patas", "comprobar"], van: 1, t: 1 };
+  const [, u] = turnos([persona("a", "un dragón"), plan]); assert.equal(u.tipo, "plan"); assert.equal(decirPlan(u), "1 de 3");
+  const [, v] = turnos([{ ...persona("a", "un dragón"), estado: "hecho" }, plan]); assert.equal(decirPlan(v), "Se quedó en 1 de 3"); assert.equal(decirPlan({ ...v, van: 3 }), "Hecho");
 });

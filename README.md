@@ -9,7 +9,7 @@ Sólidos exactos con medidas, en tu propio equipo.
 
 [![Versión](https://img.shields.io/github/v/release/elisaul77/forja?label=versi%C3%B3n&color=f26b21)](https://github.com/elisaul77/forja/releases)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-f26b21.svg)](LICENSE)
-[![Herramientas MCP](https://img.shields.io/badge/MCP-51%20herramientas-6f42c1.svg)](docs/wiki/referencia/mcp-herramientas.md)
+[![Herramientas MCP](https://img.shields.io/badge/MCP-52%20herramientas-6f42c1.svg)](docs/wiki/referencia/mcp-herramientas.md)
 [![Geometría](https://img.shields.io/badge/geometr%C3%ADa-build123d%20%2F%20OpenCascade-3776AB.svg)](https://github.com/gumyr/build123d)
 [![Docker](https://img.shields.io/badge/se%20instala%20con-Docker-2496ED.svg?logo=docker&logoColor=white)](#-instálala-en-tres-pasos)
 
@@ -48,7 +48,7 @@ Los cálculos de resistencia son orientativos: sirven para comparar y encontrar 
 
 - **Forja trae su propio Claude.** Le prestas la sesión de tu equipo o conectas tu cuenta desde la página, y le escribes. Ves lo que piensa, el guion y la pieza cambiando, y puedes pararlo cuando quieras.
 - **¿No sabes cuál quieres?** Pídele **3 ideas** y quédate con una.
-- **¿Ya usas tu agente?** Conéctalo por MCP: tiene 51 herramientas para construir, medir y comprobar. [Cómo se conecta](docs/wiki/guia/conectar-agente.md).
+- **¿Ya usas tu agente?** Conéctalo por MCP: tiene 52 herramientas para construir, medir y comprobar. [Cómo se conecta](docs/wiki/guia/conectar-agente.md).
 
 <img src="docs/img/f1.webp" width="500" alt="Un Fórmula 1 a escala 1:10"><br>
 <sub>Un F1 a escala 1:10, diseñado por un agente.</sub>

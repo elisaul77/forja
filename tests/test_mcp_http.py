@@ -59,7 +59,7 @@ _TOOLS = {
     "preparar_candidato", "candidato_diseno", "trabajo_diseno", "exportar_diseno", "referencia_visual",
     "ponerse_al_dia", "vista_usuario", "mostrar_al_usuario", "esperar_indicacion", "resistencia",
     "montaje", "ejemplo", "taller", "verificar_requisitos", "revisar_impresion", "variantes",
-    "rasgos_malla", "comparar_con_referencia", "cabeza", "probar_en_cabeza", "probar_con_objeto", "responder_encargo",  # colaboracion
+    "rasgos_malla", "comparar_con_referencia", "cabeza", "probar_en_cabeza", "probar_con_objeto", "responder_encargo", "plan",  # colaboracion
 }
 
 

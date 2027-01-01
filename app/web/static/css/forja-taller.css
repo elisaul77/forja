@@ -177,6 +177,15 @@ body { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiase
 .fj-vida__lado ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .fj-vida__avisos button { width: 100%; padding: var(--fj-space-2); border: 0; border-radius: var(--fj-r-sm); background: var(--fj-vidrio); color: var(--fj-ink-2); font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
 .fj-vida__avisos button:hover { background: var(--fj-surface); color: var(--fj-ink-1); }
+.fj-vida__avisos .fj-vida__pide { width: auto; margin-top: var(--fj-space-2); padding: var(--fj-space-2) var(--fj-space-3); background: var(--fj-accent-soft); color: var(--fj-accent); font-weight: 600; }
+.fj-vida__avisos .fj-vida__ver { display: none; }
+/* Posturas (ADR 0063): una tira que cabe entera en el teléfono arrastrándola. */
+.fj-vida__posturas { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.fj-vida__posturas:focus { outline: none; }
+.fj-vida__posturas .fj-btn { height: 34px; background: var(--fj-vidrio); border-color: var(--fj-vidrio-borde); white-space: nowrap; }
+.fj-vida__posturas .fj-btn[aria-pressed="true"] { background: var(--fj-accent-soft); border-color: var(--fj-accent); color: var(--fj-ink-1); }
+.fj-vida__posturas .fj-btn.es-camino { border-style: dashed; }
+.fj-vida__posturas .fj-btn.fj-prueba__acepta { background: var(--fj-accent); border-color: transparent; color: var(--fj-on-accent, #1a0f08); font-weight: 600; }
 .fj-vida__marchas dl { display: grid; gap: var(--fj-space-1); margin: 0; }
 .fj-vida__marchas dl > div { display: flex; justify-content: space-between; gap: var(--fj-space-3); }
 .fj-vida__marchas dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -184,6 +193,12 @@ body { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiase
 @container fjvp (max-width: 700px) {
   .fj-vida__lado { left: var(--fj-space-3); right: var(--fj-space-3); width: auto; max-height: 24vh; }
   .fj-vida__marchas { display: none; }
+  .fj-vida__avisos .fj-vida__ver { display: block; width: auto; padding: var(--fj-space-2) var(--fj-space-3); min-height: 40px; }
+  .fj-vida__ver + h3 { display: none; }
+  .fj-vida__avisos:has(.fj-vida__ver):not(.es-abierta) > :not(.fj-vida__ver) { display: none; }
+  .fj-vida__avisos.es-abierta ul { margin-top: 2px; }
+  .fj-vida__posturas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--fj-space-3)); padding: 0 var(--fj-space-3); }
+  .fj-vida__posturas .fj-btn { flex: none; height: 40px; }
 }
 @keyframes fj-asomar { from { opacity: 0; transform: translateY(14px); } }
 

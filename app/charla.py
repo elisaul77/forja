@@ -537,6 +537,36 @@ def anotar_paso(body: _PasoBody) -> dict[str, Any]:
         return respuesta
 
 
+class _PlanBody(BaseModel):
+    pasos: list[str] | None = Field(default=None, min_length=1, max_length=12)
+    van: int = Field(default=0, ge=0, le=12)
+    encargo: str | None = Field(default=None, max_length=12, pattern=r"^[0-9a-f]{12}$")
+
+
+@router.post("/agente/plan", dependencies=[Depends(auth.requiere_token)])
+def anotar_plan(body: _PlanBody) -> dict[str, Any]:
+    """La lista de lo que va a hacer el agente y por dónde va (ADR 0063): una por encargo, siempre la misma."""
+    with _lock:
+        encargo = next((e for e in reversed(_todas()) if e["id"] == body.encargo and e["de"] in ("persona", "idea")), None) if body.encargo else _en_ello()
+        if encargo is None:
+            raise HTTPException(409, "no hay ningún encargo en marcha: el plan va con lo que pide la persona")
+        sigue_vivo()
+        suyo = next((e for e in reversed(_todas()) if e["de"] == "plan" and e["encargo"] == encargo["id"]), None)
+        pasos = [" ".join(p.split())[:90] for p in body.pasos or [] if p.strip()]
+        if suyo is None:
+            if not pasos:
+                raise HTTPException(422, "el primer plan necesita pasos")
+            suyo = {"id": uuid.uuid4().hex[:12], "de": "plan", "encargo": encargo["id"], "sobre": encargo["sobre"], "documento_id": None,
+                    "pasos": pasos, "van": 0, "hilo": encargo["hilo"], "t": time.time()}
+            _todas().append(suyo)
+        elif pasos:
+            suyo["pasos"] = pasos
+        suyo["van"] = min(body.van, len(suyo["pasos"]))
+        suyo["fin"] = time.time() if suyo["van"] == len(suyo["pasos"]) else None
+        _cambio(suyo["hilo"])
+        return {"van": suyo["van"], "faltan": suyo["pasos"][suyo["van"]:]}
+
+
 # ------------------------------------------------------------ lo que se ve
 def estado_agente() -> dict[str, Any]:
     """Qué está haciendo, sin inventar: solo lo que se deduce de lo que ha llamado."""

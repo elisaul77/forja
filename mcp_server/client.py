@@ -1119,6 +1119,10 @@ def anotar_paso(cuerpo: dict[str, Any]) -> dict[str, Any]:
     return d if isinstance(d, dict) else {}
 
 
+def plan(pasos: list[str] | None, van: int) -> dict[str, Any]:
+    return _pedir("POST", "/agente/plan", cuerpo={"pasos": pasos, "van": van, "encargo": ENCARGO.get()})
+
+
 def vista_usuario() -> dict[str, Any]:
     return _pedir("GET", "/agente/presencia")
 

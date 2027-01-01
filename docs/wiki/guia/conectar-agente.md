@@ -9,7 +9,7 @@ fuentes: mcp_server/server.py, mcp_server/client.py, app/auth.py, app/entrypoint
 
 ## Para qué sirve
 
-Registrar Forja como servidor MCP en tu agente (por ejemplo Claude Code) para que cree y modifique piezas con las [51 herramientas](../referencia/mcp-herramientas.md).
+Registrar Forja como servidor MCP en tu agente (por ejemplo Claude Code) para que cree y modifique piezas con las [52 herramientas](../referencia/mcp-herramientas.md).
 
 ## Antes de empezar
 

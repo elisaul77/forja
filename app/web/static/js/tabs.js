@@ -503,7 +503,7 @@ export class TabManager {
     vida.addEventListener("click", () => {
       if (animation.mode !== "cad" || notas.ocupado()) { this._avisar("Termina la nota, el trazo o la animación antes de dar vida a la pieza."); return; }
       this._salirComparacion(ficha.id);
-      darVida(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto) });
+      darVida(this.tabs.get(ficha.id), { avisar: (texto) => this._avisar(texto), encargar: this.encargar ? (texto) => this.encargar(texto) : null });
     });
     // ADR 0048: recorrer las versiones guardadas sobre la propia pieza.
     const tiempo = document.createElement("button");

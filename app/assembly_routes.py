@@ -29,8 +29,10 @@ from pydantic import BaseModel, ConfigDict, Field
 import assemblies
 import auth
 import avisos
+import disposiciones
 import documents
 import eventos
+import movimiento
 import naming
 import notes
 import parametros
@@ -148,17 +150,39 @@ def _assembly_payload(doc_id: str):
             "obsoleto": assemblies.is_stale(doc_id) if state else False}
 
 
+def _con_movimiento(payload: dict[str, Any]) -> dict[str, Any]:
+    """What the document's own postures already say about how it moves (ADR-0063)."""
+    se_mueve = movimiento.resumen(movimiento.del_documento(payload["id"], documents._files.get(payload["id"])))
+    return {**payload, "se_mueve": se_mueve} if se_mueve else payload
+
+
 @router.get("")
 def get_assembly(doc_id: str, response: Response):
     _path(doc_id)  # unknown ids never create a lock entry
     with parametros.bloqueo(doc_id):
         _path(doc_id)
-        payload = _assembly_payload(doc_id)
+        payload = _con_movimiento(_assembly_payload(doc_id))
         # The viewer only previews a pose when this revision matches the
         # component mesh. Keep the body stable for existing REST/MCP clients.
         response.headers["X-Forja-Revision"] = documents._revisiones.get(doc_id, "")
         response.headers["Cache-Control"] = "no-store"
         return payload
+
+
+@router.get("/movimiento")
+def get_movement(doc_id: str, response: Response,
+                 disposicion: str | None = Query(default=None, max_length=solids.NOMBRE_MAX_LEN)):
+    """Joints and postures deduced from the document's arrangements (ADR-0063), measured
+    from the one on screen. ``{movimiento: null}`` when its postures do not say."""
+    path = _path(doc_id)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Forja-Revision"] = documents._revisiones.get(doc_id, "")
+    try:
+        elegida = disposiciones.resolver(doc_id, path, disposicion)
+    except disposiciones.DisposicionDesconocida as exc:
+        raise HTTPException(404, str(exc)) from exc
+    hallado = movimiento.del_documento(doc_id, path, elegida)
+    return {"movimiento": hallado if hallado and hallado["articulaciones"] else None}
 
 
 def _scenes_path(doc_id: str) -> Path:
@@ -585,7 +609,7 @@ def apply_pose(doc_id: str, body: Pose):
                 kernel.export_to_step(shape, output)
                 rebuilt = kernel.import_from_step(output)
                 analysis = kernel.analyze(rebuilt)
-                if not analysis.valido or analysis.solidos != len(named):
+                if not analysis.valido or analysis.solidos != sum(len(piece.solids()) for piece in named.values()):
                     raise ValueError("la pose produjo geometria invalida")
                 content = output.read_bytes()
             entries = solids.construir_entradas(rebuilt, list(named))

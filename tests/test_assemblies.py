@@ -173,7 +173,10 @@ def test_graph_constraints(assembly):
     with pytest.raises(ValueError, match="varios padres"):
         assemblies.define("example", path, entries, duplicate)
     entries[1]["nombre"] = entries[0]["nombre"]
-    with pytest.raises(ValueError, match="repetido"):
+    # Un nombre con varios sólidos es una pieza de varios cuerpos (ADR 0063), no un error.
+    named = assemblies._named(kernel.import_from_step(path), entries)
+    assert len(named) == len(entries) - 1 and len(named[entries[0]["nombre"]].solids()) == 2
+    with pytest.raises(ValueError, match="sólidos distintos"):
         assemblies.define("example", path, entries, joints)
 
 
