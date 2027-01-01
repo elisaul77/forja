@@ -7,6 +7,7 @@
 // puede llegar: se pide una vez la dirección del PC en la red y se recuerda
 // en este navegador (nunca viaja al servidor ni queda en el repo).
 
+import { esMano } from "./en-mano-core.js?v=20261208";
 import { enlaceEspacio, esHostLocal, normalizarHost } from "./ar-core.js?v=20261208";
 
 const CLAVE_HOST = "forja.ar.host";
@@ -68,6 +69,9 @@ export function recordarHost(host) { try { localStorage.setItem(CLAVE_HOST, host
 
 /** Abre (creándolo la primera vez) el diálogo con el QR de la pieza `ficha`. */
 export function abrirDialogoEspacio(doc, ficha, hostnameVisor = globalThis.location?.hostname) {
+  // ADR 0057: en el propio teléfono no hay código que escanear.
+  const directo = esMano() && !esHostLocal(hostnameVisor) ? enlaceEspacio(hostnameVisor, ficha.id) : null;
+  if (directo) { globalThis.open(directo, "_blank", "noopener"); return null; }
   let dialogo = doc.getElementById("fj-dialogo-espacio");
   if (!dialogo) {
     dialogo = el(doc, "dialog", { id: "fj-dialogo-espacio", class: "fj-dialogo fj-dialogo--espacio" });

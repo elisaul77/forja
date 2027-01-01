@@ -1,6 +1,7 @@
 // Forja — el renglón (ADR 0052): la propuesta escrita junto a la pieza, como el texto en gris de un
 // editor de código. Tab la acepta, ↑ y ↓ enseñan otra, Esc la quita; y se pulsa con el dedo.
 // Solo hay uno a la vez. Los textos se escriben con textContent.
+import { esMano, tapado } from "./en-mano-core.js?v=20261208";
 
 const el = (etiqueta, clase, texto) => {
   const e = document.createElement(etiqueta);
@@ -66,7 +67,7 @@ export class Renglon {
     this.caja.classList.toggle("is-ocupado", ocupado);
     this.caja.classList.toggle("is-leer", soloLeer);
     this.otra.hidden = n < 2 || ocupado || soloLeer;
-    this.otra.textContent = `${i + 1}/${n} ↑↓`;
+    this.otra.textContent = esMano() ? `${i + 1}/${n}` : `${i + 1}/${n} ↑↓`;
     this.no.hidden = ocupado || soloLeer;
     this.caja.hidden = false;
     this.situar(lugar);
@@ -79,7 +80,7 @@ export class Renglon {
     if (lugar !== undefined) this.lugar = lugar;
     const { clientWidth: ancho, clientHeight: alto } = this.contenedor;
     const { offsetWidth: w, offsetHeight: h } = this.caja;
-    const suelo = alto - 104 - h;
+    const suelo = alto - Math.max(104, tapado.abajo + 14) - h;
     const x = this.lugar ? (this.lugar.x0 + this.lugar.x1) / 2 : ancho / 2;
     const y = this.lugar ? this.lugar.y1 + 22 : suelo;
     this.caja.style.transform = `translate(${Math.round(Math.min(Math.max(x - w / 2, 12), Math.max(12, ancho - w - 12)))}px, ${Math.round(Math.min(Math.max(y, 60), Math.max(60, suelo)))}px)`;

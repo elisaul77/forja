@@ -2,7 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0e0c0b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Forja</title>
 <link rel="stylesheet" href="/static/css/forja-tokens.css?v=20261208">
 <link rel="stylesheet" href="/static/css/forja-base.css?v=20261208">
@@ -13,6 +16,7 @@
 <link rel="stylesheet" href="/static/css/forja-banco.css?v=20261208">
 <link rel="stylesheet" href="/static/css/forja-medida.css?v=20261208">
 <link rel="stylesheet" href="/static/css/forja-charla.css?v=20261208">
+<link rel="stylesheet" href="/static/css/forja-en-mano.css?v=20261208">
 <script type="importmap">
 {
   "imports": {
@@ -101,8 +105,8 @@
       <h3>Pizarra para el asistente</h3>
       <label class="fj-campo">Plano de dibujo
         <select id="fj-pizarra-modo" class="fj-select">
-          <option value="vista">Sobre lo que veo (clic donde dibujar)</option>
-          <option value="cara">Sobre una cara (clic en la cara)</option>
+          <option value="vista">Sobre lo que veo (toca donde dibujar)</option>
+          <option value="cara">Sobre una cara (toca la cara)</option>
           <option value="xy">XY (planta)</option>
           <option value="xz">XZ (frente)</option>
           <option value="yz">YZ (lado)</option>
@@ -122,7 +126,7 @@
       <label class="fj-campo">Comentario (opcional)
         <input id="fj-pizarra-comentario" class="fj-input" type="text" maxlength="2000">
       </label>
-      <p class="fj-dialogo__ayuda">Arrastra con el botón izquierdo sobre la vista 3D para dibujar; suelta el botón para acabar cada trazo. Puedes añadir varios trazos a la misma indicación y pulsar «Terminar indicación» al final.</p>
+      <p class="fj-dialogo__ayuda">Arrastra sobre la vista 3D para dibujar; al soltar acaba cada trazo. Puedes añadir varios trazos a la misma indicación y pulsar «Terminar indicación» al final.</p>
       <div class="fj-dialogo__acciones">
         <button type="button" id="fj-pizarra-cancelar" class="fj-btn fj-btn--ghost">Cancelar</button>
         <button type="submit" id="fj-pizarra-colocar" class="fj-btn fj-btn--primary">Colocar plano y dibujar</button>

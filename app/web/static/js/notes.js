@@ -139,13 +139,16 @@ export class ForjaNotasControlador {
     this._alBajarBoton = this._alBajarBoton.bind(this);
     this._alMoverMouse = this._alMoverMouse.bind(this);
     this._alSoltarBoton = this._alSoltarBoton.bind(this);
+    this._olvidarTrazo = this._olvidarTrazo.bind(this);
     this._alTecla = this._alTecla.bind(this);
 
     const canvas = this.viewer.renderer.domElement;
     canvas.addEventListener("click", this._alClicar);
-    canvas.addEventListener("mousedown", this._alBajarBoton);
-    canvas.addEventListener("mousemove", this._alMoverMouse);
-    canvas.addEventListener("mouseup", this._alSoltarBoton);
+    // De puntero y no de ratón: un dedo que arrastra nunca da mousemove (ADR 0057).
+    canvas.addEventListener("pointerdown", this._alBajarBoton);
+    canvas.addEventListener("pointermove", this._alMoverMouse);
+    canvas.addEventListener("pointerup", this._alSoltarBoton);
+    canvas.addEventListener("pointercancel", this._olvidarTrazo);
     // Captura: Ctrl+Z y Enter/Esc mientras se dibuja no deben llegar al historial ni a otros atajos.
     window.addEventListener("keydown", this._alTecla, true);
   }
@@ -181,9 +184,10 @@ export class ForjaNotasControlador {
   destruir() {
     const canvas = this.viewer.renderer.domElement;
     canvas.removeEventListener("click", this._alClicar);
-    canvas.removeEventListener("mousedown", this._alBajarBoton);
-    canvas.removeEventListener("mousemove", this._alMoverMouse);
-    canvas.removeEventListener("mouseup", this._alSoltarBoton);
+    canvas.removeEventListener("pointerdown", this._alBajarBoton);
+    canvas.removeEventListener("pointermove", this._alMoverMouse);
+    canvas.removeEventListener("pointerup", this._alSoltarBoton);
+    canvas.removeEventListener("pointercancel", this._olvidarTrazo);
     window.removeEventListener("keydown", this._alTecla, true);
   }
 
@@ -542,7 +546,7 @@ export class ForjaNotasControlador {
       "position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:20;display:flex;gap:8px;" +
       "align-items:center;flex-wrap:wrap;justify-content:center;padding:8px 12px;border-radius:8px;" +
       "background:var(--fj-raised,#26211d);color:var(--fj-text,#ece6df);border:1px solid var(--fj-line,#3a332d);" +
-      "font:13px system-ui;max-width:92%";
+      "font:inherit;font-size:13px;max-width:92%";
     const contador = document.createElement("span");
     const crearBoton = (texto, alPulsar) => {
       const boton = document.createElement("button");
@@ -556,7 +560,7 @@ export class ForjaNotasControlador {
     const terminar = crearBoton("Terminar indicación", () => this._terminarIndicacion());
     const cancelar = crearBoton("Cancelar", () => this._cancelarIndicacion());
     const ayuda = document.createElement("span");
-    ayuda.textContent = "Suelta el botón para añadir otro trazo · Enter termina · Esc cancela · Ctrl+Z deshace";
+    ayuda.className = "fj-solo-teclado"; ayuda.textContent = "Suelta para añadir otro trazo · Enter termina · Esc cancela · Ctrl+Z deshace";
     ayuda.style.opacity = "0.7";
     barra.append(contador, deshacer, terminar, cancelar, ayuda);
     contenedor.appendChild(barra);
@@ -685,6 +689,14 @@ export class ForjaNotasControlador {
     // Pieza del trazo: la primera que toque mientras se dibuja.
     if (this._piezaTrazoActual === null) this._piezaTrazoActual = this._piezaEnMovimiento(ev);
     this._pintar(this._trazoActual);
+  }
+
+  /** Llegó un segundo dedo, o el sistema se quedó con el toque: eso no era un trazo. */
+  _olvidarTrazo() {
+    if (this._trazoActual === null) return;
+    this._trazoActual = null;
+    this._piezaTrazoActual = null;
+    this._pintar(null);
   }
 
   /** Al soltar, el trazo pasa al borrador de la indicación y el modo sigue activo:

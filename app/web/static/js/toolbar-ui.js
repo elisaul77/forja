@@ -47,6 +47,8 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
   let masAbierto = false;
   // Cinta viva (ADR 0047): se entera de cada redibujo y pone su pestaña la primera.
   let viva = null;
+  // ADR 0057: la barra del teléfono enseña lo mismo con otros botones.
+  const oyentes = new Set();
 
   // ---------------- Estado y avisos ----------------
   const entradaActiva = () => tabs.tabs.get(tabs.activeId) ?? null;
@@ -110,7 +112,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       }
       const golpe = visor.raycastearMalla(evento.clientX, evento.clientY);
       if (!golpe) {
-        mostrar("No hay ninguna cara bajo el cursor. Haz clic sobre el modelo o pulsa Esc.");
+        mostrar("Ahí no hay ninguna cara. Toca el modelo, o pulsa Esc para dejarlo.");
         return;
       }
       desarmarPick();
@@ -122,7 +124,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       lienzo.removeEventListener("pointerup", alSoltar);
       visorArmado = null;
     };
-    mostrar("Haz clic en una cara del modelo para mirarla de frente. Esc cancela.");
+    mostrar("Toca una cara del modelo para mirarla de frente. Esc cancela.");
   }
 
   function desarmarPick() {
@@ -599,6 +601,7 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
       claudeEl.append(crearBoton(accion, estado, { ia: true }));
     }
     if (viva) { pestanasEl.prepend(viva.pestana); viva.alRedibujar(entradaActiva()); }
+    for (const fn of oyentes) fn();
     if (idFoco === "mas") masBoton.focus();
     else if (idFoco) documento.querySelector(`#fj-cinta [data-accion="${idFoco}"]`)?.focus();
   }
@@ -792,6 +795,8 @@ export function montarBarraHerramientas({ tabs, documento = document, api = API_
     actualizar: renderizar,
     ejecutar: ejecutarAccion,
     contexto,
+    estado: estadoActual,
+    alRedibujar: (fn) => oyentes.add(fn),
     /** Une la cinta viva: `{ pestana, linea, tira, plegar(), alRedibujar(entrada) }`. */
     unir(cintaViva) {
       viva = cintaViva;

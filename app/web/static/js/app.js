@@ -12,6 +12,7 @@ import { abrirHoja } from "./hoja.js?v=20261208";
 import { montarCharla } from "./charla.js?v=20261208";
 import { startLive } from "./live.js?v=20261208";
 import { iniciarAgente } from "./agente.js?v=20261208";
+import { montarEnMano } from "./en-mano.js?v=20261208";
 import { iniciarPanelPerfil } from "./perfil.js?v=20261208";
 import { iniciarConfiguracion } from "./acceso.js?v=20261208";
 import { iniciarPanelAcceso } from "./acceso-ajustes.js?v=20261208";
@@ -31,7 +32,8 @@ const tabs = new TabManager({
   },
 });
 
-montarCintaViva({ tabs, barra: montarBarraHerramientas({ tabs }) });
+const barra = montarBarraHerramientas({ tabs });
+const cintaViva = montarCintaViva({ tabs, barra });
 
 const deletedDocuments = new Set();
 tabs.abrirDocumento = (id) => abrirDocumentoPorId(id);
@@ -281,6 +283,8 @@ const charla = montarCharla({
   abrir: (doc) => { medida?.medidaAbierta()?.cerrar(); void abrirDocumentoPorId(doc); }, probarse, alLlegar: (e, tipo) => void alLlegarDelAgente(e, tipo),
 });
 tabs.hablar = () => charla.mostrar();
+// ADR 0057: en un teléfono, la misma Forja con los mandos al alcance del pulgar.
+montarEnMano({ app: document.querySelector(".fj-app"), tabs, barra, cintaViva, almacen, charla, medida: () => medida?.medidaAbierta() ?? null });
 
 startLive({
   tabs,

@@ -1,5 +1,6 @@
 // Forja — «Pedir un diseño» (ADR 0054): di qué quieres y lo hace tu agente. Una pieza suelta, algo para tu
 // cabeza o algo para un objeto de verdad, que el teléfono escanea.
+import { esMano } from "./en-mano-core.js?v=20261208";
 import { qrTelefono } from "./qr-telefono.js?v=20261208";
 
 const el = (etiqueta, clase, texto = null, attrs = {}) => { const n = document.createElement(etiqueta); if (clase) n.className = clase; if (texto) n.textContent = texto; for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
@@ -34,7 +35,7 @@ export function pedirDiseno({ para = "libre", objeto = null, aMedida, hablar, tr
     l.append(
       paso("Imprime la hoja de medir", "En A4 y al 100 %. Sus marcas le dicen a Forja dónde está la cámara y cuánto mide todo.", boton("Abrir la hoja", "fj-btn", () => window.open("/static/hoja-medir.html", "_blank", "noopener"))),
       paso("Pon el objeto en el círculo", "Un juguete, una taza, un mando: lo que apoye dentro."),
-      paso("Apunta el teléfono al código y rodéalo", "O deja el teléfono quieto y gira la hoja. En cuanto esté, aparece aquí."),
+      paso(esMano() ? "Abre la cámara y rodéalo" : "Apunta el teléfono al código y rodéalo", "O deja el teléfono quieto y gira la hoja. En cuanto esté, aparece aquí."),
     );
     const guia = el("div", "fj-espacio__guia"); guia.append(l, boton("Usar un vídeo o fotos de este equipo", "fj-btn", () => window.open("/static/objeto.html", "_blank", "noopener")));
     caja.append(qrTelefono({ ruta: () => "/static/objeto.html", etiqueta: "Código QR para escanear un objeto con el teléfono" }), guia); return caja;
@@ -48,7 +49,7 @@ export function pedirDiseno({ para = "libre", objeto = null, aMedida, hablar, tr
       e.preventDefault(); const dicho = campo.value.trim(); if (!dicho) { campo.focus(); return; } cerrar();
       void hablar(dicho, para === "objeto" ? { sobre: "objeto", documento: objeto.id, etiqueta: `Para «${objeto.nombre.replace(/\.(stl|step|stp)$/i, "")}»` } : { sobre: "libre", etiqueta: "Una pieza nueva" }, { ideas: ideasDe === 3 });
     });
-    queueMicrotask(() => campo.focus()); return f;
+    if (!esMano()) queueMicrotask(() => campo.focus()); return f;
   }
   pintar(); if (!dialogo.open) dialogo.showModal();
   ahora = { esperaObjeto: () => para === "objeto" && !objeto, conObjeto(o) { objeto = o; para = "objeto"; pintar(); } }; return ahora;

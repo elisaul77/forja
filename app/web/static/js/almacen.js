@@ -190,7 +190,7 @@ export function montarAlmacen({ app, abrirDocumento, abrirEjemplo, elegirArchivo
       acciones.append(boton("Ponérmela", "fj-btn", () => probarse(doc.id, doc.nombre), `Ver ${nombre} en tu cabeza`));
       acciones.append(boton("A la papelera", "fj-btn", () => tirar(doc), `Mover ${nombre} a la papelera`));
     }
-    nodo.append(abrir, placa, acciones);
+    nodo.append(abrir, placa, acciones, boton("", "fj-celda__mas", () => document.dispatchEvent(new CustomEvent("forja:celda", { detail: { doc, nombre, acciones, abrir } })), `Más de ${nombre}`));
     const celda = { doc, nodo, abrir, meta };
     nodo.addEventListener("pointerenter", () => escena?.senalar(doc.id));
     nodo.addEventListener("pointerleave", () => { if (escena?.senalada === doc.id) escena.senalar(null); });

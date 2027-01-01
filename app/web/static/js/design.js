@@ -755,7 +755,7 @@ export class Workspace {
     );
     const row = el("div", null, { className: "fj-design__acciones" });
     button(row, "Señalar un punto", () => {
-      if (this._trigger("pointMode")) this.notify("Haz clic en el modelo para marcar el punto.");
+      if (this._trigger("pointMode")) this.notify("Toca el modelo donde quieras marcar el punto.");
     });
     button(row, "Dibujar sobre la pieza", () => {
       if (this._trigger("drawMode")) this.notify("Elige el plano y dibuja; el trazo queda como marca de la indicación.");

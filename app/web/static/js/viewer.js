@@ -1,6 +1,7 @@
 // Forja — visor three.js de una sola malla, con cámara/controles propios.
 // Cada instancia de ForjaViewer es independiente: renderer, escena, cámara
 // y OrbitControls propios, para que cada pestaña conserve su estado.
+import { encuadreLibre } from "./en-mano-core.js?v=20261208";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
@@ -117,7 +118,7 @@ export class ForjaViewer {
     this._piecePointerUp = event => {
       const start = this._piecePointerStart;
       this._piecePointerStart = null;
-      if (!start || event.button !== 0 || Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 4 ||
+      if (!start || event.button !== 0 || Math.hypot(event.clientX - start[0], event.clientY - start[1]) > (event.pointerType === "touch" ? 10 : 4) ||
           (this.canSelectPiece && !this.canSelectPiece())) return;
       const hit = this.raycastearMalla(event.clientX, event.clientY);
       this.onDesignHit?.(hit);
@@ -385,7 +386,30 @@ export class ForjaViewer {
       this.camera.aspect = this._aspecto;
       this.camera.updateProjectionMatrix();
     }
+    this._situarEnLoLibre();
     this.render();
+  }
+
+  /** ADR 0057: algo tapa estos px de cada lado; la pieza se centra en lo que queda. `ya`: sin viaje. */
+  apartar(hacia, { ya = false } = {}) {
+    const lados = ["arriba", "derecha", "abajo", "izquierda"];
+    const b = Object.fromEntries(lados.map((l) => [l, hacia?.[l] ?? 0]));
+    const a = this._tapado ?? Object.fromEntries(lados.map((l) => [l, 0]));
+    if (lados.every((l) => Math.abs((this._destino ?? a)[l] - b[l]) < 0.5)) return;
+    this._destino = b;
+    const poner = (k) => { this._tapado = Object.fromEntries(lados.map((l) => [l, a[l] + (b[l] - a[l]) * k])); this._situarEnLoLibre(); };
+    this.taller.parar("apartar");
+    if (ya || movimientoReducido() || document.hidden) { poner(1); this.render(); return; }
+    this.taller.animar("apartar", (t) => { const x = Math.min(1, t / 0.34); poner(1 - (1 - x) ** 3); return x < 1; });
+  }
+
+  _situarEnLoLibre() {
+    // A pantalla completa manda quien la ocupa: cada escenario encuadra lo suyo.
+    if (!this._tapado || document.querySelector(".fj-app--vitrina")) return;
+    const { clientWidth: W, clientHeight: H } = this.container;
+    const v = encuadreLibre(W, H, this._tapado);
+    if (v) this.camera.setViewOffset(W, H, v.x, v.y, v.w, v.h);
+    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
   }
 
   /** Carga una malla STL binaria (ArrayBuffer) reemplazando la anterior.
@@ -730,8 +754,12 @@ export class ForjaViewer {
   /** PNG de la vista actual (para descargar). */
   capturar() {
     this.taller.asentar();
+    const vista = this.camera.view?.enabled ? { ...this.camera.view } : null; // la foto es de la pieza, no del hueco que dejan los mandos
+    if (vista) this.camera.clearViewOffset();
     this.render();
-    return this.renderer.domElement.toDataURL("image/png");
+    const foto = this.renderer.domElement.toDataURL("image/png");
+    if (vista) { this.camera.setViewOffset(vista.fullWidth, vista.fullHeight, vista.offsetX, vista.offsetY, vista.width, vista.height); this.render(); }
+    return foto;
   }
 
   setGridVisible(enabled) {

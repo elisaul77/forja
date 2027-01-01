@@ -1,5 +1,6 @@
 // Forja — hablar con tu agente (ADR 0055): una columna que está siempre, en el almacén, en el banco y en
 // «A tu medida». Lo que pides, cada paso que da mientras lo da, lo que contesta y la pieza, ya dibujada.
+import { esMano } from "./en-mano-core.js?v=20261208";
 import { decirEstado, decirIdea, enManos, enMarcha, huella, novedades, reloj, turnos } from "./charla-core.js?v=20261208";
 import { retrato } from "./retrato.js?v=20261208";
 import { NIVELES, conQue, nombreModelo, queFalta } from "./claude-core.js?v=20261208";
@@ -191,7 +192,7 @@ export function montarCharla({ app, lanzador, contexto, nombreDe, abrir, probars
   // ---------------------------------------------------------------- abrir y cerrar
   function mostrar({ enfocar = true, sobreQue = null } = {}) {
     if (sobreQue) fijo = sobreQue; const estaba = !raiz.hidden; raiz.hidden = false; sinLeer = 0; document.documentElement.classList.add("con-charla"); lanzador.setAttribute("aria-expanded", "true"); try { localStorage.setItem(ABIERTA, "1"); } catch { /* sin sitio */ }
-    pintarTema(); pintarEstado(); if (!estaba) { hilo.scrollTop = hilo.scrollHeight; dispatchEvent(new Event("resize")); document.dispatchEvent(new CustomEvent("forja:charla", { detail: { abierta: true } })); } if (enfocar) campo.focus(); void leer(); void mandos.leer(); void leerVivo();
+    pintarTema(); pintarEstado(); if (!estaba) { hilo.scrollTop = hilo.scrollHeight; dispatchEvent(new Event("resize")); document.dispatchEvent(new CustomEvent("forja:charla", { detail: { abierta: true } })); } if (enfocar && !esMano()) campo.focus(); void leer(); void mandos.leer(); void leerVivo();
   }
   function cerrar() { raiz.hidden = true; document.documentElement.classList.remove("con-charla"); lanzador.setAttribute("aria-expanded", "false"); try { localStorage.removeItem(ABIERTA); } catch { /* sin sitio */ } dispatchEvent(new Event("resize")); document.dispatchEvent(new CustomEvent("forja:charla", { detail: { abierta: false } })); }
   lanzador.addEventListener("click", () => (raiz.hidden ? mostrar() : cerrar()));

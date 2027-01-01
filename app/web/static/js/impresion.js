@@ -1,6 +1,7 @@
 // Forja — simular la impresión (ADR 0045): las piezas se tumban y reparten en el plato, la
 // boquilla recorre los contornos de verdad capa a capa y, al acabar, el conjunto se monta solo.
 // Todo se calcula en el navegador con la malla que ya está en el visor.
+import { asomo } from "./en-mano-core.js?v=20261208";
 import * as THREE from "three";
 import { movimientoReducido } from "./taller.js?v=20261208";
 import { abrirEscenario } from "./escenario.js?v=20261208";
@@ -370,7 +371,7 @@ export function simularImpresion(entrada, { avisar } = {}) {
     viewer.camera.position.set(Math.sin(v.phi) * Math.cos(theta), Math.sin(v.phi) * Math.sin(theta), Math.cos(v.phi)).multiplyScalar(distancia).add(v.objetivo);
     viewer.camera.near = Math.max(distancia / 200, 0.05);
     viewer.camera.far = distancia * 60;
-    viewer.camera.setViewOffset(w, h, 0, h * 0.06, w, h);
+    viewer.camera.setViewOffset(w, h, 0, asomo(contenedor, h, 0.06), w, h);
     viewer.controls.update();
   }
 

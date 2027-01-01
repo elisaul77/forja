@@ -120,6 +120,7 @@ export function abrirEscenario(entrada, { etiqueta, clase = "", alCerrar, alTecl
     if (viewer.alLado) viewer.alLado.visible = true;
     viewer.selectPiece(previo.pieza);
     viewer.camera.clearViewOffset();
+    viewer._situarEnLoLibre();
     viewer.ajustarVista();
     viewer.camera.position.copy(previo.posicion);
     viewer.controls.target.copy(previo.objetivo);

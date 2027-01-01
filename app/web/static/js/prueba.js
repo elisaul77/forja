@@ -1,6 +1,7 @@
 // Forja — poner a prueba una pieza (ADR 0046): se agarra con el ratón, se tira y la pieza se
 // dobla, se pone al rojo donde sufre y, si se pasa de fuerza, se parte. El cálculo es por
 // elementos finitos y corre en el navegador (`fem-core.js`, en un worker).
+import { asomo } from "./en-mano-core.js?v=20261208";
 import * as THREE from "three";
 import { movimientoReducido } from "./taller.js?v=20261208";
 import { abrirEscenario } from "./escenario.js?v=20261208";
@@ -760,7 +761,7 @@ export function ponerAPrueba(entrada, { avisar, aligerar = false, alGuardar } = 
     controls.target.copy(centro);
     camera.position.set(Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), Math.cos(phi)).multiplyScalar(distancia).add(centro);
     camera.near = Math.max(distancia / 200, 0.02); camera.far = distancia * 60;
-    camera.setViewOffset(w, h, 0, h * 0.07, w, h);
+    camera.setViewOffset(w, h, 0, asomo(contenedor, h, 0.07), w, h);
     controls.update();
   }
 
@@ -835,7 +836,7 @@ export function ponerAPrueba(entrada, { avisar, aligerar = false, alGuardar } = 
 
   function rotular(en, desde) {
     const p = en.clone().project(camera);
-    const izquierda = p.x < desde.clone().project(camera).x; // el rótulo, del lado al que apunta la flecha
+    const izquierda = p.x < desde.clone().project(camera).x || (1 - p.x) / 2 * contenedor.clientWidth < 96; // el rótulo, del lado al que apunta la flecha, si cabe
     cartel.hidden = false;
     cartel.value = textoKilos(aguanta * Math.min(1, Math.max(0, fraccion)));
     cartel.style.transform = `translate(${((p.x + 1) / 2 * contenedor.clientWidth + (izquierda ? -16 : 16)).toFixed(1)}px, ${((1 - p.y) / 2 * contenedor.clientHeight - 14).toFixed(1)}px)${izquierda ? " translateX(-100%)" : ""}`;

@@ -1,5 +1,7 @@
 // Forja — «A tu medida» en el ordenador (ADR 0053): tu cabeza en el taller, a tamaño real, y encima lo
 // que Forja diseña para ella. El teléfono la mide y es el espejo; aquí se ajusta y se forja.
+import { dosDedos } from "./dos-dedos.js?v=20261208";
+import { esMano } from "./en-mano-core.js?v=20261208";
 import * as THREE from "three";
 import { aplicarParametros, crearDesdeScript, esCancelacion, listarDocumentos, subirDocumento } from "./api.js?v=20261208";
 import { qrTelefono } from "./qr-telefono.js?v=20261208";
@@ -180,6 +182,7 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
 
   // ---------------------------------------------------------------- dibujar encima, a mano
   let trazo = null; const rayo = new THREE.Raycaster();
+  dosDedos(raiz, () => (vista === "disenar" && diseno.que === "mano" ? viewer : null));
   const lapiz = { que: "zona", quita: false, espejo: true, ancho: ANCHOS.base }; let deshechos = [];
   const enCara = (e) => { const { x, y } = viewer._ndc(e.clientX, e.clientY); rayo.setFromCamera(new THREE.Vector2(x, y), viewer.camera); const [h] = rayo.intersectObject(cabezaMalla, false); return h && h.face.normal.y < 0.25 ? h.point : null; };
   const estarQuieta = () => { vivo.hasta = 0; if (vivo.anda) viewer.taller.parar("espejo"); };
@@ -222,7 +225,7 @@ export function abrirMedida({ app, doc = null, nombre = null, sitio = null, alCr
     const otras = el("div", "fj-medida__otras");
     const fichero = el("input", "", null, { type: "file", accept: "image/*", hidden: "" }); fichero.addEventListener("change", () => fichero.files[0] && void conFoto(fichero.files[0]));
     otras.append(boton("Usar una foto", "fj-btn", () => fichero.click()), boton("Cabeza de muestra", "fj-btn", () => void ponerCabeza(DE_MUESTRA, { muestra: true })), fichero);
-    if (navigator.mediaDevices?.getUserMedia && sala) otras.append(boton("La cámara de este equipo", "fj-btn", () => window.open(`/static/cara.html?e=${sala}`, "_blank", "noopener")));
+    if (navigator.mediaDevices?.getUserMedia && sala && !esMano()) otras.append(boton("La cámara de este equipo", "fj-btn", () => window.open(`/static/cara.html?e=${sala}`, "_blank", "noopener")));
     l.push(otras);
     return l;
   }

@@ -10,6 +10,7 @@ import {
 import { ensayarCambio, esCancelacion, obtenerCandidatos } from "./api.js?v=20261208";
 import { Adivino } from "./adivino.js?v=20261208";
 import { costumbres } from "./costumbres.js?v=20261208";
+import { esMano } from "./en-mano-core.js?v=20261208";
 import { forjar } from "./forjar.js?v=20261208";
 import { Mano } from "./mano.js?v=20261208";
 import { geometriaDe, pintarMini } from "./minis.js?v=20261208";
@@ -201,7 +202,9 @@ export function montarCintaViva({ tabs, barra }) {
 
   function mirar(t) {
     if (encima === t || aplicando) return;
+    encima?.caja.classList.remove("is-encima");
     encima = t;
+    t?.caja.classList.add("is-encima");
     if (!t) { mano?.quitarFuturo(); return; }
     if (t.geometria && !t.motivo) mano.mostrarFuturo(sel.pieza, t.geometria);
     else mano.quitarFuturo();
@@ -244,11 +247,12 @@ export function montarCintaViva({ tabs, barra }) {
     pie.append(t.cambio);
     t.caja.append(t.ver, pie);
 
-    t.caja.addEventListener("pointerenter", () => { if (!recienHecho) mirar(t); });
+    // Con el dedo no se puede pasar por encima: el primer toque la enseña en la pieza y el segundo la hace.
+    t.caja.addEventListener("pointerenter", (e) => { if (e.pointerType === "touch") { t.primera = encima !== t; recienHecho = false; } if (!recienHecho) mirar(t); });
     t.caja.addEventListener("pointermove", (e) => { if (recienHecho && (e.movementX || e.movementY)) { recienHecho = false; mirar(t); } });
-    t.caja.addEventListener("pointerleave", () => { if (!t.arrastre) mirar(null); });
+    t.caja.addEventListener("pointerleave", (e) => { if (!t.arrastre && e.pointerType !== "touch") mirar(null); });
     t.caja.addEventListener("focusin", () => mirar(t));
-    t.caja.addEventListener("focusout", (e) => { if (!t.caja.contains(e.relatedTarget) && !t.caja.matches(":hover")) mirar(null); });
+    t.caja.addEventListener("focusout", (e) => { if (!t.caja.contains(e.relatedTarget) && !t.caja.matches(":hover") && !esMano()) mirar(null); });
     // Arrastrar a los lados cambia la medida; soltar no aplica nada.
     t.ver.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || !v) return;
@@ -266,12 +270,13 @@ export function montarCintaViva({ tabs, barra }) {
       t.caja.classList.remove("is-arrastrando");
       if (t.arrastre?.movido) t.callar = true;
       t.arrastre = null;
-      if (!t.caja.matches(":hover")) mirar(null);
+      if (!t.caja.matches(":hover") && !esMano()) mirar(null);
     };
     t.ver.addEventListener("pointerup", soltar);
     t.ver.addEventListener("pointercancel", soltar);
     t.ver.addEventListener("click", () => {
       if (t.callar) { t.callar = false; return; }
+      if (t.primera) { t.primera = false; return; }
       void aplicar(t);
     });
     t.ver.addEventListener("keydown", (e) => {
@@ -379,13 +384,15 @@ export function montarCintaViva({ tabs, barra }) {
     if (lectura?.tipo === "senalar") ficha.append(el("strong", "fj-viva__titulo", "¿Dónde?"), el("span", "fj-viva__detalle", "Toca en la pieza el sitio donde lo quieres."));
     else if (lectura?.pedido) ficha.append(el("span", "fj-viva__aviso", `Pediste ${cifra(lectura.pedido)}; aquí se puede entre ${cifra(lectura.futuro.valor.min)} y ${cifra(lectura.futuro.valor.max)}.`));
     else if (sel?.punto && sel.tocada) ficha.append(el("span", "fj-viva__aviso", "Esta pieza se toca a sí misma en algún borde. Puedes mirar, pero Forja no cambia piezas así."));
-    else if (sel?.punto && !hecho) ficha.append(el("span", "fj-viva__ayuda", "Arrastra una imagen para cambiar la medida. Pulsa para quedártela."));
+    else if (sel?.punto && !hecho) ficha.append(el("span", "fj-viva__ayuda", esMano() ? "Toca una para verla en la pieza. Arrástrala para cambiar la medida." : "Arrastra una imagen para cambiar la medida. Pulsa para quedártela."));
   }
 
   // ---------------- Montar la tira ----------------
-  function piezaEntera() {
+  /** La pieza elegida, o la única que hay. Con `mayor`, si no hay ninguna elegida vale la más grande. */
+  function piezaEntera(mayor = false) {
     const v = mano?.viewer;
-    const nombre = v?.selectedPiece ?? (v?.pieces.size === 1 ? [...v.pieces.keys()][0] : null);
+    let nombre = v?.selectedPiece ?? (v?.pieces.size === 1 ? [...v.pieces.keys()][0] : null);
+    if (!nombre && mayor && v) for (const p of v.pieces.keys()) if (!nombre || mano.caja(p).diagonal > mano.caja(nombre).diagonal) nombre = p;
     return nombre ? { pieza: (v.pieces.size === 1 && mano.unica) || nombre, caja: mano.caja(nombre) } : null;
   }
 
@@ -605,7 +612,7 @@ export function montarCintaViva({ tabs, barra }) {
 
   /** Enseña en la tira unos cambios de la pieza entera: `futuros` como los de futuros-core. */
   function proponer(titulo, futuros, { otras = null, dicho = null } = {}) {
-    const entera = piezaEntera();
+    const entera = piezaEntera(true);
     if (!entera) { barra.contexto.mostrar("Elige primero una pieza.", "aviso"); return; }
     mano.soltar();
     olvidarFrase();
@@ -620,7 +627,7 @@ export function montarCintaViva({ tabs, barra }) {
       hecho = dicho;
       pintarFicha(null);
       ficha.append(el("span", "fj-viva__ayuda", "¿Y ahora? Puedes seguir desde aquí."));
-    } else ficha.replaceChildren(el("strong", "fj-viva__titulo", titulo), el("span", "fj-viva__ayuda", "Pasa por encima para verlo en la pieza. Arrastra para cambiar la medida."));
+    } else ficha.replaceChildren(el("strong", "fj-viva__titulo", titulo), el("span", "fj-viva__ayuda", esMano() ? "Toca una para verla en la pieza." : "Pasa por encima para verlo en la pieza. Arrastra para cambiar la medida."));
     for (const t of tarjetas) pintarTarjeta(t);
     apartada = false;
     abrir();
@@ -635,7 +642,7 @@ export function montarCintaViva({ tabs, barra }) {
   async function imaginar({ dicho = null, otra = false } = {}) {
     const e = entrada();
     if (!e?.adivino || aplicando) return;
-    const entera = piezaEntera();
+    const entera = piezaEntera(true);
     if (!entera) { barra.contexto.mostrar("Elige primero una pieza y te enseño en qué podría convertirse.", "aviso"); return; }
     vuelta = otra ? vuelta + 1 : 0;
     e.adivino.quitar();
@@ -652,5 +659,5 @@ export function montarCintaViva({ tabs, barra }) {
   }
   tabs.alImaginar = () => imaginar();
 
-  return { imaginar };
+  return { imaginar, soltar() { mano?.soltar(); mano?.viewer.selectPiece(null); olvidarFrase(); cerrar(); } };
 }

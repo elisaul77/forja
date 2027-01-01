@@ -1,6 +1,7 @@
 // Forja — la hoja en blanco (ADR 0052): se dibuja en el suelo un contorno y se levanta. La pieza
 // nace de un script con PARAMETROS, así que después se ajusta con deslizadores, y se abre lista
 // para seguir dibujando encima.
+import { dosDedos } from "./dos-dedos.js?v=20261208";
 import * as THREE from "three";
 import { areaDe } from "./cara-core.js?v=20261208";
 import { costumbres } from "./costumbres.js?v=20261208";
@@ -103,7 +104,8 @@ export function abrirHoja({ app, alCrear }) {
   viewer.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
   viewer.controls.update();
   const paso = viewer.taller.paso;
-  pie.textContent = `Cuadro de ${paso} mm · Botón derecho: girar · Rueda: acercar`;
+  pie.textContent = `Cuadro de ${paso} mm · ${matchMedia("(pointer: coarse)").matches ? "Con dos dedos giras y acercas" : "Botón derecho: girar · Rueda: acercar"}`;
+  dosDedos(raiz, () => viewer);
   const lienzo = viewer.renderer.domElement;
   const tinta = new Fantasma(viewer, "tinta");
   const material = new THREE.MeshStandardMaterial({ color: cssVarColor("--fj-acero", "#b4b0ab"), metalness: 0.55, roughness: 0.4, emissive: new THREE.Color(cssVarColor("--fj-accent", "#e0813c")), emissiveIntensity: 0 });

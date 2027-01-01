@@ -1,6 +1,7 @@
 // Forja — dar vida a un conjunto (ADR 0051): Forja mira cómo encajan las piezas, encuentra sola los
 // ejes y las rótulas, y el conjunto se mueve por contacto: se coge con el ratón, se le pone un motor
 // o se cuelga. El mundo corre en `vida-worker.js`; aquí está la mano y lo que se ve.
+import { asomo } from "./en-mano-core.js?v=20261208";
 import * as THREE from "three";
 import { movimientoReducido } from "./taller.js?v=20261208";
 import { abrirEscenario } from "./escenario.js?v=20261208";
@@ -307,7 +308,7 @@ export function darVida(entrada, { avisar } = {}) {
     const centro = new THREE.Vector3((c[0] + c[3]) / 2, (c[1] + c[4]) / 2, (c[2] + c[5]) / 2 + (juguete ? r * 0.95 : 0));
     const v = camera.position.clone().sub(controls.target); const theta = Math.atan2(v.y, v.x); const phi = juguete ? 1.36 : THREE.MathUtils.clamp(Math.acos(v.z / v.length()), 0.7, 1.3);
     controls.target.copy(centro); camera.position.set(Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), Math.cos(phi)).multiplyScalar(distancia).add(centro);
-    camera.near = Math.max(distancia / 400, 0.02); camera.far = distancia * 60; camera.setViewOffset(w, h, w > 900 && !lado.hidden && !revisa.hidden ? w * 0.06 : 0, h * 0.06, w, h); controls.update();
+    camera.near = Math.max(distancia / 400, 0.02); camera.far = distancia * 60; camera.setViewOffset(w, h, w > 900 && !lado.hidden && !revisa.hidden ? w * 0.06 : 0, asomo(contenedor, h, 0.06), w, h); controls.update();
   }
   /** Se acerca a lo que se mueve, si es una parte pequeña del conjunto. */
   function acercar() {

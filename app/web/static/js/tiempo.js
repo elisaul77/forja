@@ -1,5 +1,6 @@
 // Forja — viajar en el tiempo (ADR 0048): la pieza recorre sus versiones en el propio banco. Entre una
 // y la siguiente pasa un frente al rojo: por delante está lo que se va y por detrás lo que nace.
+import { asomo } from "./en-mano-core.js?v=20261208";
 import * as THREE from "three";
 import { abrirEscenario } from "./escenario.js?v=20261208";
 import { cajaDe, cargarPaquete } from "./escena-piezas.js?v=20261208";
@@ -251,7 +252,7 @@ export async function viajar(entrada, { avisar } = {}) {
     viewer.camera.position.set(Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), Math.cos(phi)).multiplyScalar(distancia).add(mira.centro);
     viewer.camera.near = Math.max(distancia / 200, 0.05);
     viewer.camera.far = distancia * 60;
-    viewer.camera.setViewOffset(w, h, 0, h * 0.1, w, h);
+    viewer.camera.setViewOffset(w, h, 0, asomo(contenedor, h, 0.1), w, h);
     viewer.controls.update();
   }
 

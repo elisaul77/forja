@@ -40,7 +40,7 @@ export class Mano {
     this.lienzo.addEventListener("pointerup", (e) => {
       const baja = this._baja;
       this._baja = null;
-      if (!baja || Math.hypot(e.clientX - baja[0], e.clientY - baja[1]) > 4 || !this.puede()) return;
+      if (!baja || Math.hypot(e.clientX - baja[0], e.clientY - baja[1]) > (e.pointerType === "touch" ? 10 : 4) || !this.puede()) return;
       void this._pulsar(e.clientX, e.clientY, e.pointerType === "touch" ? 2 : 1);
     });
   }
