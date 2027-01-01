@@ -1356,3 +1356,6 @@ a.fj-btn { text-decoration: none; }
 .fj-acceso .fj-configurar__aviso a { color: inherit; }
 .fj-acceso .fj-pregunta__error .fj-btn { margin-left: var(--fj-space-2); }
 @media (max-width: 520px) { .fj-acceso__fila { flex-direction: column; align-items: stretch; } }
+
+/* ADR 0058: el código para entrar desde el celular */
+.fj-vincular__qr { justify-self: center; align-self: center; width: min(240px, 70vw); }

@@ -112,7 +112,6 @@ Toda la documentación está en la [wiki](docs/wiki/README.md):
 
 ## 🛣️ Lo que falta
 
-- **Acceso desde la interfaz:** cambiar la clave del agente y ver o cerrar los navegadores conectados; vincular el celular con un QR.
 - **Trabajos largos asíncronos**, con progreso y botón de cancelar.
 - **Proyectos:** documentos enlazados, subensambles e instancias.
 - **Catálogo estándar** (tornillería, rodamientos, motores, placas), **lista de materiales con costo**, **orientación de impresión propuesta** y exportación **DXF/SVG** para láser y CNC.

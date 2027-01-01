@@ -52,8 +52,9 @@ El panel **Medidas** del visor lista los pares de sólidos más cercanos (contac
 
 ### Acceso: clave y sesiones de navegador
 
-El botón **Acceso** de la barra superior abre «Acceso a Forja». Sin sesión en este navegador, ofrece **Entrar con la clave**. Con sesión tiene dos secciones:
+El botón **Acceso** de la barra superior abre «Acceso a Forja». Sin sesión en este navegador, ofrece **Entrar con la clave**. Con sesión tiene tres secciones:
 
+- **Celular y otros navegadores**: **Vincular celular…** enseña un código QR. Escanéalo con el celular, abre el enlace y pulsa **Entrar**: ese navegador queda dentro sin escribir la clave. Sirve una sola vez y caduca en 15 minutos. Sin ningún navegador con sesión a mano, `sh scripts/vincular.sh http://IP-de-este-equipo:8710` da el mismo enlace en el equipo de Forja ([ADR 0058](../../decisions/0058-entrar-con-un-enlace.md)).
 - **Clave del asistente**: **Rotar la clave…** pide confirmación y muestra la clave nueva una vez, con los comandos para volver a registrar al agente ([Conectar un agente](conectar-agente.md)). Las sesiones de navegador siguen abiertas. Con `FORJA_TOKEN` fijado en el contenedor el botón está desactivado.
 - **Navegadores con sesión**: la lista de navegadores que entraron con la clave; el tuyo aparece como «Este navegador». Puedes cerrar uno, **Cerrar las demás sesiones** o **Cerrar todas, incluida esta**.
 

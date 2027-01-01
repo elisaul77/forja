@@ -16,6 +16,7 @@ import { montarEnMano } from "./en-mano.js?v=20261208";
 import { iniciarPanelPerfil } from "./perfil.js?v=20261208";
 import { iniciarConfiguracion } from "./acceso.js?v=20261208";
 import { iniciarPanelAcceso } from "./acceso-ajustes.js?v=20261208";
+import { iniciarVinculo } from "./vincular.js?v=20261208";
 
 const tabs = new TabManager({
   tabsEl: document.getElementById("fj-tabs"),
@@ -335,5 +336,7 @@ const avisarAcceso = (texto) => {
 iniciarConfiguracion({ avisar: avisarAcceso });
 // ADR 0042: «Acceso» rota la clave y cierra sesiones de navegadores.
 iniciarPanelAcceso({ boton: document.getElementById("fj-btn-acceso"), avisar: avisarAcceso });
+// ADR 0058: entrar desde otro navegador con un enlace de un solo uso.
+void iniciarVinculo({ avisar: avisarAcceso });
 
 abrirDesdeQueryParam();

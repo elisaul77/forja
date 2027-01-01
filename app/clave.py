@@ -55,6 +55,7 @@ from starlette.concurrency import run_in_threadpool
 
 import auth
 import sesiones
+import vinculos
 from mcp_server import client as cliente_mcp
 
 NOMBRE_CODIGO = "configuracion.codigo"
@@ -523,6 +524,7 @@ def _restablecer() -> int:
         return _negar("Confirmación incorrecta. No se ha cambiado nada.")
     for ruta in (auth.SECRET_FILE, auth.TOKEN_FILE, sesiones.ruta_por_defecto()):
         ruta.unlink(missing_ok=True)
+    vinculos.olvidar()
     codigo = escribir_codigo_nuevo()
     _a_la_terminal("Clave y sesiones borradas.")
     _a_la_terminal(texto_codigo(codigo))

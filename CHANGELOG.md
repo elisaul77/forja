@@ -36,6 +36,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- Entrar desde el celular sin escribir la clave: «Acceso → Vincular celular…» enseña un QR de un solo uso; `scripts/vincular.sh` da el mismo enlace sin un navegador con sesión (ADR 0058).
 - Forja en el teléfono: la pieza ocupa la pantalla, una rueda de herramientas bajo el pulgar, bandejas que se arrastran, cambios al tocar la pieza y gestos para deshacer, también con el teléfono tumbado (ADR 0057).
 - **Forja trae su propio Claude**: se instala y se actualiza solo, no carga nada de la configuración de nadie y usa la sesión de Claude del equipo o una propia, que se conecta desde la página. Se ve lo que piensa y el guion según lo escribe, y se puede parar (ADR 0056).
 - **Automático**: cada encargo lleva el modelo y el esfuerzo que necesita, y la respuesta dice cuál. También se eligen a mano, con el gasto del límite a la vista.

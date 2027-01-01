@@ -49,7 +49,7 @@ En el menú del navegador elige «Añadir a pantalla de inicio».
 
 - **El navegador avisa del certificado** en la dirección `https`: es el de tu propio Forja. Pulsa «Avanzado» y «Continuar».
 - **La cámara no se abre**: estás en la dirección `http`. Usa la que acaba en `8711`.
-- **Un cambio pide la clave**: solo la primera vez en cada navegador.
+- **Un cambio pide la clave**: solo la primera vez en cada navegador. Para no escribirla, en el ordenador pulsa **Acceso → Vincular celular…** y escanea el código.
 
 ## Ver también
 

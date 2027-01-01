@@ -3,6 +3,7 @@
 // en una variable de este cierre mientras está en pantalla; «Ya la guardé» la borra de la
 // variable y del DOM. El visor nunca envía la clave: su credencial es la cookie de sesión.
 import { TEXTOS, bloqueSecreto, conexionSinCifrar } from "./acceso.js?v=20261208";
+import { TEXTOS_VINCULO, vistaVincular } from "./vincular.js?v=20261208";
 import { forgetSessionToken, markSessionClosed, markSessionOpen, requestSessionToken, TEXTO_SIN_CONFIGURAR } from "./auth.js?v=20261208";
 
 export const TEXTOS_ACCESO = {
@@ -97,11 +98,13 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
     // Una rotación en vuelo cuenta como «clave en pantalla»: si el panel se cerrara ahora, la clave
     // nueva ya existiría en el servidor y nadie la habría visto.
     let rotando = false;
+    let pararVinculo = () => {};
 
     const borrarClave = () => { clave = null; comandoRegistro = null; comandoQuitar = null; };
     const terminar = (resultado = "") => {
       if (cerrado) return;
       cerrado = true;
+      pararVinculo();
       borrarClave();
       dialogo.replaceChildren();
       dialogo.close();
@@ -275,8 +278,41 @@ export function abrirAcceso({ doc = document, fetchFn = (...a) => fetch(...a), u
       seccionLista.append(estadoLista, error);
 
       const salir = cerrar();
-      marco(TEXTOS_ACCESO.titulo, seccionClave, seccionLista, acciones(salir));
+      const seccionVinculo = nodo(doc, "section", "fj-acceso__seccion");
+      const vincular = boton(doc, "Vincular celular…", "fj-btn fj-btn--primary");
+      const falloVinculo = alerta();
+      vincular.onclick = async () => {
+        vincular.disabled = true;
+        falloVinculo.hidden = true;
+        const r = await pedir(fetchFn, "/acceso/vinculo", { method: "POST" });
+        if (cerrado || sesionPerdida(r)) return;
+        vincular.disabled = false;
+        if (r.ok) { mostrarVinculo(r.datos, dispositivos || []); return; }
+        falloVinculo.textContent = r.error;
+        falloVinculo.hidden = false;
+      };
+      const filaVinculo = nodo(doc, "div", "fj-configurar__botones");
+      filaVinculo.append(vincular);
+      seccionVinculo.append(nodo(doc, "h3", "", TEXTOS_VINCULO.seccion), texto(TEXTOS_VINCULO.invita), filaVinculo, falloVinculo);
+
+      marco(TEXTOS_ACCESO.titulo, seccionVinculo, seccionClave, seccionLista, acciones(salir));
       salir.focus();
+    }
+
+    // ---------- El código para el celular (ADR 0058) ----------
+    function mostrarVinculo(datos, dispositivos) {
+      const volver = (aviso = "") => { pararVinculo(); pararVinculo = () => {}; void cargar(aviso); };
+      const vista = vistaVincular(doc, {
+        codigo: datos.codigo, caducaS: datos.caduca_s, dispositivos, ubicacion, portapapeles,
+        pedir: (url) => pedir(fetchFn, url),
+        alEntrar: (d) => volver(`«${String(d.nombre || "Navegador")}» ya está dentro.`),
+        alCaducar: () => volver("El código caducó sin usarse. Pide otro si lo necesitas."),
+      });
+      pararVinculo = vista.parar;
+      const atras = boton(doc, "Volver", "fj-btn fj-btn--ghost");
+      atras.onclick = () => volver();
+      marco(TEXTOS_VINCULO.titulo, ...vista.nodos, acciones(vista.copiar, atras));
+      atras.focus();
     }
 
     // ---------- Confirmar el cierre de una o varias sesiones ----------

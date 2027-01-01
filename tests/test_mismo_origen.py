@@ -290,6 +290,8 @@ def test_tabla_de_rutas_con_el_guarda():
         ("POST", "/acceso/sesion"), ("DELETE", "/acceso/sesion"),
         # ADR 0041: reclamar la configuracion con el codigo de un solo uso
         ("POST", "/acceso/configurar"),
+        # ADR 0058: entrar con un enlace de un solo uso
+        ("POST", "/acceso/vinculo/usar"),
         # ADR 0047: ensayar un cambio no guarda nada; sin clave, solo desde Forja
         ("POST", "/documentos/{doc_id}/design/ensayo"),
         # ADR 0050: corta dos mallas que manda el visor y no guarda nada

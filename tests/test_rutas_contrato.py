@@ -124,6 +124,8 @@ TABLA = (
     "POST /acceso/configurar origen:solo_desde_forja",
     "POST /acceso/dispositivos/cerrar-todas sesion origen:host_permitido",
     "POST /acceso/sesion origen:solo_desde_forja",
+    "POST /acceso/vinculo sesion origen:host_permitido",
+    "POST /acceso/vinculo/usar origen:solo_desde_forja",
     "POST /agente/cabeza origen:solo_desde_forja",
     "POST /agente/cabeza/olvidar origen:solo_desde_forja",
     "POST /agente/charla/vaciar origen:solo_desde_forja",

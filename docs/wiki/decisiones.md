@@ -67,6 +67,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0055 | [Hablar con tu agente: una conversación que se ve trabajar](../decisions/0055-hablar-con-tu-agente.md) | aceptada |
 | 0056 | [Forja con su propio Claude: limpio, al día y con el modelo justo](../decisions/0056-forja-con-su-propio-claude.md) | aceptada |
 | 0057 | [En la mano: Forja en el teléfono](../decisions/0057-en-la-mano.md) | aceptada |
+| 0058 | [Entrar desde otro navegador con un enlace de un solo uso](../decisions/0058-entrar-con-un-enlace.md) | aceptada |
 
 ## Ver también
 

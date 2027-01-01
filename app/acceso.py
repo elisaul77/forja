@@ -10,6 +10,8 @@
   ``POST /acceso/dispositivos/cerrar-todas``.
 - ``POST /acceso/clave/rotar`` (ADR 0042, P4): con sesion abierta y ``confirmar``,
   crea una clave nueva, la devuelve UNA vez y la anterior deja de valer.
+- ``POST /acceso/vinculo`` (ADR 0058): con sesion abierta, un codigo de un solo uso para
+  entrar desde otro navegador; ``POST /acceso/vinculo/usar`` lo cambia por una sesion.
 
 Los cuerpos se validan a mano (sin modelos de Pydantic): el 422 por defecto de
 FastAPI repite la entrada, y aqui la entrada es la clave. Los textos de error son
@@ -33,6 +35,7 @@ import auth
 import clave as claves
 import origen
 import sesiones
+import vinculos
 
 router = APIRouter()
 log = claves.registro  # visible con uvicorn: un log.info de `forja.*` sin manejador se pierde
@@ -49,6 +52,8 @@ TEXTO_CLAVE_PROPIA = "La clave debe tener entre 20 y 128 caracteres: letras sin 
 TEXTO_CONFIRMAR = "Confirma la rotación."
 TEXTO_CLAVE_FIJA = "La clave la fija FORJA_TOKEN en la configuración del contenedor; cámbiala allí."
 TEXTO_ROTACION_FALLIDA = "No se pudo guardar la clave nueva. La clave anterior sigue valiendo."
+TEXTO_VINCULO = "Ese enlace ya se usó o caducó. Pide uno nuevo."
+ORIGEN_VINCULO = "vinculo"
 _MODOS = ("generar", "propia")
 _SIN_CACHE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 _SAL = os.urandom(16)
@@ -264,10 +269,51 @@ async def cerrar_todas(request: Request, sesion: dict = Depends(auth.requiere_se
     cerradas = await run_in_threadpool(
         sesiones.almacen().revocar_todas, None if incluida else sesion["id"]
     )
+    await run_in_threadpool(vinculos.olvidar)
     log.info("[acceso] %d sesiones cerradas desde el dispositivo %s", cerradas, sesion["id"])
     respuesta = JSONResponse({"cerradas": cerradas}, headers=_SIN_CACHE)
     if incluida:
         respuesta.headers.append("Set-Cookie", sesiones.cabecera_borrar(sesiones.es_https(request)))
+    return respuesta
+
+
+@router.post("/acceso/vinculo", dependencies=[Depends(origen.host_permitido)])
+def crear_vinculo(sesion: dict = Depends(auth.requiere_sesion)) -> Response:
+    """ADR 0058. Solo una sesion del visor invita a otro navegador; la clave del agente, no."""
+    if auth.fuente_clave() is None:
+        return _fijo(409, TEXTO_SIN_CONFIGURAR)
+    codigo = vinculos.crear()
+    log.info("[acceso] enlace de un solo uso creado (dispositivo %s)", sesion["id"])
+    return JSONResponse({"codigo": codigo, "caduca_s": vinculos.CADUCA_S}, headers=_SIN_CACHE)
+
+
+@router.post("/acceso/vinculo/usar", dependencies=[Depends(origen.solo_desde_forja)])
+async def usar_vinculo(request: Request) -> Response:
+    """Cambia el codigo por una sesion. Un codigo vigente nunca se limita; uno que no
+    vale gasta el limitador de acceso, igual que una clave incorrecta."""
+    if not _es_json(request):
+        return _fijo(415, TEXTO_415)
+    ip = auth.ip_de(request)
+    try:
+        datos = await _leer_json(request)
+    except _Invalido as e:
+        return _fijo(e.codigo, e.detalle)
+    codigo = datos.get("codigo")
+    if not isinstance(codigo, str) or not codigo:
+        return _fijo(400, TEXTO_400)
+    if auth.fuente_clave() is None:
+        return _fijo(409, TEXTO_SIN_CONFIGURAR)
+    if not await run_in_threadpool(vinculos.gastar, codigo):
+        espera = auth.limitador_acceso.espera(ip)
+        if espera is not None:
+            return _fijo(429, auth.TEXTO_LIMITE.format(n=espera), **{"Retry-After": str(espera)})
+        auth.limitador_acceso.fallo(ip, codigo)
+        return _fijo(403, TEXTO_VINCULO)
+    nombre = sesiones.nombre_desde_agente(request.headers.get("user-agent"))
+    token, registro = await run_in_threadpool(sesiones.almacen().crear, nombre, ORIGEN_VINCULO)
+    log.info("[acceso] sesion abierta con un enlace (dispositivo %s, ip=%s)", registro["id"], _huella_ip(ip))
+    respuesta = JSONResponse({"dispositivo": _dispositivo(registro)}, headers=_SIN_CACHE)
+    respuesta.headers.append("Set-Cookie", sesiones.cabecera_cookie(token, sesiones.es_https(request)))
     return respuesta
 
 
@@ -300,6 +346,7 @@ async def rotar_clave(request: Request, sesion: dict = Depends(auth.requiere_ses
     except claves.ErrorDeEscritura as e:
         log.error("[acceso] no se pudo rotar la clave (%s)", e)
         return _fijo(500, TEXTO_ROTACION_FALLIDA)
+    await run_in_threadpool(vinculos.olvidar)
     log.info("[acceso] clave rotada (dispositivo %s)", sesion["id"])
     return JSONResponse(
         {
