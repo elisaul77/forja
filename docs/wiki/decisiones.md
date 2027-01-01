@@ -66,6 +66,7 @@ Los ADR viven en `docs/decisions/`, no se mueven y no se editan: si una decisió
 | 0054 | [Tu agente diseña para el mundo real: tu cabeza y tus objetos](../decisions/0054-tu-agente-y-el-mundo-real.md) | aceptada |
 | 0055 | [Hablar con tu agente: una conversación que se ve trabajar](../decisions/0055-hablar-con-tu-agente.md) | aceptada |
 | 0056 | [Forja con su propio Claude: limpio, al día y con el modelo justo](../decisions/0056-forja-con-su-propio-claude.md) | aceptada |
+| 0057 | [En la mano: Forja en el teléfono](../decisions/0057-en-la-mano.md) | aceptada |
 
 ## Ver también
 

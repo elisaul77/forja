@@ -13,6 +13,8 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Fixed
 
+- La pizarra y la hoja en blanco se pueden usar con el dedo; con dos se gira y se acerca sin dejar de dibujar.
+- «¿Y si…?» funciona en un conjunto sin elegir antes una pieza.
 - Lo que el agente enseña aparece siempre: la conexión en vivo se rehace sola cuando la red cambia (en Linux, basta con que Docker arranque algo) y el agente sabe si de verdad se ha visto (ADR 0055).
 - Abrir varias veces a la vez una pieza muy grande la calcula una sola vez.
 - Un modelo con alguna cara suelta conserva los nombres y los colores de sus piezas.
@@ -34,6 +36,7 @@ and this project adheres to phase-based development (see `plans/forja-plan.md`).
 
 ### Added
 
+- Forja en el teléfono: la pieza ocupa la pantalla, una rueda de herramientas bajo el pulgar, bandejas que se arrastran, cambios al tocar la pieza y gestos para deshacer, también con el teléfono tumbado (ADR 0057).
 - **Forja trae su propio Claude**: se instala y se actualiza solo, no carga nada de la configuración de nadie y usa la sesión de Claude del equipo o una propia, que se conecta desde la página. Se ve lo que piensa y el guion según lo escribe, y se puede parar (ADR 0056).
 - **Automático**: cada encargo lleva el modelo y el esfuerzo que necesita, y la respuesta dice cuál. También se eligen a mano, con el gasto del límite a la vista.
 - **3 ideas**: tres diseños distintos a la vez, para quedarse con uno y seguir con él.

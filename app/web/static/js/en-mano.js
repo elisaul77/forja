@@ -195,8 +195,8 @@ export function montarEnMano({ app, tabs, barra, cintaViva, almacen, charla, med
     const animacion = e && !enAlmacen() && e.animation.mode !== "cad" ? e.animation.panel.offsetHeight + 10 : 0;
     let abajo = 0; let derecha = 0;
     if (tumbado()) {
-      derecha = pie.offsetWidth + (abierta ? abierta.nodo.offsetWidth : 0);
-      abajo = conTira ? tira.offsetHeight : animacion;
+      derecha = pie.offsetWidth + (abierta ? abierta.nodo.offsetWidth : conTira ? tira.offsetWidth : 0);
+      abajo = animacion;
     } else {
       const tope = Math.round((innerHeight - pieDe()) * 0.66);
       abajo = pieDe() + (abierta ? Math.min(abierta.alto, tope) : conTira ? tira.offsetHeight : animacion);

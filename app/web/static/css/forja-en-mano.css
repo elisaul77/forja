@@ -97,7 +97,8 @@
 .en-mano .fj-em-hoja__cabeza, .en-mano .fj-panel-lateral__header { flex: none; display: flex; align-items: center; gap: var(--fj-space-3); padding: 0 12px 8px 20px; border: 0; }
 .en-mano--tumbado :is(.fj-em-hoja__cabeza, .fj-panel-lateral__header) { padding-top: 12px; }
 .en-mano .fj-em-hoja__cabeza h2, .en-mano #fj-panel-titulo { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fj-ink-1); font-size: 1.375rem; font-weight: 620; letter-spacing: -.02em; line-height: 1.3; }
-.fj-em-cerrar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--fj-toque); border-color: transparent; }
+.fj-em-cerrar { place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--fj-toque); border-color: transparent; }
+.en-mano .fj-em-cerrar { display: grid; }
 .fj-em-cerrar::before { content: "×"; font-size: 22px; line-height: 1; translate: 0 -1px; }
 .en-mano #fj-panel-lateral-cerrar { width: 40px; height: 40px; border-radius: 50%; background: var(--fj-toque); font-size: 22px; }
 .fj-em-hoja__cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; display: flex; flex-direction: column; gap: var(--fj-space-4); scrollbar-width: none; }
@@ -214,8 +215,11 @@
 .en-mano .fj-futuro__valor { width: 92px; height: 30px; }
 .en-mano .fj-em-cerrar--tira { position: absolute; top: 10px; right: 12px; display: grid; }
 .en-mano .fj-viva__ficha .fj-btn { min-height: 38px; }
-.en-mano--tumbado .fj-viva:not([hidden]) { right: var(--em-lado); border-radius: 0 22px 0 0; }
-.en-mano--tumbado .fj-app--viva .fj-decir:not([hidden]) { right: calc(var(--em-lado) + 12px); }
+.en-mano--tumbado .fj-viva:not([hidden]) { inset: 0 var(--em-lado) 0 auto; width: min(46vw, 420px); height: auto; max-height: none; border-radius: 22px 0 0 22px; }
+.en-mano--tumbado .fj-viva__ficha { padding-top: 12px; }
+.en-mano--tumbado .fj-viva__pista { flex: 1 1 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; min-height: 0; padding-bottom: 76px; overflow: hidden auto; scroll-snap-type: none; }
+.en-mano--tumbado .fj-viva__pista > * { width: auto; min-width: 0; }
+.en-mano--tumbado .fj-app--viva .fj-decir:not([hidden]) { left: auto; right: calc(var(--em-lado) + 12px); width: calc(min(46vw, 420px) - 24px); }
 
 /* ---------------- Lo que se dice encima de la pieza ---------------- */
 .en-mano .fj-app :is(#fj-feedback, .fj-live-status):not([hidden]), .en-mano .fj-app--viva #fj-feedback:not([hidden]) {
@@ -295,3 +299,5 @@
 @media (prefers-reduced-motion: reduce) {
   .en-mano :is(.fj-em-bandeja, .fj-viva, .fj-em-rueda, .fj-em-petalo, .fj-em-marca, .fj-dialogo, .fj-rasgo, .fj-em-hueco .fj-em-dibujo):not([hidden]) { animation: none; transition: none; }
 }
+.en-mano .fj-decir kbd { display: none; }
+.en-mano .fj-medida__que button:focus-visible { outline-offset: -2px; }
